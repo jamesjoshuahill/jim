@@ -65,6 +65,18 @@ These came from the user, mostly after playing. Ask before changing one.
 - It ends with a feast in the den, then a letter offering a place as servant in a posh house.
 - Escaping the workhouse leads straight on. The browser remembers, and the title then offers either level.
 
+**Larkspur House**
+
+- The next level is the posh house. Oliver starts as milk boy at the back door and works four days, with a verdict from the butler each bedtime.
+- A good day means promotion, with better jobs and more pay. A bad day means going down a rank.
+- Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
+- Some rooms are forbidden until he is promoted. Only some jobs are timed.
+- Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
+- A snooty footman is his rival: he hides things, blames Oliver and is never sorry. He gets his comeuppance with a trifle.
+- The gentleman is mysterious. His secret is that he was a workhouse boy too.
+- Wages buy things that help, things for Oliver's attic room (above all a pet mouse), and food from the cook.
+- It ends with the secret, then a grand dinner party that uses every job and cannot demote him. A guest who talks of the circus sends him to a carriage for a present, and kidnaps him.
+
 ## Decisions made while building
 
 These are the agents' own choices. Change them if you have a good reason.
@@ -180,7 +192,7 @@ The ending (`src/scenes/SupperScene.ts`) is supper with Jem, Mags, Sprat and Bis
 
 ## Later phases (not built)
 
-1. **Getting on in the world.** Better jobs, starting with servant at Larkspur House, which the letter at the end of the streets offers. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
+1. **Getting on in the world.** Better jobs, starting with servant at Larkspur House, which the letter at the end of the streets offers. That level is planned in [HOUSE.md](HOUSE.md). Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
 2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:
