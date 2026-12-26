@@ -1,208 +1,378 @@
-import type { GuardLook } from '../sim/level.ts';
-import { type Ctx, box, line, oval } from './shapes.ts';
+import type { GuardLook, KidLook } from '../sim/level.ts';
+import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded, softShadow, tone } from './shapes.ts';
 
-export type Look = GuardLook | 'child';
-export type Facing = 'down' | 'up' | 'side' | 'asleep';
+export type Look = GuardLook | KidLook | 'child';
+export type Facing = 'down' | 'up' | 'side';
+export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash';
 
-export const PERSON = { width: 96, height: 124, feetY: 114 } as const;
-export const LOOKS: readonly Look[] = ['child', 'matron', 'cook', 'master', 'porter', 'constable'];
-export const FACINGS: readonly Facing[] = ['down', 'up', 'side', 'asleep'];
-/** Standing, then the two halves of a step. */
-export const FRAMES = 3;
+export const PERSON = { width: 104, height: 150, feetY: 138 } as const;
+export const FACINGS: readonly Facing[] = ['down', 'up', 'side'];
+/** Standing still, then four steps of a walk (or of a chore). */
+export const FRAMES = 5;
 
-const INK = '#2a2230';
+type Hat = 'cap' | 'bigcap' | 'bonnet' | 'mob' | 'cook' | 'topper' | 'helmet' | 'none';
 
 interface Style {
-  scale: number;
-  /** Body half-width. */
-  girth: number;
+  /** Height without a hat. */
+  tall: number;
+  /** Half the width at the shoulders and at the waist. */
+  shoulders: number;
+  waist: number;
+  head: number;
   coat: string;
-  legs: string;
+  /** Where the coat or skirt ends, from 0 (feet) to 1 (hips). */
+  hem: number;
   skirt?: boolean;
+  legs: string;
   apron?: string;
+  scarf?: string;
+  waistcoat?: string;
+  buttons?: string;
   skin: string;
   hair: string;
-  buttons?: string;
+  long?: boolean;
+  beard?: 'moustache' | 'whiskers' | 'beard';
+  freckles?: boolean;
+  hat: Hat;
+  hatColour?: string;
 }
 
+const kid = (over: Partial<Style>): Style => ({
+  tall: 72, shoulders: 10.5, waist: 9.5, head: 9.6, coat: '#5b5f66', hem: 0.74, legs: '#3f3c3e', skin: '#dcb193', hair: '#4a3224', hat: 'none', ...over,
+});
+
 const STYLES: Record<Look, Style> = {
-  child: { scale: 0.8, girth: 15, coat: '#b5533c', legs: '#4c5a78', skin: '#f0bd94', hair: '#8a4a22' },
-  matron: { scale: 1, girth: 18, coat: '#3f4566', legs: '#3f4566', skirt: true, apron: '#efe9da', skin: '#eebd9b', hair: '#8d8a92' },
-  cook: { scale: 1, girth: 23, coat: '#8d5a72', legs: '#8d5a72', skirt: true, apron: '#f5efe0', skin: '#c98a5e', hair: '#3d2a24' },
-  master: { scale: 1.02, girth: 24, coat: '#5a3450', legs: '#3a3340', skin: '#f3b59c', hair: '#d9d3c7', buttons: '#e2b13f' },
-  porter: { scale: 1, girth: 18, coat: '#6b6a3e', legs: '#4a3d35', skin: '#dca883', hair: '#b9b3a8', buttons: '#3a3320' },
-  constable: { scale: 1.06, girth: 19, coat: '#25375c', legs: '#1d2740', skin: '#8f5d3f', hair: '#1f1a1c', buttons: '#dfe5ee' },
+  child: kid({ coat: '#7d4a35', scarf: '#b08a3e', legs: '#434853', hair: '#6f4122', hat: 'bigcap', hatColour: '#59604a', freckles: true, tall: 74 }),
+  pip: kid({ skin: '#8a5c42', hair: '#1f1a1b', hat: 'cap', hatColour: '#4b4440' }),
+  dot: kid({ tall: 60, shoulders: 9, waist: 9, head: 9.4, skirt: true, hem: 0.3, coat: '#69727c', apron: '#b9b2a2', hair: '#a5713a', long: true, hat: 'none' }),
+  tuck: kid({ tall: 70, shoulders: 12.5, waist: 13.5, head: 10.4, coat: '#66604f', skin: '#e2b99c', hair: '#8d4c26', freckles: true }),
+  florrie: kid({ tall: 70, skirt: true, hem: 0.28, coat: '#5d6470', apron: '#b5ac9a', skin: '#b98562', hair: '#2a2022', long: true, hat: 'mob' }),
+  nell: kid({ tall: 78, skirt: true, hem: 0.26, coat: '#6b5a55', apron: '#bdb4a3', skin: '#dba98a', hair: '#8c5a2b', long: true, hat: 'mob' }),
+  wick: kid({ tall: 76, shoulders: 10, waist: 8.5, coat: '#4f5a56', skin: '#d6a786', hair: '#c09a58', hat: 'cap', hatColour: '#5a5046' }),
+  bully: kid({ tall: 86, shoulders: 14.5, waist: 14, head: 10.6, coat: '#3f4a3c', waistcoat: '#7a6236', legs: '#33302f', skin: '#e0b096', hair: '#2f2623', hat: 'cap', hatColour: '#33383a' }),
+  matron: { tall: 106, shoulders: 12.5, waist: 10.5, head: 9.8, skirt: true, hem: 0.03, coat: '#343847', legs: '#25232a', apron: '#cfc8b8', skin: '#dcae92', hair: '#77747a', hat: 'bonnet' },
+  cook: { tall: 98, shoulders: 16.5, waist: 18, head: 10.6, skirt: true, hem: 0.05, coat: '#714b52', legs: '#2c2527', apron: '#d8d0bd', skin: '#a8714e', hair: '#2b201e', hat: 'cook' },
+  master: { tall: 104, shoulders: 17, waist: 20.5, head: 11, coat: '#432e38', hem: 0.62, legs: '#37343a', waistcoat: '#7d6a3c', buttons: '#cdb068', skin: '#dea189', hair: '#b7b1a6', beard: 'whiskers', hat: 'topper' },
+  porter: { tall: 100, shoulders: 14, waist: 13, head: 10, coat: '#4f4c36', hem: 0.5, legs: '#39312d', scarf: '#6b3a30', skin: '#c99a7b', hair: '#98938a', beard: 'beard', hat: 'cap', hatColour: '#3b352f' },
+  constable: { tall: 110, shoulders: 15.5, waist: 13.5, head: 10, coat: '#24304a', hem: 0.56, legs: '#1c2233', buttons: '#c5ccd8', skin: '#7b5038', hair: '#1c1718', beard: 'moustache', hat: 'helmet' },
 };
 
-/** Draws one person with their feet at (48, 114). `side` faces right. */
-export function drawPerson(c: Ctx, look: Look, facing: Facing, frame: number): void {
+export const LOOKS = Object.keys(STYLES) as Look[];
+
+/** How each step of the walk swings the legs: -1 back, 1 forward. */
+const SWING = [0, 0.95, 0.1, -0.95, -0.1] as const;
+
+/** Draws one person with their feet at (52, 138). `side` faces right. */
+export function drawPerson(c: Ctx, look: Look, facing: Facing, frame: number, pose: Pose = 'stand'): void {
   const s = STYLES[look];
   c.save();
   c.translate(PERSON.width / 2, PERSON.feetY);
-  c.scale(s.scale, s.scale);
-  c.lineWidth = 2.5;
-  oval(c, 0, 0, s.girth + 6, 7, 'rgba(15,10,25,0.35)');
-
-  const swing = frame === 0 ? 0 : frame === 1 ? 1 : -1;
-  const side = facing === 'side';
-  const bob = frame === 0 ? 0 : -2;
-
-  // Legs and boots.
-  for (const leg of [-1, 1]) {
-    const x = side ? leg * swing * 8 : leg * 8;
-    const lift = side ? 0 : Math.max(0, leg * swing) * 5;
-    line(c, [x, -16, x, -6 - lift], s.skirt ? '#2f2b3a' : s.legs, 9);
-    oval(c, x + (side ? 4 : 0), -3 - lift, 7, 4.5, INK);
-  }
-
-  c.translate(0, bob);
-  const g = side ? s.girth * 0.82 : s.girth;
-
-  // Body: a rounded bell for skirts, a barrel for coats.
-  c.beginPath();
-  if (s.skirt) {
-    c.moveTo(-g * 0.7, -46);
-    c.quadraticCurveTo(-g * 1.2, -20, -g * 1.15, -9);
-    c.lineTo(g * 1.15, -9);
-    c.quadraticCurveTo(g * 1.2, -20, g * 0.7, -46);
-  } else {
-    c.moveTo(-g * 0.75, -46);
-    c.quadraticCurveTo(-g * 1.25, -28, -g, -13);
-    c.lineTo(g, -13);
-    c.quadraticCurveTo(g * 1.25, -28, g * 0.75, -46);
-  }
-  c.closePath();
-  c.fillStyle = s.coat;
-  c.fill();
-  c.strokeStyle = INK;
-  c.lineWidth = 2.5;
-  c.stroke();
-
-  if (s.apron && facing !== 'up') box(c, side ? 1 : -g * 0.62, -36, side ? g * 0.8 : g * 1.24, 25, 6, s.apron, 'rgba(42,34,48,0.5)');
-  if (s.apron && facing === 'up') line(c, [-g * 0.8, -34, g * 0.8, -34], s.apron, 5);
-  if (s.buttons && facing !== 'up') for (let i = 0; i < 3; i++) oval(c, side ? g * 0.6 : 0, -38 + i * 8, 2, 2, s.buttons);
-  if (look === 'child' && facing !== 'up') {
-    // A patch, and a scarf that has seen better days.
-    box(c, side ? -4 : 3, -28, 9, 9, 1, '#d8a24a', INK);
-  }
-
-  // Arms.
-  for (const arm of side ? [1] : [-1, 1]) {
-    const x = side ? -1 : arm * (g + 1);
-    const hand = side ? x + swing * 9 : x + arm * 2;
-    const handY = -22 + (side ? 0 : arm * swing * 4);
-    line(c, [x, -40, hand, handY], INK, 12);
-    line(c, [x, -40, hand, handY], s.coat, 8);
-    oval(c, hand, handY + 3, 4.5, 4.5, s.skin, INK);
-  }
-
-  drawHead(c, look, s, facing);
-  drawExtras(c, look, facing, g);
+  if (pose !== 'asleep') softShadow(c, 3, 0, s.waist + 14, 9, 0.6);
+  const chore = pose === 'stand' ? 0 : (SWING[frame] ?? 0);
+  const swing = pose === 'stand' ? (SWING[frame] ?? 0) : 0;
+  if (pose === 'scrub') scrubbing(c, s, chore);
+  else figure(c, s, facing, swing, pose, chore);
+  if (look === 'porter' && pose === 'stand') lantern(c, s, facing, swing);
   c.restore();
 }
 
-function drawHead(c: Ctx, look: Look, s: Style, facing: Facing): void {
+function figure(c: Ctx, s: Style, facing: Facing, swing: number, pose: Pose, chore: number): void {
   const side = facing === 'side';
-  const y = -62;
-  const r = look === 'child' ? 21 : 18;
-  c.lineWidth = 2.5;
-  if (facing !== 'up') oval(c, side ? -5 : 0, y - 2, r + 1, r + 1, s.hair, INK);
-  oval(c, 0, y, r, r - 1, facing === 'up' ? s.hair : s.skin, INK);
-  if (facing === 'up') return;
+  const seated = pose === 'sit' || pose === 'asleep';
+  const hip = s.tall * 0.47;
+  const shoulder = s.tall - s.head * 2.3;
+  const bob = Math.abs(swing) * -1.2;
 
-  if (!side) {
-    for (const e of [-1, 1]) oval(c, e * r, y + 2, 3.5, 4.5, s.skin, INK);
+  if (seated) sittingLegs(c, s);
+  else legs(c, s, side, swing, hip);
+
+  c.save();
+  c.translate(0, seated ? hip - 20 : bob);
+  // The far arm goes behind the body.
+  if (side) arm(c, s, 1, shoulder, -swing, 0, true);
+  torso(c, s, facing, shoulder, hip, swing, seated);
+  if (side) arm(c, s, 1, shoulder, swing, pose === 'wash' ? 0.9 : 0, false);
+  else {
+    const reach = pose === 'wash' ? 0.75 : pose === 'sweep' ? 0.55 : pose === 'asleep' ? 0.5 : 0;
+    if (pose === 'sweep') broom(c, shoulder, chore);
+    arm(c, s, -1, shoulder, swing || chore * 0.6, reach, false);
+    arm(c, s, 1, shoulder, -swing || chore * 0.6, reach, false);
   }
-  const eyes = side ? [9] : [-7, 7];
-  for (const x of eyes) {
-    if (facing === 'asleep') {
-      line(c, [x - 4, y, x, y + 3, x + 4, y], INK, 2.5);
-      continue;
+  c.translate(pose === 'asleep' ? 2 : side ? 1.5 : 0, -shoulder - s.head * 1.12 + (pose === 'asleep' ? 4 : 0));
+  if (pose === 'asleep') c.rotate(0.16);
+  head(c, s, facing, pose === 'asleep');
+  c.restore();
+}
+
+function boot(c: Ctx, x: number, y: number, side: boolean): void {
+  if (side) blob(c, [[x - 5, y - 6], [x + 1, y - 7], [x + 9, y - 2], [x + 9, y + 1], [x, y + 2], [x - 6, y + 1]], fade(c, 0, y - 7, 0, y + 2, '#3a2e29', '#171214'));
+  else blob(c, [[x - 4, y - 7], [x + 4, y - 7], [x + 4.8, y - 1], [x + 3.4, y + 3.4], [x - 3.4, y + 3.4], [x - 4.8, y - 1]], fade(c, 0, y - 6, 0, y + 3, '#3f322c', '#171214'));
+}
+
+function legs(c: Ctx, s: Style, side: boolean, swing: number, hip: number): void {
+  const thick = Math.max(6, s.waist * 0.74);
+  if (side) {
+    for (const [k, shade] of [[-1, -0.4], [1, -0.05]] as const) {
+      const foot = k * swing * s.tall * 0.17;
+      const lift = Math.max(0, -k * swing) * 5;
+      const knee: Point = [foot * 0.45 + 3 * Math.abs(swing), -hip * 0.5 - lift * 0.4];
+      const colour = tone(s.legs, shade);
+      c.beginPath();
+      c.moveTo(0, -hip);
+      c.quadraticCurveTo(knee[0] + 2, knee[1], foot, -5 - lift);
+      c.strokeStyle = colour;
+      c.lineWidth = thick;
+      c.lineCap = 'round';
+      c.stroke();
+      boot(c, foot, -lift, true);
     }
-    oval(c, x, y, 3.6, 4.6, '#fff');
-    oval(c, x + (side ? 1.2 : 0), y + 0.8, 2.2, 3, INK);
+    return;
   }
-  // Eyebrows: raised and innocent for the child, stern for everyone else.
-  for (const x of eyes) {
-    const inward = side ? 1 : -Math.sign(x);
-    line(c, look === 'child' ? [x - 3, y - 9, x + 3, y - 9] : [x - inward * 4, y - 9, x + inward * 4, y - 6], look === 'child' ? s.hair : INK, 2.5);
-  }
-  oval(c, side ? r : 0, y + 5, side ? 4 : 3, 3, s.skin, side ? INK : 'rgba(120,50,40,0.5)');
-
-  if (look === 'child') {
-    line(c, side ? [8, y + 11, 13, y + 9] : [-6, y + 10, 0, y + 13, 8, y + 9], INK, 2.2);
-    for (const x of side ? [4] : [-12, 12]) oval(c, x, y + 7, 3, 2, 'rgba(210,80,60,0.45)');
-  } else if (look === 'master' || look === 'constable') {
-    const m = look === 'master' ? '#cfc8ba' : s.hair;
-    if (side) line(c, [6, y + 11, 15, y + 9, 19, y + 12], m, 5);
-    else line(c, [-14, y + 13, -6, y + 9, 0, y + 11, 6, y + 9, 14, y + 13], m, 5.5);
-  } else if (look === 'porter') {
-    oval(c, side ? 5 : 0, y + 14, side ? 10 : 13, 9, s.hair, INK);
-  } else {
-    line(c, side ? [8, y + 11, 14, y + 11] : [-5, y + 11, 5, y + 11], '#8d3f3a', 2.5);
+  for (const k of [-1, 1]) {
+    const x = k * s.waist * 0.46;
+    const lift = Math.max(0, k * swing) * 5;
+    line(c, [x, -hip, x + k * 0.6, -6 - lift], fade(c, x - 5, 0, x + 5, 0, tone(s.legs, 0.12), tone(s.legs, -0.35)), thick);
+    boot(c, x + k * 0.8, 1 - lift + Math.max(0, -k * swing) * 1.5, false);
   }
 }
 
-function drawExtras(c: Ctx, look: Look, facing: Facing, g: number): void {
+function sittingLegs(c: Ctx, s: Style): void {
+  for (const k of [-1, 1]) {
+    const x = k * s.waist * 0.55;
+    line(c, [x, -20, x + k * 1.5, -5], fade(c, x - 5, 0, x + 5, 0, tone(s.legs, 0.1), tone(s.legs, -0.35)), 7.5);
+    oval(c, x, -20, 6, 6.5, tone(s.legs, 0.1));
+    boot(c, x + k * 2, 0, false);
+  }
+}
+
+function torso(c: Ctx, s: Style, facing: Facing, shoulder: number, hip: number, swing: number, seated: boolean): void {
   const side = facing === 'side';
-  const y = -62;
-  c.lineWidth = 2.5;
-  switch (look) {
-    case 'child':
-      // A cap three sizes too big, with hair escaping from it.
-      oval(c, side ? -2 : 0, y - 13, 24, 12, '#5d6b52', INK);
-      if (facing !== 'up') oval(c, side ? 14 : 0, y - 8, side ? 13 : 17, 4.5, '#465140', INK);
-      line(c, [-3, y - 25, 2, y - 27], '#465140', 5);
-      if (facing === 'down') line(c, [-12, y - 5, -9, y - 1, -6, y - 6], '#8a4a22', 4);
-      if (facing === 'down') box(c, -13, -47, 26, 7, 3, '#e2b13f', INK);
-      else box(c, -11, -47, 22, 7, 3, '#e2b13f', INK);
+  const k = side ? 0.72 : 1;
+  const sh = s.shoulders * k;
+  const wa = s.waist * k;
+  const hem = seated ? hip - 5 : hip * s.hem;
+  const flare = s.skirt ? 1.5 : 1.12;
+  const sway = side ? swing * -2.5 : swing * 1.2;
+  const middle = hip + (shoulder - hip) * 0.35;
+  const cloth = fade(c, -sh * 1.2, 0, sh * 1.25, 0, tone(s.coat, -0.05), tone(s.coat, 0.16), s.coat, tone(s.coat, -0.42));
+  c.beginPath();
+  c.moveTo(-sh * 0.45, -shoulder - 2);
+  c.quadraticCurveTo(-sh * 1.02, -shoulder, -sh, -shoulder + 9);
+  c.quadraticCurveTo(-wa * 1.02, -middle, -wa, -hip);
+  c.quadraticCurveTo(-wa * (flare + 0.05), -(hip + hem) / 2, -wa * flare + sway, -hem);
+  c.quadraticCurveTo(sway, -hem + (s.skirt ? 5 : 2.5), wa * flare + sway, -hem);
+  c.quadraticCurveTo(wa * (flare + 0.05), -(hip + hem) / 2, wa, -hip);
+  c.quadraticCurveTo(wa * 1.02, -middle, sh, -shoulder + 9);
+  c.quadraticCurveTo(sh * 1.02, -shoulder, sh * 0.45, -shoulder - 2);
+  c.closePath();
+  c.fillStyle = cloth;
+  c.fill();
+
+  // Folds, deeper in a skirt.
+  for (const f of s.skirt ? [-0.75, -0.3, 0.2, 0.65] : [-0.5, 0.55]) {
+    curve(c, [wa * f * 0.8, -hip + 2], [wa * f, -(hip + hem) / 2], [wa * f * flare + sway, -hem - 1], 'rgba(8,6,12,0.22)', 2);
+  }
+
+  const front = side ? wa * 0.42 : 0;
+  if (facing !== 'up') {
+    if (s.waistcoat) {
+      poly(c, [[front - wa * 0.42, -shoulder], [front + wa * 0.42, -shoulder], [front + wa * 0.5, -hip + 1], [front, -hip + 5], [front - wa * 0.5, -hip + 1]], fade(c, 0, -shoulder, 0, -hip, tone(s.waistcoat, 0.05), tone(s.waistcoat, -0.3)));
+    }
+    if (s.apron) {
+      const low = seated ? hem + 1 : hem + (hip - hem) * 0.2;
+      blob(c, [[front - wa * 0.55, -middle - 6], [front, -middle - 8], [front + wa * 0.55, -middle - 6], [front + wa * 0.72, -hip], [front + wa * (side ? 0.6 : 1), -low], [front, -low + 3], [front - wa * (side ? 0.7 : 1), -low], [front - wa * 0.72, -hip]],
+        fade(c, -wa, 0, wa, 0, s.apron, tone(s.apron, 0.1), tone(s.apron, -0.3)));
+    }
+    if (s.buttons) for (let i = 0; i < 4; i++) oval(c, front, -shoulder + 9 + i * 7.5, 1.2, 1.2, s.buttons);
+    else if (!s.apron) line(c, [front, -shoulder + 3, front, -hem - 2], 'rgba(8,6,12,0.35)', 1);
+    // Lapels.
+    if (!s.skirt) for (const d of [-1, 1]) line(c, [front + d * 5, -shoulder, front + d * 1.2, -shoulder + 10], tone(s.coat, 0.2), 2);
+  } else if (s.apron) {
+    line(c, [-wa * 0.95, -hip - 3, wa * 0.95, -hip - 3], tone(s.apron, -0.1), 2.6);
+    for (const d of [-1, 1]) curve(c, [0, -hip - 3], [d * 8, -hip + 2], [d * 4, -hip + 12], tone(s.apron, -0.05), 2.6);
+  }
+  if (s.hat === 'helmet') line(c, [-wa * 0.98, -hip - 2, wa * 0.98, -hip - 2], '#0f1320', 3.6);
+  // Neck, then collar or scarf.
+  box(c, -3.6 + (side ? 0.8 : 0), -shoulder - 6, 7.2, 8, 2, tone(s.skin, -0.28));
+  if (s.scarf) {
+    blob(c, [[-8, -shoulder - 3], [0, -shoulder - 6], [8, -shoulder - 3], [8, -shoulder + 3], [0, -shoulder + 5], [-8, -shoulder + 3]], fade(c, -8, 0, 8, 0, tone(s.scarf, 0.1), tone(s.scarf, -0.35)));
+    if (facing !== 'up') blob(c, [[2, -shoulder + 2], [7, -shoulder + 3], [8, -shoulder + 16], [3, -shoulder + 17]], tone(s.scarf, -0.12));
+  } else if (facing !== 'up') {
+    poly(c, [[-5 + front * 0.3, -shoulder - 2], [5 + front * 0.3, -shoulder - 2], [front * 0.5, -shoulder + 4]], s.skirt ? '#c9c2b2' : '#b7b0a2');
+  }
+}
+
+/** `reach` raises the hands towards whatever they are working at. */
+function arm(c: Ctx, s: Style, k: number, shoulder: number, swing: number, reach: number, far: boolean): void {
+  const side = far || k === 1;
+  const x = far ? -1 : k * (s.shoulders - 1.5);
+  const length = (s.tall - s.head * 2) * 0.43;
+  const thick = Math.max(5, s.shoulders * 0.42);
+  const isSide = far;
+  const hand: Point = isSide
+    ? [x + swing * 11, -shoulder + length]
+    : [x + k * (2.4 - reach * 8), -shoulder + length * (1 - reach * 0.38) - swing * 3];
+  const elbow: Point = [(x + hand[0]) / 2 + k * (isSide ? -3 : 3), -shoulder + 4 + length * 0.45];
+  curve(c, [x, -shoulder + 5], elbow, hand, tone(s.coat, far ? -0.5 : side ? -0.24 : 0.08), thick);
+  if (!far) curve(c, [x - 1, -shoulder + 6], [elbow[0] - 1, elbow[1]], [hand[0] - 1, hand[1] - 3], tone(s.coat, side ? -0.08 : 0.2), thick * 0.35);
+  oval(c, hand[0], hand[1] + 1.6, 2.9, 3.4, tone(s.skin, far ? -0.35 : -0.06));
+}
+
+function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
+  const r = s.head;
+  const side = facing === 'side';
+  const face = rounded(c, 0, r * 1.05, s.skin);
+
+  if (s.long) {
+    // Hair down the back.
+    blob(c, side ? [[-r, -r * 0.6], [-r * 0.2, -r], [r * 0.2, 0], [-r * 0.2, r * 1.5], [-r * 1.1, r * 1.4]] : [[-r * 1.08, -r * 0.5], [0, -r * 1.15], [r * 1.08, -r * 0.5], [r * 1.1, r * 1.1], [r * 0.4, r * 1.45], [-r * 0.4, r * 1.45], [-r * 1.1, r * 1.1]], tone(s.hair, -0.2));
+  }
+  if (facing === 'up') {
+    oval(c, 0, 0, r * 0.95, r * 1.1, s.skin);
+    blob(c, [[-r, -r * 0.4], [-r * 0.6, -r * 1.2], [r * 0.6, -r * 1.2], [r, -r * 0.4], [r * 0.9, r * 0.6], [0, r * (s.long ? 1.4 : 0.95)], [-r * 0.9, r * 0.6]], fade(c, -r, -r, r, r, tone(s.hair, 0.18), tone(s.hair, -0.3)));
+  } else if (side) {
+    blob(c, [[-r * 0.85, -r * 0.6], [0, -r * 1.2], [r * 0.8, -r * 0.8], [r * 0.92, -r * 0.05], [r * 0.8, r * 0.75], [r * 0.3, r * 1.18], [-r * 0.45, r * 0.75], [-r * 0.9, r * 0.2]], face);
+    blob(c, [[r * 0.8, -r * 0.18], [r * 1.24, r * 0.22], [r * 1.12, r * 0.42], [r * 0.75, r * 0.4]], tone(s.skin, 0.02));
+    blob(c, [[-r * 1.02, -r * 0.5], [-r * 0.5, -r * 1.25], [r * 0.5, -r * 1.2], [r * 0.75, -r * 0.72], [r * 0.1, -r * 0.55], [-r * 0.12, r * 0.15], [-r * 0.5, r * 0.75], [-r * 1, r * 0.4]], fade(c, -r, -r, r, r, tone(s.hair, 0.15), tone(s.hair, -0.25)));
+    oval(c, -r * 0.16, r * 0.12, r * 0.18, r * 0.26, tone(s.skin, -0.16));
+    eye(c, r * 0.52, -r * 0.04, r, asleep);
+    line(c, [r * 0.3, -r * 0.34, r * 0.78, -r * 0.32], tone(s.hair, -0.15), r * 0.13);
+    curve(c, [r * 0.5, r * 0.62], [r * 0.7, r * 0.68], [r * 0.86, r * 0.58], 'rgba(95,38,34,0.8)', 1.1);
+  } else {
+    for (const k of [-1, 1]) oval(c, k * r * 0.93, r * 0.08, r * 0.17, r * 0.27, tone(s.skin, -0.18));
+    blob(c, [[-r * 0.92, -r * 0.7], [0, -r * 1.2], [r * 0.92, -r * 0.7], [r * 0.92, r * 0.35], [r * 0.55, r * 1], [0, r * 1.22], [-r * 0.55, r * 1], [-r * 0.92, r * 0.35]], face);
+    // Cheeks and the shadow under the nose are enough to model a face this size.
+    for (const k of [-1, 1]) oval(c, k * r * 0.52, r * 0.36, r * 0.24, r * 0.17, 'rgba(180,70,55,0.22)');
+    for (const k of [-1, 1]) {
+      eye(c, k * r * 0.36, r * 0.02, r, asleep);
+      line(c, [k * r * 0.18, -r * 0.27, k * r * 0.58, -r * 0.3], tone(s.hair, -0.15), r * 0.12);
+    }
+    curve(c, [0, -r * 0.05], [r * 0.13, r * 0.25], [r * 0.02, r * 0.36], 'rgba(90,40,30,0.42)', 1.2);
+    oval(c, 0, r * 0.34, r * 0.16, r * 0.1, tone(s.skin, 0.12));
+    curve(c, [-r * 0.24, r * 0.65], [r * 0.05, r * 0.76], [r * 0.3, r * 0.6], 'rgba(95,38,34,0.85)', 1.2);
+    // A fringe, or a side parting.
+    blob(c, [[-r * 0.98, -r * 0.1], [-r * 0.85, -r * 0.95], [0, -r * 1.32], [r * 0.85, -r * 0.95], [r * 0.98, -r * 0.1], [r * 0.72, -r * 0.5], [r * 0.1, -r * 0.68], [-r * 0.5, -r * 0.46]], fade(c, -r, -r, r, 0, tone(s.hair, 0.2), tone(s.hair, -0.25)));
+  }
+  if (s.freckles && facing !== 'up') {
+    for (const [x, y] of side ? [[0.5, 0.3], [0.66, 0.36], [0.38, 0.38]] as const : [[-0.5, 0.26], [-0.36, 0.34], [0.38, 0.28], [0.54, 0.34], [-0.62, 0.36]] as const) oval(c, x * r, y * r, 0.5, 0.5, 'rgba(120,60,30,0.42)');
+  }
+  if (s.beard && facing !== 'up') beard(c, s, side);
+  hat(c, s, facing);
+}
+
+function eye(c: Ctx, x: number, y: number, r: number, asleep: boolean): void {
+  if (asleep) {
+    curve(c, [x - r * 0.18, y], [x, y + r * 0.14], [x + r * 0.18, y], '#3a2520', 1.1);
+    return;
+  }
+  oval(c, x, y, r * 0.19, r * 0.14, 'rgba(238,230,215,0.92)');
+  oval(c, x + r * 0.02, y, r * 0.11, r * 0.13, '#231a1a');
+  curve(c, [x - r * 0.22, y - r * 0.08], [x, y - r * 0.22], [x + r * 0.22, y - r * 0.06], 'rgba(50,28,24,0.75)', 1);
+}
+
+function beard(c: Ctx, s: Style, side: boolean): void {
+  const r = s.head;
+  const colour = fade(c, -r, 0, r, r, tone(s.hair, 0.15), tone(s.hair, -0.2));
+  if (s.beard === 'beard') {
+    blob(c, side ? [[0, r * 0.3], [r * 0.8, r * 0.5], [r * 0.85, r * 0.95], [r * 0.4, r * 1.75], [-r * 0.2, r * 1.1]] : [[-r * 0.95, r * 0.1], [-r * 0.4, r * 0.55], [0, r * 0.45], [r * 0.4, r * 0.55], [r * 0.95, r * 0.1], [r * 0.7, r * 1.25], [0, r * 1.85], [-r * 0.7, r * 1.25]], colour);
+    return;
+  }
+  if (s.beard === 'whiskers') {
+    for (const k of side ? [0] : [-1, 1]) blob(c, [[k * r * 0.95 - 2, -r * 0.2], [k * r * 0.95 + 2, -r * 0.2], [k * r * 0.95 + 3, r * 0.8], [k * r * 0.7, r * 1.15], [k * r * 0.8 - 3, r * 0.7]], colour);
+  }
+  blob(c, side ? [[r * 0.5, r * 0.45], [r * 1.05, r * 0.5], [r * 1, r * 0.72], [r * 0.35, r * 0.8]] : [[0, r * 0.45], [r * 0.6, r * 0.62], [r * 0.72, r * 0.84], [0, r * 0.68], [-r * 0.72, r * 0.84], [-r * 0.6, r * 0.62]], colour);
+}
+
+function hat(c: Ctx, s: Style, facing: Facing): void {
+  const r = s.head;
+  const side = facing === 'side';
+  const front = side ? r * 0.7 : 0;
+  switch (s.hat) {
+    case 'cap':
+    case 'bigcap': {
+      const k = s.hat === 'bigcap' ? 1.28 : 1.12;
+      const colour = s.hatColour!;
+      blob(c, [[-r * k, -r * 0.72], [-r * k * 0.8, -r * 1.42], [0, -r * 1.68], [r * k * 0.85, -r * 1.42], [r * k, -r * 0.75], [r * 0.4, -r * 0.55], [-r * 0.5, -r * 0.55]], fade(c, -r, -r * 1.6, r, -r * 0.5, tone(colour, 0.2), tone(colour, -0.35)));
+      if (facing !== 'up') blob(c, side ? [[r * 0.2, -r * 0.85], [r * 1.1, -r * 0.82], [r * 1.65, -r * 0.5], [r * 0.9, -r * 0.52], [r * 0.2, -r * 0.58]] : [[-r * 0.85, -r * 0.76], [0, -r * 0.92], [r * 0.85, -r * 0.76], [r * 0.6, -r * 0.44], [0, -r * 0.36], [-r * 0.6, -r * 0.44]], tone(colour, -0.4));
+      oval(c, 0, -r * 1.56, 1.8, 1.1, tone(colour, -0.2));
       break;
-    case 'matron':
-      if (facing === 'up') oval(c, 0, y - 2, 21, 20, '#efe9da', INK);
-      else {
-        c.beginPath();
-        c.ellipse(side ? -4 : 0, y - 5, 21, 18, 0, Math.PI, Math.PI * 2);
-        c.closePath();
-        c.fillStyle = '#efe9da';
-        c.fill();
-        c.strokeStyle = INK;
-        c.lineWidth = 2.5;
-        c.stroke();
-        line(c, side ? [-20, y - 5, 14, y - 6] : [-20, y - 6, 20, y - 6], '#fffaf0', 6);
-      }
+    }
+    case 'bonnet':
+    case 'mob': {
+      const linen = '#d5cfc0';
+      const puff: Point[] = facing === 'up'
+        ? [[-r * 1.1, -r * 0.4], [-r * 0.8, -r * 1.4], [0, -r * 1.65], [r * 0.8, -r * 1.4], [r * 1.1, -r * 0.4], [r * 0.7, r * 0.4], [0, r * 0.55], [-r * 0.7, r * 0.4]]
+        : side ? [[-r * 1.2, -r * 0.2], [-r * 1.05, -r * 1.2], [-r * 0.1, -r * 1.6], [r * 0.6, -r * 1.2], [r * 0.45, -r * 0.65], [-r * 0.3, -r * 0.4], [-r * 0.6, r * 0.35]]
+          : [[-r * 1.12, -r * 0.35], [-r * 0.9, -r * 1.3], [0, -r * 1.65], [r * 0.9, -r * 1.3], [r * 1.12, -r * 0.35], [r * 0.7, -r * 0.6], [0, -r * 0.78], [-r * 0.7, -r * 0.6]];
+      blob(c, puff, fade(c, -r, -r, r, 0, tone(linen, 0.12), tone(linen, -0.28)));
+      if (facing !== 'up' && s.hat === 'bonnet') for (const k of side ? [-0.2] : [-0.95, 0.95]) line(c, [k * r, -r * 0.2, k * r * 0.6, r * 1.15], tone(linen, -0.12), 1.8);
       break;
+    }
     case 'cook':
-      box(c, -15, y - 26, 30, 14, 3, '#f5efe0', INK);
-      oval(c, -9, y - 30, 11, 9, '#f5efe0', INK);
-      oval(c, 9, y - 30, 11, 9, '#f5efe0', INK);
-      oval(c, 0, y - 34, 12, 10, '#f5efe0');
-      if (side) line(c, [10, -20, 26, -34], '#b98d4f', 5);
+      box(c, -r * 0.95, -r * 1.35, r * 1.9, r * 0.75, 2, fade(c, -r, 0, r, 0, '#d8d2c4', '#a39d90'));
+      blob(c, [[-r * 1.05, -r * 1.3], [-r * 1.45, -r * 1.9], [-r * 0.7, -r * 2.5], [r * 0.2, -r * 2.55], [r * 1.2, -r * 2.2], [r * 1.35, -r * 1.65], [r * 0.95, -r * 1.25]], fade(c, -r, -r * 2, r * 1.2, -r, '#e2dccd', '#cbc4b4', '#918b7e'));
+      for (const x of [-0.5, 0.1, 0.6]) curve(c, [x * r, -r * 1.35], [x * r * 1.2, -r * 1.8], [x * r * 1.1, -r * 2.2], 'rgba(60,54,54,0.25)', 1.4);
       break;
-    case 'master':
-      oval(c, 0, y - 13, 24, 5, '#2b2530', INK);
-      box(c, -15, y - 40, 30, 27, 3, '#2b2530', INK);
-      c.fillStyle = '#a8493f';
-      c.fillRect(-14, y - 21, 28, 6);
-      break;
-    case 'porter':
-      oval(c, 0, y - 13, 20, 9, '#4a3d35', INK);
-      if (facing !== 'up') oval(c, side ? 13 : 0, y - 8, side ? 11 : 15, 4, '#382d27', INK);
-      box(c, g + 1, -20, 13, 16, 3, '#ffd968', INK);
-      line(c, [g + 3, -21, g + 7, -27, g + 11, -21], INK, 2.5);
-      break;
-    case 'constable':
+    case 'topper':
+      oval(c, side ? r * 0.1 : 0, -r * 0.82, r * 1.5, r * 0.34, '#17141a');
       c.beginPath();
-      c.ellipse(0, y - 9, 20, 27, 0, Math.PI, Math.PI * 2);
+      c.moveTo(-r * 0.92, -r * 0.88);
+      c.quadraticCurveTo(-r * 0.82, -r * 1.7, -r, -r * 2.5);
+      c.ellipse(0, -r * 2.5, r, r * 0.22, 0, Math.PI, 0);
+      c.quadraticCurveTo(r * 0.82, -r * 1.7, r * 0.92, -r * 0.88);
       c.closePath();
-      c.fillStyle = '#1d2740';
+      c.fillStyle = fade(c, -r, 0, r, 0, '#2a262e', '#4b4651', '#242028', '#121014');
       c.fill();
-      c.strokeStyle = INK;
-      c.lineWidth = 2.5;
-      c.stroke();
-      oval(c, 0, y - 9, 23, 4.5, '#141b2e', INK);
-      oval(c, 0, y - 37, 3.5, 3.5, '#dfe5ee', INK);
-      if (facing !== 'up') oval(c, side ? 10 : 0, y - 20, 5, 6, '#dfe5ee', INK);
-      line(c, [-g * 0.9, -20, g * 0.9, -20], '#11182a', 5);
+      c.fillStyle = '#4d2a2a';
+      c.fillRect(-r * 0.9, -r * 1.2, r * 1.8, r * 0.3);
+      break;
+    case 'helmet':
+      c.beginPath();
+      c.moveTo(-r * 1.08, -r * 0.62);
+      c.bezierCurveTo(-r * 1.1, -r * 2, -r * 0.5, -r * 2.4, 0, -r * 2.45);
+      c.bezierCurveTo(r * 0.5, -r * 2.4, r * 1.1, -r * 2, r * 1.08, -r * 0.62);
+      c.closePath();
+      c.fillStyle = fade(c, -r, 0, r, 0, '#1d2740', '#35435f', '#1b2438', '#0e1322');
+      c.fill();
+      blob(c, [[-r * 1.2, -r * 0.7], [0, -r * 0.88], [r * 1.2 + front * 0.5, -r * 0.7], [r * 1.05 + front * 0.6, -r * 0.42], [0, -r * 0.42], [-r * 1.05, -r * 0.48]], '#0e1322');
+      oval(c, 0, -r * 2.46, 1.8, 2, '#b9c0cc');
+      if (facing !== 'up') oval(c, front, -r * 1.38, r * 0.3, r * 0.38, '#b9c0cc');
+      if (facing !== 'up') oval(c, front, -r * 1.38, r * 0.17, r * 0.22, '#5f6a7d');
+      break;
+    case 'none':
       break;
   }
+}
+
+function lantern(c: Ctx, s: Style, facing: Facing, swing: number): void {
+  const x = facing === 'side' ? swing * -9 + 5 : (facing === 'up' ? -1 : 1) * (s.shoulders + 5);
+  const y = -s.tall * 0.42;
+  curve(c, [x - 4, y + 5], [x, y - 5], [x + 4, y + 5], '#2a282d', 1.4);
+  box(c, x - 5, y + 5, 10, 14, 1.5, '#2a282d');
+  box(c, x - 3.4, y + 7, 6.8, 9.6, 1, fade(c, 0, y + 7, 0, y + 17, '#fff0b8', '#f0a63c'));
+}
+
+function broom(c: Ctx, shoulder: number, chore: number): void {
+  const x = chore * 9;
+  line(c, [-3, -shoulder + 2, 9 + x, -7], '#7b5d42', 2.8);
+  poly(c, [[5 + x, -11], [13 + x, -11], [18 + x * 1.2, 4], [2 + x * 1.2, 4]], fade(c, 0, -11, 0, 4, '#8a7340', '#5a4826'));
+}
+
+/** On hands and knees with a brush, facing right. */
+function scrubbing(c: Ctx, s: Style, chore: number): void {
+  const reach = 20 + chore * 7;
+  oval(c, 15, 3, 25, 7, 'rgba(150,170,185,0.25)');
+  boot(c, -23, 0, true);
+  line(c, [-19, -3, -4, -4], s.legs, 8);
+  line(c, [8, -24, reach - 2, -4], tone(s.coat, -0.35), 5.5);
+  blob(c, [[-20, -4], [-23, -18], [-12, -30], [4, -34], [13, -27], [9, -15], [2, -7], [0, 0], [-14, 1]], fade(c, 0, -34, 0, 0, tone(s.coat, 0.14), s.coat, tone(s.coat, -0.4)));
+  if (s.apron) curve(c, [-13, -29], [-9, -17], [-12, -3], tone(s.apron, -0.1), 3);
+  line(c, [10, -25, reach, -5], tone(s.coat, 0.04), 5.5);
+  oval(c, reach + 1, -3, 3.4, 3, s.skin);
+  box(c, reach - 5, -1, 13, 5, 1.5, '#7b5d42');
+  c.save();
+  c.translate(15, -36);
+  c.rotate(0.35);
+  head(c, s, 'side', false);
+  c.restore();
 }

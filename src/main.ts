@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { DETAIL } from './art/shapes.ts';
 import { BootScene } from './scenes/BootScene.ts';
 import { HudScene } from './scenes/HudScene.ts';
 import { PlayScene } from './scenes/PlayScene.ts';
@@ -8,8 +9,8 @@ import { VIEW } from './scenes/ui.ts';
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: VIEW.width,
-  height: VIEW.height,
+  width: VIEW.width * DETAIL,
+  height: VIEW.height * DETAIL,
   backgroundColor: '#14121c',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   audio: { noAudio: true }, // sound.ts makes its own

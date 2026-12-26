@@ -3,7 +3,7 @@ import { TILE } from '../art/shapes.ts';
 import { objective, rankFor } from '../sim/story.ts';
 import type { GameEvent, Interaction } from '../sim/world.ts';
 import type { PlayScene } from './PlayScene.ts';
-import { DARK, GOLD, VIEW, label, panel } from './ui.ts';
+import { DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
 /** Everything pinned to the screen: goal, pockets, prompts and the big messages. */
 export class HudScene extends Phaser.Scene {
@@ -25,6 +25,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   create(): void {
+    fitCamera(this);
     this.overlay = null;
     this.pockets = [];
     this.pocketsShown = '-';
@@ -33,11 +34,11 @@ export class HudScene extends Phaser.Scene {
     panel(this, VIEW.width - 356, 14, 340, 48);
     this.pocketNote = label(this, VIEW.width - 340, 26, '', 20);
     label(this, VIEW.width / 2, VIEW.height - 16,
-      'Move: arrows / WASD    Run: Shift    Use: E    Throw food: Q    Raspberry: F    Pause: P', 17,
+      'Move: arrows / WASD    Run: Shift    Use: Space    Throw food: Q    Raspberry: F    Pause: P', 17,
       { stroke: DARK, strokeThickness: 5 }).setOrigin(0.5, 1).setAlpha(0.85);
     this.prompt = label(this, VIEW.width / 2, VIEW.height - 74, '', 25,
       { color: DARK, backgroundColor: GOLD, padding: { x: 16, y: 8 }, fontStyle: 'bold' }).setOrigin(0.5);
-    this.arrow = this.add.triangle(0, 0, 0, 0, 0, 26, 24, 13, 0xffd45e).setStrokeStyle(3, 0x2a2230);
+    this.arrow = this.add.triangle(0, 0, 0, 0, 0, 16, 17, 8, 0xdcb765, 0.9).setStrokeStyle(1.5, 0x241c1c);
 
     const { events } = this.game;
     events.on('sim', this.onSim, this);
@@ -57,22 +58,22 @@ export class HudScene extends Phaser.Scene {
     this.goal.setText(goal.text);
 
     const action = world.phase === 'playing' ? world.interaction() : null;
-    this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey) : '');
+    this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey, player.food.at(-1)) : '');
 
     // An arrow orbiting the player, pointing at the goal.
     const camera = this.play.cameras.main;
-    const x = player.pos.x * TILE - camera.scrollX;
-    const y = player.pos.y * TILE - camera.scrollY - 24;
+    const x = player.pos.x * TILE - camera.worldView.x;
+    const y = player.pos.y * TILE - camera.worldView.y - 34;
     const angle = Math.atan2(goal.at.y - player.pos.y, goal.at.x - player.pos.x);
     const far = Math.hypot(goal.at.x - player.pos.x, goal.at.y - player.pos.y) > 2.5;
     this.arrow.setVisible(far && world.phase === 'playing')
-      .setPosition(x + Math.cos(angle) * 84, y + Math.sin(angle) * 84).setRotation(angle);
+      .setPosition(x + Math.cos(angle) * 72, y + Math.sin(angle) * 72).setRotation(angle);
 
     const carried = [...(player.hasKey ? ['key'] : []), ...player.food];
     if (carried.join() !== this.pocketsShown) {
       this.pocketsShown = carried.join();
       for (const pic of this.pockets) pic.destroy();
-      this.pockets = carried.map((name, i) => this.add.image(VIEW.width - 238 + i * 42, 38, name).setScale(0.85));
+      this.pockets = carried.map((name, i) => this.add.image(VIEW.width - 238 + i * 42, 38, name).setScale(1 / 3));
       this.pocketNote.setText(carried.length ? 'Pockets:' : 'Pockets: just fluff');
     }
   }
@@ -116,7 +117,7 @@ export class HudScene extends Phaser.Scene {
     const seconds = String(Math.floor(time % 60)).padStart(2, '0');
     const caught = timesCaught === 0 ? 'Never caught' : `Caught ${timesCaught} time${timesCaught === 1 ? '' : 's'}`;
     this.showOverlay('FREE!',
-      `You melt into the foggy alley with all of London ahead of you.\n\n${caught}   •   Out in ${minutes}:${seconds}   •   ${player.food.length} of ${this.play.world.level.food.length} suppers kept\n\nThey'll call you: ${rankFor(timesCaught, player.food.length)}`,
+      `You melt into the foggy alley with all of London ahead of you.\n\n${caught}   •   Out in ${minutes}:${seconds}   •   Suppers kept: ${player.food.length}\n\nThey'll call you: ${rankFor(timesCaught, player.food.length)}`,
       'Press Enter to escape all over again');
     this.input.keyboard!.once('keydown-ENTER', () => {
       this.scene.stop();
@@ -146,14 +147,16 @@ export class HudScene extends Phaser.Scene {
   }
 }
 
-function promptFor(action: Interaction, hasKey: boolean): string {
+function promptFor(action: Interaction, hasKey: boolean, snack: string | undefined): string {
   switch (action.kind) {
-    case 'leave': return 'E  Climb out';
-    case 'hide': return 'E  Hide';
-    case 'bell': return 'E  Ring the dinner bell';
-    case 'key': return 'E  Pinch the key';
-    case 'gate': return hasKey ? 'E  Unlock the gate' : 'E  Try the gate';
-    case 'food': return `E  Pinch the ${action.name}`;
-    case 'dropped': return `E  Pick up the ${action.food.name}`;
+    case 'leave': return 'SPACE  Climb out';
+    case 'hide': return `SPACE  ${action.text}`;
+    case 'bell': return 'SPACE  Ring the dinner bell';
+    case 'key': return 'SPACE  Pinch the key';
+    case 'gate': return hasKey ? 'SPACE  Unlock the gate' : 'SPACE  Try the gate';
+    case 'food': return `SPACE  Pinch the ${action.name}`;
+    case 'talk': return `SPACE  Talk to ${action.kid.def.name}`;
+    case 'bribe': return `SPACE  Buy ${action.kid.def.name} off with your ${snack}`;
+    case 'dropped': return `SPACE  Pick up the ${action.food.name}`;
   }
 }

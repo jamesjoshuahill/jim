@@ -19,13 +19,15 @@ Then open http://localhost:5173.
 | --- | --- |
 | Arrows or WASD | Tiptoe about |
 | Shift | Run: fast, but noisy |
-| E or Space | Hide, pinch, ring the bell, open the gate |
+| Space (or E) | Hide, pinch, talk, ring the bell, open the gate |
 | Q | Throw food to lure a grown-up |
 | F | Blow a raspberry, which also lures them |
 | P or Esc | Pause |
 | M | Sound on or off |
 
-Pinch the key from the Master's office, cross the yard, unlock the gate and slip past the constable to the alley. Purple beds, cupboards, baskets and barrels are hiding places.
+Pinch the key from the Master's office, cross the yard, unlock the gate and slip past the constable to the alley. You can hide under any empty bed, and in cupboards, washing baskets, barrels and bushes; a small pointer shows what Space will use.
+
+Talk to the other children: most are friends and will help. Snitchley tells the staff on you, unless you give him something to eat.
 
 ## Work on it
 

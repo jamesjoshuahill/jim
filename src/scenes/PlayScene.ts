@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { PERSON } from '../art/people.ts';
-import { TILE } from '../art/shapes.ts';
-import { type Vec, centre, dist } from '../sim/grid.ts';
-import type { TileSpot } from '../sim/level.ts';
+import { PERSON, type Pose } from '../art/people.ts';
+import { propBounds } from '../art/props.ts';
+import { DETAIL, TILE } from '../art/shapes.ts';
+import { type Vec, dist } from '../sim/geometry.ts';
 import { workhouse } from '../sim/levels/workhouse.ts';
-import { type GameEvent, type Guard, type Input, TUNING, World } from '../sim/world.ts';
+import type { Walker } from '../sim/place.ts';
+import { type GameEvent, type Guard, type Input, type Kid, TUNING, World } from '../sim/world.ts';
 import { sound, toggleMute } from '../sound.ts';
-import { mapKey, personKey } from './BootScene.ts';
+import { LIGHT_DETAIL, lightKey, mapKey, personKey, propKey } from './BootScene.ts';
 import { DARK, label } from './ui.ts';
 
 const STEP = 1 / 60;
@@ -20,6 +21,10 @@ const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
   heard: ['What was that?', "Who's there?", 'Did I hear...?'],
   wokeUp: ['Wuh?! Pudding?!', 'Snrk! Who? What?'],
   munching: ['Ooh! Free supper!', "Don't mind if I do!", 'Mmm! Finders keepers!'],
+  warned: ["Psst! Matron's coming!", 'Hide! Quick!', 'Bonnet alert!'],
+  bullySaw: ["I'm TELLING on you!", 'MATRON! MAAATRON!', "Ooh, you're for it now!"],
+  bullyTold: ['They went THAT way!', 'It was them! I saw!'],
+  bribed: ['Mmf. I saw nuffink.', 'Pleasure doing business.'],
 };
 
 const KEYS = {
@@ -43,7 +48,8 @@ export class PlayScene extends Phaser.Scene {
   private readonly pressed = { ...NOTHING_PRESSED };
   private child!: Phaser.GameObjects.Image;
   private eyes!: Phaser.GameObjects.Image;
-  private people!: Map<Guard, Phaser.GameObjects.Image>;
+  private people!: Map<Guard | Kid, Phaser.GameObjects.Image>;
+  private lanterns!: Map<Guard, Phaser.GameObjects.Image>;
   private cones!: Phaser.GameObjects.Graphics;
   private marks!: Phaser.GameObjects.Graphics;
   private gate!: Phaser.GameObjects.Image;
@@ -63,31 +69,38 @@ export class PlayScene extends Phaser.Scene {
     this.spare = 0;
     Object.assign(this.pressed, NOTHING_PRESSED);
     this.bubbles = [];
-    const { grid, level } = this.world;
+    const { place, level } = this.world;
 
-    this.add.image(0, 0, mapKey(level.id)).setOrigin(0).setDepth(-10);
-    this.cones = this.add.graphics().setDepth(-5);
+    this.add.image(0, 0, mapKey(level.id)).setOrigin(0).setScale(1 / DETAIL).setDepth(-10);
+    // Night goes over everything; the cones and glows go over the night.
+    this.add.image(0, 0, lightKey(level.id)).setOrigin(0).setScale(1 / LIGHT_DETAIL).setDepth(50_000).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.cones = this.add.graphics().setDepth(50_001);
     this.marks = this.add.graphics().setDepth(90_000);
 
-    const spotOf = (kind: string): TileSpot => [...grid.each()].find((t) => t.tile.kind === kind)!;
-    const gate = spotOf('gate');
-    this.gate = this.add.image(gate.tx * TILE, gate.ty * TILE, 'gate-shut').setOrigin(0).setDepth(-4);
-    const hook = px(centre(spotOf('keyhook').tx, spotOf('keyhook').ty));
-    this.keyPic = this.add.image(hook.x, hook.y - 8, 'key').setDepth(-3);
-    this.tweens.add({ targets: this.keyPic, angle: 10, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    place.props.forEach((prop, i) => {
+      const { left, up, width, height } = propBounds(prop);
+      const lies = prop.kind === 'rug' || prop.kind === 'keyhook';
+      this.add.image(prop.x * TILE, prop.y * TILE, propKey(level.id, i))
+        .setOrigin(left / width, up / height).setScale(1 / DETAIL).setDepth(lies ? -6 : prop.y * TILE);
+    });
+    const gate = place.middleOf('gate');
+    this.gate = this.add.image(gate.x * TILE, (gate.y + 0.5) * TILE, 'gate-shut').setOrigin(0.5, 1).setScale(1 / DETAIL).setDepth(gate.y * TILE);
+    const hook = px(place.props.find((p) => p.kind === 'keyhook')!);
+    this.keyPic = this.add.image(hook.x, hook.y - 30, 'key').setScale(0.75 / 3).setAngle(90).setDepth(-3);
+    this.tweens.add({ targets: this.keyPic, angle: 82, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
-    this.foodPics = new Map(level.food.map((f) => {
-      const at = px(centre(f.tx, f.ty));
-      return [`${f.tx},${f.ty}`, this.add.image(at.x, at.y - 10, f.name).setDepth(-3)];
-    }));
+    this.foodPics = new Map(level.food.map((f) =>
+      [`${f.x},${f.y}`, this.add.image(f.x * TILE, f.y * TILE - 42, f.name).setScale(0.85 / 3).setDepth((f.y + 0.6) * TILE)]));
     this.droppedPics = new Map();
 
-    this.child = this.add.image(0, 0, personKey('child', 'down', 0)).setOrigin(0.5, FEET);
-    this.eyes = this.add.image(0, 0, 'eyes').setScale(0.7).setVisible(false).setDepth(80_000);
-    this.people = new Map(this.world.guards.map((g) => [g, this.add.image(0, 0, personKey(g.def.look, 'down', 0)).setOrigin(0.5, FEET)]));
+    this.child = this.personPic('child');
+    this.eyes = this.add.image(0, 0, 'eyes').setScale(0.9 / 3).setVisible(false).setDepth(80_000);
+    this.people = new Map([...this.world.guards, ...this.world.kids].map((p) => [p, this.personPic(p.def.look)]));
+    this.lanterns = new Map(this.world.guards.filter((g) => g.def.look === 'porter' || g.def.look === 'constable')
+      .map((g) => [g, this.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6).setDepth(50_002)]));
 
     this.listenToKeys();
-    this.cameras.main.setBounds(0, -76, grid.width * TILE, grid.height * TILE + 116);
+    this.cameras.main.setZoom(DETAIL).setBounds(0, -70, place.width * TILE, place.height * TILE + 110);
     this.drawPeople();
     this.cameras.main.startFollow(this.child, false, 0.12, 0.12, 0, 30);
     this.cameras.main.fadeIn(400);
@@ -119,6 +132,10 @@ export class PlayScene extends Phaser.Scene {
     this.makeSnores(delta);
   }
 
+  private personPic(look: string): Phaser.GameObjects.Image {
+    return this.add.image(0, 0, personKey(look, 'down', 0)).setOrigin(0.5, FEET).setScale(1 / DETAIL);
+  }
+
   private listenToKeys(): void {
     this.keys = this.input.keyboard!.addKeys(KEYS) as Keys;
     const { keys, pressed } = this;
@@ -146,7 +163,31 @@ export class PlayScene extends Phaser.Scene {
       const lines = SAYINGS[event.type];
       if (lines) this.say(Phaser.Utils.Array.GetRandom([...lines]), () => event.guard.pos, 1.7);
     }
+    if ('kid' in event) {
+      const { kid } = event;
+      const { role } = kid.def;
+      const shout = role.friend && role.favour.kind === 'racket' ? role.favour.shout : '';
+      const line = event.type === 'kidSays' ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...SAYINGS[event.type] ?? ['...']]);
+      this.say(line, () => kid.pos, event.type === 'kidSays' ? 1.6 + line.length * 0.045 : 2);
+    }
     switch (event.type) {
+      case 'kidSays':
+      case 'bribed':
+        sound.rustle();
+        break;
+      case 'warned':
+        sound.whistle();
+        break;
+      case 'racket':
+        sound.clatter();
+        this.ring(event.kid.pos, TUNING.racketNoise);
+        break;
+      case 'bullySaw':
+        sound.taunt();
+        break;
+      case 'bullyTold':
+        sound.oi();
+        break;
       case 'noticed':
       case 'heard':
         sound.huh();
@@ -166,7 +207,7 @@ export class PlayScene extends Phaser.Scene {
         break;
       case 'gotFood':
         sound.pickUp();
-        if (event.spot) this.foodPics.get(`${event.spot.tx},${event.spot.ty}`)?.setVisible(false);
+        this.foodPics.get(`${event.from.x},${event.from.y}`)?.setVisible(false);
         this.say(`Yoink! One ${event.name}.`, child, 1.8);
         break;
       case 'emptyPockets':
@@ -185,7 +226,7 @@ export class PlayScene extends Phaser.Scene {
         sound.throw();
         const from = px(event.from);
         const to = px(event.food.pos);
-        const pic = this.add.image(from.x, from.y - 40, event.food.name).setDepth(to.y);
+        const pic = this.add.image(from.x, from.y - 40, event.food.name).setScale(0.85 / 3).setDepth(to.y);
         this.droppedPics.set(event.food.id, pic);
         this.tweens.add({ targets: pic, x: to.x, duration: 300 });
         this.tweens.add({ targets: pic, y: to.y, angle: 360, duration: 300, ease: 'Back.in' });
@@ -199,8 +240,8 @@ export class PlayScene extends Phaser.Scene {
         break;
       case 'bell':
         sound.bell();
-        this.say('DING! DING! DING!', () => centre(event.spot.tx, event.spot.ty), 2.2);
-        this.ring(centre(event.spot.tx, event.spot.ty), 14);
+        this.say('DING! DING! DING!', () => event.at, 2.2);
+        this.ring(event.at, 14);
         break;
       case 'caught':
         sound.caught();
@@ -217,7 +258,7 @@ export class PlayScene extends Phaser.Scene {
   /** A ripple showing how far a noise carries. */
   private ring(at: Vec, radius: number): void {
     const { x, y } = px(at);
-    const circle = this.add.circle(x, y, radius * TILE).setStrokeStyle(4, 0xffffff, 0.6).setDepth(-2).setScale(0.05);
+    const circle = this.add.circle(x, y, radius * TILE).setStrokeStyle(2, 0xf3e6c4, 0.4).setDepth(-2).setScale(0.05);
     this.tweens.add({ targets: circle, scale: 1, alpha: 0, duration: 650, ease: 'Quad.out', onComplete: () => circle.destroy() });
   }
 
@@ -229,7 +270,7 @@ export class PlayScene extends Phaser.Scene {
       b.text.destroy();
       return false;
     });
-    const text = label(this, 0, 0, words, 19, { color: DARK, backgroundColor: '#fff8e4', padding: { x: 10, y: 6 }, fontStyle: 'bold' })
+    const text = label(this, 0, 0, words, 17, { color: DARK, backgroundColor: '#e9dfc6', padding: { x: 9, y: 5 } })
       .setOrigin(0.5, 1).setDepth(100_000);
     this.bubbles.push({ text, at, left: seconds });
   }
@@ -245,7 +286,7 @@ export class PlayScene extends Phaser.Scene {
       const { x, y } = px(b.at());
       const half = b.text.width / 2 + 8;
       const onScreen = view.contains(x, y);
-      b.text.setPosition(onScreen ? Phaser.Math.Clamp(x, view.left + half, view.right - half) : x, y - 98);
+      b.text.setPosition(onScreen ? Phaser.Math.Clamp(x, view.left + half, view.right - half) : x, y - 122);
       return true;
     });
   }
@@ -253,19 +294,29 @@ export class PlayScene extends Phaser.Scene {
   // --- drawing ------------------------------------------------------------
 
   private drawPeople(): void {
-    const { player, guards, dropped } = this.world;
+    const { player, guards, kids, dropped } = this.world;
     const clock = this.time.now / 1000;
-    pose(this.child, 'child', player.pos, player.facing, player.moving ? clock * (player.running ? 11 : 7) : null);
+    const step = (who: Walker, pace: number): number | null => (who.moving ? clock * pace : null);
+    pose(this.child, 'child', player.pos, player.facing, player.moving ? clock * (player.running ? 13 : 8) : null);
     this.child.setVisible(!player.hiddenIn);
     this.eyes.setVisible(!!player.hiddenIn);
     if (player.hiddenIn) {
-      const at = px(centre(player.hiddenIn.tx, player.hiddenIn.ty));
-      this.eyes.setPosition(at.x + Math.sin(clock * 1.5) * 4, at.y - 4);
+      const { kind, shape } = player.hiddenIn;
+      const at = px(player.hiddenIn);
+      // Peeping out of the lid, the door or the dark under the bed.
+      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : 24;
+      this.eyes.setPosition(at.x + (kind === 'cupboard' ? 14 : 0) + Math.sin(clock * 1.5) * 2, at.y - lift);
     }
 
     for (const guard of guards) {
-      const pace = guard.mode === 'chase' ? 11 : 5.5;
-      pose(this.people.get(guard)!, guard.def.look, guard.pos, guard.facing, guard.moving ? clock * pace : null, guard.mode === 'asleep');
+      pose(this.people.get(guard)!, guard.def.look, guard.pos, guard.facing, step(guard, guard.mode === 'chase' ? 13 : 6), guard.mode === 'asleep' ? 'asleep' : 'stand');
+      const { x, y } = px(guard.pos);
+      this.lanterns.get(guard)?.setPosition(x, y - 30).setAlpha(0.5 + Math.sin(clock * 9 + x) * 0.03);
+    }
+    for (const kid of kids) {
+      // Someone scrubbing or sitting keeps at it, whatever is going on.
+      const busy = kid.def.pose && !kid.moving;
+      pose(this.people.get(kid)!, kid.def.look, kid.pos, kid.facing, busy && kid.def.pose !== 'sit' ? clock * 5 : step(kid, kid.mode === 'telling' ? 12 : 6), busy ? kid.def.pose : 'stand');
     }
 
     const lying = new Set(dropped.map((f) => f.id));
@@ -281,29 +332,49 @@ export class PlayScene extends Phaser.Scene {
     const { cones, marks, world } = this;
     cones.clear();
     marks.clear();
+    const cone = (who: Walker, shape: { range: number; halfAngle: number }, colour: number, alpha: number): void => {
+      // Many faint fans, one inside the other, so the light fades with distance.
+      const edge = world.viewEdge(who, shape);
+      cones.fillStyle(colour, alpha / 4);
+      for (let k = 1; k > 0.1; k -= 0.075) {
+        const fan = edge.map((p) => {
+          const pull = Math.min(1, (shape.range * k) / dist(p, who.pos));
+          return px({ x: who.pos.x + (p.x - who.pos.x) * pull, y: who.pos.y + (p.y - who.pos.y) * pull });
+        });
+        cones.fillPoints([px(who.pos), ...fan].map((p) => new Phaser.Math.Vector2(p.x, p.y)), true);
+      }
+    };
+    /** A clock that fills up as they make up their mind about you. */
+    const doubt = (who: Walker, amount: number): void => {
+      const { x, y } = px(who.pos);
+      marks.fillStyle(0x15110f, 0.8).fillCircle(x + 26, y - 92, 10);
+      marks.fillStyle(0xe8a13c, 1).slice(x + 26, y - 92, 7.5, -Math.PI / 2, -Math.PI / 2 + amount * Math.PI * 2).fillPath();
+    };
     for (const guard of world.guards) {
-      const { x, y } = px(guard.pos);
       if (guard.mode !== 'asleep' && guard.mode !== 'munch') {
-        const colour = guard.mode === 'chase' ? 0xff4a3a : guard.suspicion > 0 || guard.mode !== 'patrol' ? 0xffa336 : 0xfff0a0;
-        const edge = world.viewEdge(guard).map(px);
-        cones.fillStyle(colour, guard.mode === 'chase' ? 0.3 : 0.22);
-        cones.fillPoints([{ x, y }, ...edge].map((p) => new Phaser.Math.Vector2(p.x, p.y)), true);
+        const colour = guard.mode === 'chase' ? 0xe0483a : guard.suspicion > 0 || guard.mode !== 'patrol' ? 0xf0963a : 0xf5dfa0;
+        cone(guard, guard.def.cone, colour, guard.mode === 'chase' ? 0.17 : 0.12);
       }
-      // A clock that fills up as they make up their mind about you.
-      if (guard.suspicion > 0 && guard.mode !== 'chase') {
-        marks.fillStyle(0x2a2230, 0.8).fillCircle(x + 34, y - 82, 13);
-        marks.fillStyle(0xffa336, 1).slice(x + 34, y - 82, 10, -Math.PI / 2, -Math.PI / 2 + guard.suspicion * Math.PI * 2).fillPath();
-      }
+      if (guard.suspicion > 0 && guard.mode !== 'chase') doubt(guard, guard.suspicion);
+    }
+    for (const kid of world.kids) {
+      const { role } = kid.def;
+      if (role.friend || kid.mode !== 'idle') continue;
+      if (kid.rest === 0) cone(kid, role.cone, 0x9fd08a, 0.13);
+      if (kid.suspicion > 0) doubt(kid, kid.suspicion);
     }
     this.markInteraction();
   }
 
   private markInteraction(): void {
     const action = this.world.phase === 'playing' ? this.world.interaction() : null;
-    if (!action || !('spot' in action)) return;
-    const { x, y } = px(centre(action.spot.tx, action.spot.ty));
-    const grow = Math.sin(this.time.now / 160) * 2;
-    this.marks.lineStyle(3, 0xffe08a, 0.9).strokeRoundedRect(x - 31 - grow, y - 31 - grow, 62 + grow * 2, 62 + grow * 2, 10);
+    if (!action || action.kind === 'leave') return;
+    // A small bobbing pointer over whatever Space would use.
+    const { x, y } = px(action.at);
+    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, talk: 92, bribe: 104 }[action.kind];
+    const top = y - tall - (action.kind === 'hide' && action.prop.kind === 'cupboard' ? 52 : 0) - Math.sin(this.time.now / 180) * 3;
+    this.marks.fillStyle(0x15110f, 0.7).fillTriangle(x - 10, top - 14, x + 10, top - 14, x, top + 2);
+    this.marks.fillStyle(0xe8c878, 1).fillTriangle(x - 7, top - 12, x + 7, top - 12, x, top - 1);
   }
 
   private makeFootsteps(delta: number): void {
@@ -332,11 +403,13 @@ export class PlayScene extends Phaser.Scene {
 const px = (at: Vec): Vec => ({ x: at.x * TILE, y: at.y * TILE });
 
 /** Point someone the right way and pick their walking frame. */
-function pose(pic: Phaser.GameObjects.Image, look: string, at: Vec, angle: number, stride: number | null, asleep = false): void {
+function pose(pic: Phaser.GameObjects.Image, look: string, at: Vec, angle: number, stride: number | null, doing: Pose = 'stand'): void {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const facing = asleep ? 'asleep' : Math.abs(cos) > Math.abs(sin) * 0.95 ? 'side' : sin > 0 ? 'down' : 'up';
-  const frame = stride === null ? 0 : 1 + (Math.floor(stride) % 2);
+  const facing = Math.abs(cos) > Math.abs(sin) * 0.95 ? 'side' : sin > 0 ? 'down' : 'up';
+  const frame = stride === null ? 0 : 1 + (Math.floor(stride) % 4);
   const { x, y } = px(at);
-  pic.setTexture(personKey(look, facing, frame)).setFlipX(facing === 'side' && cos < 0).setPosition(x, y + 14).setDepth(y);
+  // Chores are drawn facing right, and only scrubbing looks different the other way.
+  const flip = doing === 'scrub' ? cos < 0 : doing === 'stand' && facing === 'side' && cos < 0;
+  pic.setTexture(personKey(look, facing, frame, doing)).setFlipX(flip).setPosition(x, y + 10).setDepth(y);
 }

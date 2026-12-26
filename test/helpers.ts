@@ -1,4 +1,4 @@
-import type { GuardDef, LevelDef } from '../src/sim/level.ts';
+import type { GuardDef, KidDef, LevelDef } from '../src/sim/level.ts';
 import { type GameEvent, type Input, NO_INPUT, World } from '../src/sim/world.ts';
 
 export const DT = 1 / 60;
@@ -8,18 +8,30 @@ export const guardDef = (over: Partial<GuardDef> = {}): GuardDef => ({
   name: 'Test Guard',
   look: 'matron',
   cone: { range: 6, halfAngle: 0.5 },
-  hearsBell: true,
-  route: [{ tx: 1, ty: 1, wait: 1e9, face: 0 }],
+  staff: true,
+  route: [{ x: 1.5, y: 1.5, wait: 1e9, face: 0 }],
   caughtLines: ['Gotcha!'],
+  ...over,
+});
+
+export const kidDef = (over: Partial<KidDef> = {}): KidDef => ({
+  id: 'k',
+  name: 'Test Kid',
+  look: 'pip',
+  route: [{ x: 1.5, y: 1.5, face: 0 }],
+  role: { friend: true, favour: { kind: 'tip' } },
+  lines: ['Hello!'],
   ...over,
 });
 
 export const level = (map: string[], over: Partial<LevelDef> = {}): LevelDef => ({
   id: 'test',
   map,
-  start: { tx: 1, ty: 1 },
-  outsideStart: { tx: 1, ty: 1 },
+  start: { x: 1.5, y: 1.5 },
+  outsideStart: { x: 1.5, y: 1.5 },
+  props: [],
   guards: [],
+  kids: [],
   food: [],
   signs: [],
   ...over,

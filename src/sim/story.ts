@@ -1,6 +1,5 @@
+import type { Vec } from './geometry.ts';
 import type { World } from './world.ts';
-import type { Vec } from './grid.ts';
-import { centre } from './grid.ts';
 
 export interface Objective {
   text: string;
@@ -10,17 +9,15 @@ export interface Objective {
 
 /** What the player should do next. */
 export function objective(world: World): Objective {
-  const find = (kind: string): Vec => {
-    for (const { tx, ty, tile } of world.grid.each()) if (tile.kind === kind) return centre(tx, ty);
-    throw new Error(`No ${kind} on this map`);
-  };
-  if (!world.player.hasKey) return { text: "Pinch the gate key from the Master's office", at: find('keyhook') };
-  if (!world.grid.gateOpen) return { text: 'Cross the yard and unlock the gate', at: find('gate') };
-  if (!world.outside) {
-    const { tx, ty } = world.level.outsideStart;
-    return { text: 'Out of the gate, quick!', at: centre(tx, ty) };
+  const { place, player } = world;
+  if (!player.hasKey) {
+    const hook = place.props.find((p) => p.kind === 'keyhook');
+    if (!hook) throw new Error('No key on this map');
+    return { text: "Pinch the gate key from the Master's office", at: hook };
   }
-  return { text: 'Slip past the constable to the alley', at: find('exit') };
+  if (!place.gateOpen) return { text: 'Cross the yard and unlock the gate', at: place.middleOf('gate') };
+  if (!world.outside) return { text: 'Out of the gate, quick!', at: world.level.outsideStart };
+  return { text: 'Slip past the constable to the alley', at: place.middleOf('exit') };
 }
 
 /** A cheeky title for the end screen. */

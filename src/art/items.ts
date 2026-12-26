@@ -1,67 +1,97 @@
-import { type Ctx, TILE, box, line, oval } from './shapes.ts';
+import { type Ctx, TILE, box, curve, drum, fade, line, oval, poly, tone } from './shapes.ts';
 
-const INK = '#2a2230';
-
-/** Small pictures, each drawn on a 48 by 48 square. */
+/** Small pictures, each drawn on a 40 by 40 square. */
 export const ITEMS: Record<string, (c: Ctx) => void> = {
   key(c) {
-    oval(c, 14, 24, 9, 9, '#f2c14e', INK);
-    oval(c, 14, 24, 4, 4, INK);
-    line(c, [23, 24, 42, 24], INK, 8);
-    line(c, [23, 24, 42, 24], '#f2c14e', 4);
-    line(c, [36, 25, 36, 32], '#f2c14e', 4);
-    line(c, [41, 25, 41, 30], '#f2c14e', 4);
+    const brass = fade(c, 0, 10, 0, 32, '#f3d88f', '#a87f33');
+    c.beginPath();
+    c.arc(11, 20, 6, 0, Math.PI * 2);
+    c.strokeStyle = brass;
+    c.lineWidth = 3.6;
+    c.stroke();
+    line(c, [17, 20, 34, 20], brass, 3.4);
+    line(c, [29, 21, 29, 27], brass, 3);
+    line(c, [33.5, 21, 33.5, 26], brass, 3);
   },
   'currant bun'(c) {
-    oval(c, 24, 28, 17, 12, '#c98a45', INK);
-    oval(c, 24, 23, 15, 9, '#e0a75c');
-    for (const [x, y] of [[17, 22], [25, 19], [31, 25], [23, 28]] as const) oval(c, x, y, 2, 2, INK);
+    oval(c, 21, 26, 12, 6.5, 'rgba(15,8,8,0.4)');
+    oval(c, 20, 22, 11.5, 8.6, fade(c, 12, 14, 28, 30, '#d29a58', '#a8672f', '#6e3f1d'));
+    for (const [x, y] of [[15, 20], [21, 17], [26, 21], [19, 24]] as const) oval(c, x, y, 1.3, 1.1, '#2c1a18');
+    curve(c, [13, 18], [17, 14], [22, 14.6], 'rgba(255,235,200,0.5)', 1.6);
   },
   'pork pie'(c) {
-    box(c, 8, 20, 32, 18, 4, '#b8763a', INK);
-    oval(c, 24, 20, 18, 9, '#dba055', INK);
-    line(c, [20, 17, 24, 22], '#8d5426', 2);
-    line(c, [28, 17, 24, 22], '#8d5426', 2);
+    c.save();
+    c.translate(20, 27);
+    drum(c, 12.5, 0.55, 9, '#a8703a', 0.6);
+    oval(c, 0, -9, 13, 7.2, fade(c, -10, -15, 10, -3, '#dba663', '#a56c36'));
+    for (let i = 0; i < 12; i++) oval(c, Math.cos(i * 0.524) * 12, -9 + Math.sin(i * 0.524) * 6.5, 1.9, 1.4, '#c48a4a');
+    oval(c, 0, -9.5, 1.8, 1.2, '#4a2a18');
+    c.restore();
   },
   'string of sausages'(c) {
-    for (const [x, y] of [[13, 18], [24, 27], [35, 20]] as const) {
-      oval(c, x, y, 8, 6, '#c4604a', INK);
-      oval(c, x - 2, y - 2, 3, 1.5, '#e79a83');
+    curve(c, [6, 16], [16, 34], [34, 19], 'rgba(15,8,8,0.35)', 8);
+    for (const [x, y, turn] of [[10, 18, 0.9], [19, 25, 0.1], [29, 21, -0.7]] as const) {
+      oval(c, x, y, 6.6, 4, fade(c, x, y - 4, x, y + 4, '#b86a52', '#74342a'), turn);
+      oval(c, x - 1, y - 1.5, 3, 0.9, 'rgba(255,220,200,0.4)', turn);
     }
   },
   'bowl of cold gruel'(c) {
-    oval(c, 24, 30, 17, 11, '#7b8a94', INK);
-    oval(c, 24, 24, 17, 8, '#a5b3bb', INK);
-    oval(c, 24, 24, 13, 5, '#cfc7a2');
-    line(c, [30, 23, 41, 9], '#d9d9df', 3);
+    c.save();
+    c.translate(20, 25);
+    drum(c, 11.5, 0.5, 5, '#6d665b', -2);
+    oval(c, 0, -5, 12, 6.6, '#8e8779');
+    oval(c, 0, -5, 9.8, 5, '#a59c7c');
+    line(c, [5, -5, 15, -15], '#9b978e', 1.8);
+    c.restore();
   },
   'jam tart'(c) {
-    oval(c, 24, 26, 17, 12, '#dba055', INK);
-    oval(c, 24, 24, 11, 7, '#b3283c', INK);
-    oval(c, 21, 22, 3, 1.5, '#f0899a');
+    oval(c, 21, 25, 12, 7, 'rgba(15,8,8,0.4)');
+    oval(c, 20, 22, 11.6, 7.8, fade(c, 10, 14, 30, 30, '#d9a665', '#94602f'));
+    oval(c, 20, 21, 7.8, 4.8, fade(c, 14, 17, 26, 26, '#a5283a', '#5e1222'));
+    curve(c, [15, 20], [18, 17.6], [22, 18], 'rgba(255,220,225,0.6)', 1.3);
+  },
+  'heel of bread'(c) {
+    oval(c, 21, 26, 12, 6, 'rgba(15,8,8,0.4)');
+    poly(c, [[9, 26], [11, 15], [21, 11], [30, 17], [30, 27], [18, 30]], fade(c, 9, 12, 30, 30, '#a8723c', '#6e4523'));
+    poly(c, [[11, 25], [13, 17], [21, 14], [24, 19], [22, 27], [17, 28]], '#c9b083');
   },
   eyes(c) {
-    for (const x of [16, 32]) {
-      oval(c, x, 24, 7, 8, '#fff', INK);
-      oval(c, x + 1, 25, 3.5, 4.5, INK);
+    for (const x of [15, 25]) {
+      oval(c, x, 20, 3, 2.6, '#e9e2d2');
+      oval(c, x + 0.4, 20.2, 1.6, 2, '#1a1416');
     }
   },
 };
 
-/** The street gate, two tiles wide. */
+/** The street gate, two tiles wide: wrought iron between brick piers. */
 export function drawGate(c: Ctx, open: boolean): void {
   const w = TILE * 2;
-  for (const x of [5, w - 5]) box(c, x - 6, 2, 12, 62, 2, '#6d6470', INK);
+  const iron = '#1f1e23';
+  const leaf = (x0: number, x1: number, skew: number): void => {
+    const bars = 7;
+    const y = (t: number): number => t * skew;
+    line(c, [x0, 26, x1, 26 + y(1)], iron, 3.4);
+    line(c, [x0, 78, x1, 78 + y(1)], iron, 3.4);
+    for (let i = 0; i <= bars; i++) {
+      const x = x0 + ((x1 - x0) * i) / bars;
+      const t = y(i / bars);
+      line(c, [x, 15 + t, x, 84 + t], iron, 2.6);
+      poly(c, [[x - 3, 16 + t], [x, 7 + t], [x + 3, 16 + t]], '#33323a');
+      if (i < bars) curve(c, [x + 1, 38 + t], [x + (x1 - x0) / bars / 2, 28 + t], [x + (x1 - x0) / bars - 1, 38 + t], iron, 1.6);
+    }
+  };
   if (open) {
-    for (const x of [14, w - 14]) line(c, [x, 8, x, 60], '#1d1a24', 6);
-    return;
+    leaf(13, 27, 22);
+    leaf(w - 13, w - 27, 22);
+  } else {
+    leaf(13, w / 2 - 1, 0);
+    leaf(w - 13, w / 2 + 1, 0);
+    box(c, w / 2 - 7, 47, 14, 13, 2, fade(c, 0, 47, 0, 60, '#b2924e', '#6b5227'));
+    oval(c, w / 2, 52, 1.8, 2.2, '#1a1416');
   }
-  line(c, [10, 14, w - 10, 14], '#1d1a24', 5);
-  line(c, [10, 50, w - 10, 50], '#1d1a24', 5);
-  for (let x = 18; x < w - 12; x += 13) {
-    line(c, [x, 6, x, 60], '#1d1a24', 5);
-    oval(c, x, 5, 3.5, 5, '#e2b13f');
+  for (const x of [0, w - 13]) {
+    box(c, x, 8, 13, 80, 1, fade(c, x, 0, x + 13, 0, '#6b514a', '#33262a'));
+    for (let i = 0; i < 9; i++) line(c, [x + 1, 16 + i * 8, x + 12, 16 + i * 8], 'rgba(10,6,10,0.4)', 1);
+    box(c, x - 2, 3, 17, 7, 1.5, tone('#7d7776', -0.1));
   }
-  box(c, w / 2 - 9, 26, 18, 16, 3, '#e2b13f', INK);
-  oval(c, w / 2, 33, 2.5, 3.5, INK);
 }

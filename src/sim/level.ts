@@ -1,10 +1,15 @@
-import type { Cone } from './vision.ts';
+import type { Vec } from './geometry.ts';
+import type { PropDef } from './props.ts';
 
 export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable';
+export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully';
 
-export interface Waypoint {
-  tx: number;
-  ty: number;
+export interface Cone {
+  range: number;
+  halfAngle: number;
+}
+
+export interface Waypoint extends Vec {
   /** Seconds to stand here. */
   wait?: number;
   /** Which way to look while waiting, in radians (0 is right, PI/2 is down). */
@@ -19,33 +24,55 @@ export interface GuardDef {
   cone: Cone;
   /** Dozes at the first waypoint until a noise wakes them. */
   sleeper?: boolean;
-  /** Comes running when the dinner bell rings. */
-  hearsBell: boolean;
+  /** Workhouse staff: they answer the dinner bell, and the bully tells tales to them. */
+  staff: boolean;
   /** Lines said when this person catches the player. */
   caughtLines: readonly string[];
 }
 
-export interface TileSpot {
-  tx: number;
-  ty: number;
+/** What a friend does when you ask. */
+export type Favour =
+  /** Just a word of advice. */
+  | { kind: 'tip' }
+  /** Hands over something to eat, once. */
+  | { kind: 'food'; food: string }
+  /** Makes a racket, so grown-ups come to them instead of you. */
+  | { kind: 'racket'; shout: string };
+
+export interface KidDef {
+  id: string;
+  name: string;
+  look: KidLook;
+  route: readonly Waypoint[];
+  pose?: 'sit' | 'scrub' | 'sweep' | 'wash';
+  /** Friends have a favour; the bully has a cone, and tells the staff what he sees. */
+  role: { friend: true; favour: Favour } | { friend: false; cone: Cone };
+  /** What they say, in turn. */
+  lines: readonly string[];
+  /** Whispers a warning when this guard comes near. */
+  warnsAbout?: string;
 }
 
-export interface FoodDef extends TileSpot {
+export interface FoodDef extends Vec {
   name: string;
 }
 
-export interface RoomSign extends TileSpot {
+export interface RoomSign extends Vec {
   text: string;
 }
 
 /** Everything that makes one place playable. Later phases add more of these. */
 export interface LevelDef {
   id: string;
+  /** Walls and ground. See the legend in place.ts. */
   map: readonly string[];
-  start: TileSpot;
+  /** Everything standing on it. */
+  props: readonly PropDef[];
+  start: Vec;
   /** Where the player is put after being caught once they are through the gate. */
-  outsideStart: TileSpot;
+  outsideStart: Vec;
   guards: readonly GuardDef[];
+  kids: readonly KidDef[];
   food: readonly FoodDef[];
   signs: readonly RoomSign[];
 }

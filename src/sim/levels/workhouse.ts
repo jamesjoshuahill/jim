@@ -1,159 +1,365 @@
-import type { LevelDef } from '../level.ts';
+import type { GuardDef, KidDef, LevelDef } from '../level.ts';
+import type { PropDef } from '../props.ts';
 
 const RIGHT = 0;
 const DOWN = Math.PI / 2;
 const LEFT = Math.PI;
 const UP = -Math.PI / 2;
 
-// See tiles.ts for the legend.
 const map = [
   '########################################', // 0
-  '#b.b.b.b.b.U#SS.k....SC#KKKKKKf.SS....O#', // 1  dormitory, office, kitchen
-  '#...........#..........#...............#', // 2
-  '#...........#...TTT....#..TTTf.........#', // 3
-  '#...........#..........#..TTTT.........#', // 4
-  '#U.b.b.b.b.b#C.......SS#O.........fKKK.#', // 5
-  '######.##########.##########.###########', // 6
-  '#..........C..............C............#', // 7  corridor
-  '#......................................#', // 8
-  '#..L..............L.................L..#', // 9
-  '#####.#########.###########.############', // 10
-  '#R.................C#L..L...SS....WW..O#', // 11 dining hall, laundry
-  '#...................#..................#', // 12
-  '#...TTTTTfTTTTT.....#..HHHHH...HHHHH...#', // 13
-  '#...................#..................#', // 14
-  '#...TTTTTTTTTTT.....#..HHHHH...HHHHH...#', // 15
-  '#..................O#L..............f..#', // 16
-  '#################.################.#####', // 17
-  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 18 yard
-  '#,,,OXX,,,,,,,XX,,,,,,,,XXX,,,,,,,YY,,,#', // 19
-  '#,,,,XX,,,,,,,XXO,,,,,,,,,,,,,,,,,YY,,,#', // 20
+  '#...........#..........#:::::::::::::::#', // 1  dormitory, office, kitchen
+  '#...........#..........#:::::::::::::::#', // 2
+  '#...........#..........#:::::::::::::::#', // 3
+  '#...........#..........#:::::::::::::::#', // 4
+  '#...........#..........#:::::::::::::::#', // 5
+  '#...........#..........#:::::::::::::::#', // 6
+  '#...........#..........#:::::::::::::::#', // 7
+  '######.##########.##########:###########', // 8
+  '#......................................#', // 9  corridor
+  '#......................................#', // 10
+  '#......................................#', // 11
+  '#####.#########.###########:############', // 12
+  '#...................#::::::::::::::::::#', // 13 dining hall, laundry
+  '#...................#::::::::::::::::::#', // 14
+  '#...................#::::::::::::::::::#', // 15
+  '#...................#::::::::::::::::::#', // 16
+  '#...................#::::::::::::::::::#', // 17
+  '#...................#::::::::::::::::::#', // 18
+  '#################.################:#####', // 19
+  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 20 yard
   '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 21
-  '#,,,,,,,,XXX,,,,,,,,O,,,,XXX,,,,,,,,,,,#', // 22
+  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 22
   '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 23
-  '#,O,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,O,,#', // 24
-  '####GG##################################', // 25
-  '#-----------------O----------XX--------#', // 26 street
-  '#--O-----------------------------------#', // 27
-  '#=======VV=============VV==============#', // 28
-  '#======================================#', // 29
-  '#==============VV======================#', // 30
-  '#---------O----------XX-------O-------E#', // 31
-  '########################################', // 32
-] as const;
+  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 24
+  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 25
+  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 26
+  '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 27
+  '####GG##################################', // 28
+  '#--------------------------------------#', // 29 street
+  '#--------------------------------------#', // 30
+  '#======================================#', // 31
+  '#======================================#', // 32
+  '#======================================#', // 33
+  '#-------------------------------------E#', // 34
+  '########################################', // 35
+];
+
+const props: PropDef[] = [
+  // Dormitory. Any empty bed will do to hide under.
+  { kind: 'sleeper', x: 1.75, y: 2.05, angle: 0.02 },
+  { kind: 'bed', x: 3.5, y: 2.1, angle: -0.03 },
+  { kind: 'sleeper', x: 5.3, y: 2.05 },
+  { kind: 'bed', x: 7.2, y: 2.12, angle: 0.04 },
+  { kind: 'sleeper', x: 9.05, y: 2.05, angle: -0.02 },
+  { kind: 'bed', x: 11.05, y: 2.08 },
+  { kind: 'bed', x: 1.7, y: 6.85, angle: 0.03 },
+  { kind: 'sleeper', x: 3.55, y: 6.9, angle: -0.02 },
+  { kind: 'sleeper', x: 9.0, y: 6.9, angle: 0.03 },
+  { kind: 'bed', x: 10.95, y: 6.85, angle: -0.03 },
+  { kind: 'bucket', x: 8.1, y: 1.5 },
+
+  // Mr Grubbins's office
+  { kind: 'rug', x: 18, y: 4.4 },
+  { kind: 'shelf', x: 14.1, y: 1.35, w: 1.9 },
+  { kind: 'keyhook', x: 16.1, y: 1.1 },
+  { kind: 'clock', x: 17.7, y: 1.3 },
+  { kind: 'cupboard', x: 22.1, y: 1.4 },
+  { kind: 'desk', x: 17.6, y: 3.8, angle: -0.04 },
+  { kind: 'armchair', x: 20.6, y: 3.1 },
+  { kind: 'cupboard', x: 13.75, y: 6.9 },
+  { kind: 'shelf', x: 21.7, y: 7.2, w: 1.8 },
+
+  // Kitchen
+  { kind: 'range', x: 26.5, y: 1.5, w: 4 },
+  { kind: 'dresser', x: 33.2, y: 1.35, w: 2.6 },
+  { kind: 'barrel', x: 38.2, y: 1.8 },
+  { kind: 'table', x: 28.7, y: 4.3, w: 3.6, h: 1.1, angle: 0.03 },
+  { kind: 'table', x: 35.2, y: 5.7, w: 2.4, angle: -0.14 },
+  { kind: 'sacks', x: 24.9, y: 6.9 },
+  { kind: 'sacks', x: 38.1, y: 7.1 },
+  { kind: 'barrel', x: 31.4, y: 7.2 },
+  { kind: 'bucket', x: 24.7, y: 3.2 },
+
+  // Corridor
+  { kind: 'bench', x: 8.8, y: 9.3, w: 1.7 },
+  { kind: 'cupboard', x: 11.7, y: 9.4 },
+  { kind: 'bench', x: 22.4, y: 9.3, w: 1.7 },
+  { kind: 'cupboard', x: 25.9, y: 9.4 },
+  { kind: 'basket', x: 3.2, y: 11.4 },
+  { kind: 'basket', x: 19.2, y: 11.4 },
+  { kind: 'basket', x: 34.3, y: 11.35 },
+  { kind: 'bucket', x: 31.2, y: 11.3 },
+
+  // Dining hall
+  { kind: 'bell', x: 1.8, y: 14.1 },
+  { kind: 'table', x: 8, y: 14.75, w: 8.6, h: 0.8, angle: 0.006 },
+  { kind: 'bench', x: 8.1, y: 15.45, w: 7.8 },
+  { kind: 'table', x: 8, y: 17.5, w: 8.6, h: 0.8, angle: -0.008 },
+  { kind: 'bench', x: 7.9, y: 16.8, w: 7.8 },
+  { kind: 'cauldron', x: 14.2, y: 14.1 },
+  { kind: 'cupboard', x: 19, y: 13.4 },
+  { kind: 'barrel', x: 19.3, y: 18.2 },
+
+  // Laundry
+  { kind: 'basket', x: 21.8, y: 13.9 },
+  { kind: 'basket', x: 24.4, y: 14.2 },
+  { kind: 'dresser', x: 30.9, y: 13.35, w: 2 },
+  { kind: 'tub', x: 34.7, y: 14 },
+  { kind: 'tub', x: 36.3, y: 14.4 },
+  { kind: 'barrel', x: 38.3, y: 13.8 },
+  { kind: 'sheet', x: 25.2, y: 15.8, w: 4.6, angle: 0.05 },
+  { kind: 'sheet', x: 33.1, y: 15.9, w: 4.4, angle: -0.06 },
+  { kind: 'sheet', x: 26.6, y: 17.7, w: 4.2, angle: -0.03 },
+  { kind: 'basket', x: 22, y: 18.2 },
+  { kind: 'basket', x: 31.5, y: 18.1 },
+  { kind: 'table', x: 37.5, y: 17.9, w: 1.6, h: 0.75, angle: 0.08 },
+
+  // Yard
+  { kind: 'crate', x: 5.5, y: 21.1, angle: 0.12 },
+  { kind: 'crate', x: 6.6, y: 21, angle: -0.18 },
+  { kind: 'crate', x: 6.1, y: 21.95, angle: 0.4 },
+  { kind: 'barrel', x: 4.4, y: 22 },
+  { kind: 'tree', x: 11.8, y: 23.1 },
+  { kind: 'woodpile', x: 14.6, y: 20.7 },
+  { kind: 'barrel', x: 16.4, y: 23.4 },
+  { kind: 'bush', x: 9.3, y: 26.6 },
+  { kind: 'crate', x: 20.4, y: 25.4, angle: 0.25 },
+  { kind: 'barrel', x: 21.5, y: 25.9 },
+  { kind: 'cart', x: 26.6, y: 21.6, angle: -0.12 },
+  { kind: 'tree', x: 25.7, y: 25.4 },
+  { kind: 'bush', x: 28.4, y: 27 },
+  { kind: 'well', x: 33, y: 24.2 },
+  { kind: 'bucket', x: 34.5, y: 24.9 },
+  { kind: 'tree', x: 37.4, y: 22 },
+  { kind: 'barrel', x: 36.6, y: 26.8 },
+  { kind: 'barrel', x: 2.1, y: 26.9 },
+
+  // Street
+  { kind: 'lamp', x: 8.3, y: 30.8 },
+  { kind: 'lamp', x: 20.2, y: 30.8 },
+  { kind: 'lamp', x: 33.2, y: 30.8 },
+  { kind: 'barrel', x: 3, y: 30.3 },
+  { kind: 'cart', x: 10.6, y: 31.9, angle: 0.05 },
+  { kind: 'barrel', x: 17.6, y: 29.6 },
+  { kind: 'cart', x: 24, y: 31.8, angle: -0.04 },
+  { kind: 'crate', x: 28.9, y: 29.6, angle: 0.1 },
+  { kind: 'crate', x: 30, y: 29.7, angle: -0.25 },
+  { kind: 'barrel', x: 11.2, y: 34.4 },
+  { kind: 'crate', x: 20.6, y: 34.4, angle: 0.15 },
+  { kind: 'barrel', x: 21.8, y: 34.5 },
+  { kind: 'barrel', x: 31, y: 34.4 },
+];
+
+const guards: GuardDef[] = [
+  {
+    id: 'matron',
+    name: 'Matron Thistlewick',
+    look: 'matron',
+    cone: { range: 5.5, halfAngle: 0.5 },
+    staff: true,
+    route: [
+      { x: 23, y: 10.6 },
+      { x: 6.5, y: 10.6, wait: 1.2, face: UP },
+      { x: 2.5, y: 10.4, wait: 1.5, face: RIGHT },
+      { x: 17.5, y: 10.6, wait: 1.5, face: RIGHT },
+      { x: 31.5, y: 10.4, wait: 2, face: LEFT },
+    ],
+    caughtLines: [
+      'Back to bed! And wash behind those ears!',
+      'I have eyes in the back of my bonnet, you know.',
+      'Out of bed? I shall write a very stern note!',
+    ],
+  },
+  {
+    id: 'cook',
+    name: 'Mrs Dripping',
+    look: 'cook',
+    cone: { range: 5, halfAngle: 0.5 },
+    staff: true,
+    route: [
+      { x: 27.2, y: 2.5, wait: 4, face: UP },
+      { x: 36.6, y: 3.4, wait: 2, face: LEFT },
+      { x: 32.4, y: 4.8, wait: 2.5, face: DOWN },
+    ],
+    caughtLines: [
+      'Those fingers are stickier than my treacle!',
+      'Nobody pinches from my kitchen. Except me.',
+      'Out! Before I put you on turnip-peeling!',
+    ],
+  },
+  {
+    id: 'master',
+    name: 'Mr Grubbins',
+    look: 'master',
+    cone: { range: 5, halfAngle: 0.55 },
+    staff: true,
+    sleeper: true,
+    route: [{ x: 20.6, y: 3.25, face: DOWN }],
+    caughtLines: [
+      'I was NOT asleep! I was resting my moustache!',
+      'Harrumph! To bed, you little rascal!',
+      'You woke me from a dream about pudding!',
+    ],
+  },
+  {
+    id: 'porter',
+    name: 'Old Clankett',
+    look: 'porter',
+    cone: { range: 6, halfAngle: 0.45 },
+    staff: true,
+    route: [
+      { x: 18.4, y: 24, wait: 1, face: RIGHT },
+      { x: 30.6, y: 23.4, wait: 1.5, face: UP },
+      { x: 29.8, y: 20.7 },
+      { x: 18.5, y: 21, wait: 1, face: LEFT },
+      { x: 9, y: 21.8, wait: 1.5, face: DOWN },
+      { x: 6, y: 26.2, wait: 2, face: RIGHT },
+    ],
+    caughtLines: [
+      'Oi! My yard, my rules, my bunions!',
+      "Gotcha! That's the most I've run since 1849!",
+      'Back inside, you slippery little eel!',
+    ],
+  },
+  {
+    id: 'constable',
+    name: 'Constable Plumley',
+    look: 'constable',
+    cone: { range: 6.5, halfAngle: 0.45 },
+    staff: false,
+    route: [
+      { x: 20.5, y: 30.2, wait: 1, face: DOWN },
+      { x: 35.5, y: 30.3, wait: 1.5, face: DOWN },
+      { x: 35.2, y: 33.4, wait: 2, face: LEFT },
+      { x: 13, y: 33.5, wait: 1.5, face: UP },
+      { x: 12.8, y: 30.2, wait: 1.5, face: RIGHT },
+    ],
+    caughtLines: [
+      "'Ello, 'ello! Bit small for a midnight stroll!",
+      "I'd chase you further, but my boots pinch.",
+      'Back to that gate, young scallywag!',
+    ],
+  },
+];
+
+const kids: KidDef[] = [
+  {
+    id: 'pip',
+    name: 'Pip',
+    look: 'pip',
+    route: [{ x: 5.4, y: 7, face: RIGHT }],
+    role: { friend: true, favour: { kind: 'tip' } },
+    warnsAbout: 'matron',
+    lines: [
+      "I'll keep watch. When Matron comes, I'll whistle!",
+      "The key's in the office. Grubbins snores right beside it.",
+      'Go when she turns her back. Good luck!',
+    ],
+  },
+  {
+    id: 'dot',
+    name: 'Dot',
+    look: 'dot',
+    route: [
+      { x: 8, y: 4.4, wait: 3, face: DOWN },
+      { x: 10.4, y: 4.7, wait: 4, face: LEFT },
+      { x: 5, y: 4.2, wait: 3, face: UP },
+    ],
+    role: { friend: true, favour: { kind: 'tip' } },
+    lines: [
+      'Are you really going? Send me a pineapple!',
+      "Any empty bed is good for hiding under. Mind the spiders.",
+      "Don't trust Snitchley. He tells the staff EVERYTHING.",
+    ],
+  },
+  {
+    id: 'tuck',
+    name: 'Tuck',
+    look: 'tuck',
+    route: [{ x: 5.4, y: 15.6, face: DOWN }],
+    pose: 'sit',
+    role: { friend: true, favour: { kind: 'food', food: 'heel of bread' } },
+    lines: [
+      'I saved you some bread. Only licked it once!',
+      "If Snitchley sees you, give him something to eat. He'll shut up.",
+      'Grown-ups love a free supper. Chuck one and run!',
+    ],
+  },
+  {
+    id: 'florrie',
+    name: 'Florrie',
+    look: 'florrie',
+    route: [{ x: 14.8, y: 17.2, face: LEFT }],
+    pose: 'scrub',
+    role: { friend: true, favour: { kind: 'tip' } },
+    lines: [
+      'Mind my clean floor! Oh, never mind. Go on.',
+      'Ring that dinner bell and they ALL come running.',
+      'The yard is through that door. Clankett has bad ears.',
+    ],
+  },
+  {
+    id: 'nell',
+    name: 'Nell',
+    look: 'nell',
+    route: [{ x: 35.4, y: 15.1, face: UP }],
+    pose: 'wash',
+    role: { friend: true, favour: { kind: 'racket', shout: 'OOPS! MY WASHBOARD!' } },
+    lines: ["I'll make a racket. You scarper!"],
+  },
+  {
+    id: 'wick',
+    name: 'Wick',
+    look: 'wick',
+    route: [
+      { x: 13.4, y: 25.6, wait: 5, face: LEFT },
+      { x: 16.6, y: 26.4, wait: 6, face: RIGHT },
+    ],
+    pose: 'sweep',
+    role: { friend: true, favour: { kind: 'racket', shout: 'HELP! A RAT! A HUGE RAT!' } },
+    lines: ["I'll keep old Clankett busy. Watch this!"],
+  },
+  {
+    id: 'bully',
+    name: 'Snitchley',
+    look: 'bully',
+    route: [
+      { x: 16.6, y: 15.4, wait: 2.5, face: LEFT },
+      { x: 15.5, y: 10.8, wait: 1.5, face: LEFT },
+      { x: 10, y: 10.5, wait: 1, face: RIGHT },
+      { x: 15.5, y: 11, wait: 0 },
+      { x: 13.6, y: 16.1, wait: 2, face: DOWN },
+    ],
+    role: { friend: false, cone: { range: 4, halfAngle: 0.45 } },
+    lines: ['Got any grub? No? Then watch your step.', "Matron gives me toffee for telling, you know."],
+  },
+];
 
 export const workhouse: LevelDef = {
   id: 'workhouse',
   map,
-  start: { tx: 3, ty: 3 },
-  outsideStart: { tx: 1, ty: 26 },
-  guards: [
-    {
-      id: 'matron',
-      name: 'Matron Thistlewick',
-      look: 'matron',
-      cone: { range: 5.5, halfAngle: 0.5 },
-      hearsBell: true,
-      route: [
-        { tx: 22, ty: 8 },
-        { tx: 6, ty: 8, wait: 1.2, face: UP },
-        { tx: 2, ty: 8, wait: 1.5, face: RIGHT },
-        { tx: 17, ty: 8, wait: 1.5, face: RIGHT },
-        { tx: 31, ty: 8, wait: 2, face: LEFT },
-      ],
-      caughtLines: [
-        'Back to bed! And wash behind those ears!',
-        'I have eyes in the back of my bonnet, you know.',
-        'Out of bed? I shall write a very stern note!',
-      ],
-    },
-    {
-      id: 'cook',
-      name: 'Mrs Dripping',
-      look: 'cook',
-      cone: { range: 5, halfAngle: 0.5 },
-      hearsBell: true,
-      route: [
-        { tx: 27, ty: 2, wait: 4, face: UP },
-        { tx: 36, ty: 3, wait: 2, face: LEFT },
-        { tx: 32, ty: 4, wait: 2.5, face: DOWN },
-      ],
-      caughtLines: [
-        'Those fingers are stickier than my treacle!',
-        'Nobody pinches from my kitchen. Except me.',
-        'Out! Before I put you on turnip-peeling!',
-      ],
-    },
-    {
-      id: 'master',
-      name: 'Mr Grubbins',
-      look: 'master',
-      cone: { range: 5, halfAngle: 0.55 },
-      hearsBell: true,
-      sleeper: true,
-      route: [{ tx: 19, ty: 2, face: DOWN }],
-      caughtLines: [
-        'I was NOT asleep! I was resting my moustache!',
-        'Harrumph! To bed, you little rascal!',
-        'You woke me from a dream about pudding!',
-      ],
-    },
-    {
-      id: 'porter',
-      name: 'Old Clankett',
-      look: 'porter',
-      cone: { range: 6, halfAngle: 0.45 },
-      hearsBell: true,
-      route: [
-        { tx: 18, ty: 21, wait: 1, face: RIGHT },
-        { tx: 30, ty: 21, wait: 1.5, face: UP },
-        { tx: 30, ty: 18 },
-        { tx: 18, ty: 18, wait: 1, face: LEFT },
-        { tx: 8, ty: 18, wait: 1.5, face: DOWN },
-        { tx: 5, ty: 23, wait: 2, face: RIGHT },
-      ],
-      caughtLines: [
-        'Oi! My yard, my rules, my bunions!',
-        "Gotcha! That's the most I've run since 1849!",
-        'Back inside, you slippery little eel!',
-      ],
-    },
-    {
-      id: 'constable',
-      name: 'Constable Plumley',
-      look: 'constable',
-      cone: { range: 6.5, halfAngle: 0.45 },
-      hearsBell: false,
-      route: [
-        { tx: 20, ty: 27, wait: 1, face: DOWN },
-        { tx: 35, ty: 27, wait: 1.5, face: DOWN },
-        { tx: 35, ty: 30, wait: 2, face: LEFT },
-        { tx: 12, ty: 30, wait: 1.5, face: UP },
-        { tx: 10, ty: 27, wait: 1.5, face: RIGHT },
-      ],
-      caughtLines: [
-        "'Ello, 'ello! Bit small for a midnight stroll!",
-        "I'd chase you further, but my boots pinch.",
-        'Back to that gate, young scallywag!',
-      ],
-    },
-  ],
+  props,
+  start: { x: 3.5, y: 4.3 },
+  outsideStart: { x: 1.7, y: 29.7 },
+  guards,
+  kids,
   food: [
-    { tx: 30, ty: 1, name: 'currant bun' },
-    { tx: 29, ty: 3, name: 'pork pie' },
-    { tx: 34, ty: 5, name: 'string of sausages' },
-    { tx: 9, ty: 13, name: 'bowl of cold gruel' },
-    { tx: 36, ty: 16, name: 'jam tart' },
+    { x: 29.6, y: 4.2, name: 'pork pie' },
+    { x: 27.7, y: 4.35, name: 'currant bun' },
+    { x: 35, y: 5.65, name: 'string of sausages' },
+    { x: 10.2, y: 14.75, name: 'bowl of cold gruel' },
+    { x: 37.5, y: 17.85, name: 'jam tart' },
   ],
   signs: [
-    { tx: 6, ty: 6, text: 'DORMITORY' },
-    { tx: 17, ty: 6, text: "MASTER'S OFFICE" },
-    { tx: 28, ty: 6, text: 'KITCHEN' },
-    { tx: 5, ty: 10, text: 'DINING HALL' },
-    { tx: 15, ty: 10, text: 'DINING HALL' },
-    { tx: 27, ty: 10, text: 'LAUNDRY' },
-    { tx: 17, ty: 17, text: 'YARD' },
-    { tx: 34, ty: 17, text: 'YARD' },
-    { tx: 7, ty: 25, text: 'WAY OUT' },
+    { x: 6.5, y: 8, text: 'Dormitory' },
+    { x: 17.5, y: 8, text: "Master's Office" },
+    { x: 28.5, y: 8, text: 'Kitchen' },
+    { x: 5.5, y: 12, text: 'Dining Hall' },
+    { x: 15.5, y: 12, text: 'Dining Hall' },
+    { x: 27.5, y: 12, text: 'Laundry' },
+    { x: 17.5, y: 19, text: 'Yard' },
+    { x: 34.5, y: 19, text: 'Yard' },
+    { x: 7.5, y: 28, text: 'Way Out' },
   ],
 };
