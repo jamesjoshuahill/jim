@@ -1,4 +1,4 @@
-# oliver: design
+# Oliver: design
 
 ## What the user asked for
 
@@ -8,22 +8,64 @@
 - After that you do tasks to get better off in the world. Jobs unlock more tasks, and more people who trust you. An example job is servant in a posh house.
 - In a later phase circus criminals might kidnap you, and you have to escape from the circus.
 
-## Decisions
+## Decisions the user made
 
-- **Keyboard, 2D, browser.** Phaser, TypeScript and Vite.
-- **The player's character is Oliver.** The user uses the name.
-- **Everything is original.** Characters, names, art and story are inspired by Sneaky Sasquatch and Oliver Twist, never copied from them.
-- **Cheeky and suitable for children.** Being caught is funny or tense, never violent. Grown-ups are pompous rather than cruel.
-- **Being caught hurts, but never traps you.** The user asked for real punishments after playing the first versions, which had none. The staff put you back to bed, take the key (and lock the gate), cane you, which costs energy, and lock away one supper. The constable only marches you back to the gate, and shares his sandwich if you are hungry, because there is no food in the street. You keep your pockets and finished chores.
-- **The cane is heard about, never shown.** It is one line of text and its cost is tiredness.
+These came from the user, mostly after playing. Ask before changing one.
+
+**The game**
+
+- It is called Oliver, with a capital O, and so is the character you play. (The npm package and the folder stay lowercase.)
+- 2D, in the browser, played with the keyboard.
+- Characters, names, art and story are original: inspired by Sneaky Sasquatch and Oliver Twist, never copied from them.
+
+**Look and sound**
+
+- Real, not toy-like, in the way of Sneaky Sasquatch. The first version had thick outlines, big heads and objects on a grid, and the user disliked it.
+- Objects are not placed on a grid. Beds are full length and the well is round.
+- Hiding places are not marked by an odd colour: purple beds confused the user. Any empty bed will do.
+- Scary background music in the workhouse, which turns fast when you are spotted.
+- No headings or speech in all capitals. The ending says "You've escaped!".
+
+**Being caught**
+
+- It has real punishments: you lose the key, you are caned, which makes you tired, and there is less food to find.
+- The dialogue shows a portrait of whoever caught you, and the key on its hook if it was taken off you.
+
+**Hunger and chores**
+
+- You eat to fill up. Being full makes you move and work faster, and being hungry makes you slow.
+- The laundry became a mill with looms to mend. Oliver crouches beside a loom; he does not hide under it.
+- Being caught while doing a chore is unfair, so chores keep you safe, unless you are already being chased. The user chose this over a chore also ending a chase.
+- Stealing is never excused: a cook who sees you take food tries to catch you, even if you carry firewood.
+- The progress bar and the "Hard at work" tag sit beside Oliver, not in a corner, and the tag fades after a chore.
+- Grown-ups who see you at a chore tell you to hurry up. The cook tells you to keep your hands off the food after a delivery to her kitchen.
+
+**People**
+
+- The workhouse is full of children. Most are friends. The bully tells the staff on you, and sneers when you pass carrying something. The user thinks he is great, so keep him.
+- A grown-up walks through the mill.
+- Taking the key wakes the Master, who then walks around his office.
+
+**Controls and map**
+
+- Space is the use key in every hint.
+- The whole end of the street is the way out, because a corner was not obvious enough.
+
+## Decisions made while building
+
+These are the agents' own choices. Change them if you have a good reason.
+
 - **Rules are separate from drawing.** `src/sim` has all the game rules and never imports Phaser, so they are tested with `node --test`. Scenes draw the `World` and turn its events into sounds and speech bubbles.
-- **No asset files.** Art is drawn in code (`src/art`) and sounds come from oscillators (`src/sound.ts`), so there is nothing to license.
-- **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, food and signs. The legend is in `src/sim/place.ts`.
-- **Objects are not on a grid.** The user found the first version toy-like and its grid of objects restrictive. Props (`src/sim/props.ts`) are circles and boxes with real sizes, standing anywhere at any angle, and walking, seeing and path-finding all use those shapes.
-- **The look is hand-painted, not cartoon.** The user wants it real, like Sneaky Sasquatch: natural proportions, muted colours, shading instead of outlines, lamplight at night. Every prop is painted as a solid thing seen from above and in front.
-- **Space is the use key**, held down to work. E eats.
-- **No headings or speech in all capitals.**
-- **Music is composed in code** (`src/music.ts`): a slow, creepy music box while you sneak, and a fast chase tune the moment anyone gives chase.
+- **No asset files.** Art is drawn in code (`src/art`), and sounds (`src/sound.ts`) and music (`src/music.ts`) come from oscillators, so there is nothing to license.
+- **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, jobs, food and signs. The legend is in `src/sim/place.ts`. Walls still follow the map's squares.
+- **Props are shapes.** Each one in `src/sim/props.ts` is a circle or a box with a real size. Walking, seeing and path-finding all use those shapes.
+- **Cheeky and suitable for children.** Grown-ups are pompous rather than cruel. The cane is one line of text and is never shown.
+- **Punishment never traps you.** You keep your pockets and finished chores, and the cane leaves you some energy. The constable only takes you back to the gate, and shares his sandwich: without it, tired players were caught in the street for ever.
+- **All the staff chase a thief**, not only the cook, and for the key as well as food.
+- **Carrying something is no excuse** in the Master's office or at the gate end of the yard (`offLimits`), or it would be a free pass to the key and the gate.
+- **Running about your chores gets you told off, not followed.** It used to draw people who then ignored you, which looked like a chase that never ended.
+- **E eats, Q throws**, both from the top of the pocket.
+- **Difficulty is measured, not guessed.** `test/workhouse.test.ts` plays the whole level with a careful and a careless player. The careful one must always get out, and the careless one must be caught in more than half the runs. If a change breaks that, adjust the level before loosening the test.
 
 ## Phase 1: the workhouse escape (built)
 
@@ -56,16 +98,26 @@ How sneaking works:
 
 - Grown-ups see in the cone drawn in front of them. Walls, cupboards, crates, trees and hanging sheets block it; beds and tables do not.
 - Being seen fills a meter, faster when you are near. When it is full they chase. They are faster than walking and slower than running.
-- Hiding places (any empty bed, cupboards, washing baskets, barrels, bushes) make you invisible, unless a chaser is watching you climb in.
+- Hiding places (any empty bed, cupboards, baskets, barrels, bushes) make you invisible, unless a chaser is watching you climb in.
 - Running is noisy. So are the raspberry (free) and thrown food, and whoever comes for the food stops to eat it and notices nothing but you bumping into them.
 - The dinner bell brings all the staff to the dining hall, but not the constable.
 - Staff never go through the gate, even when it is open.
 
 Hunger: a tummy bar drains slowly, and faster when running. It sets how fast you walk, run and work (`src/sim/hunger.ts`).
 
-Chores are optional and pay in food, with a plum pudding for finishing them all: mend three looms, crouching beside them (the user did not want hiding under them), scrub three floors, stir the gruel, and carry firewood and a pail of water from the yard to the kitchen. Grown-ups who see you at it tell you to hurry up. The user found it unfair to be caught doing a chore, so staff and Snitchley ignore you the whole time you are beside an unfinished one, for a few seconds after finishing it, and while you carry firewood, and a "Hard at work" tag at Oliver's feet shows it, fading as the last few seconds run out. Running about your chores gets you told off, not followed: it used to draw people who then ignored you, which made no sense. Firewood is no excuse in the Master's office or at the gate end of the yard (`offLimits`), or it would be a free pass to the key and the gate. A chore does not save you once a chase is on, and never excuses stealing: any of the staff who sees you pinch food or the key gives chase at once.
+Chores are optional and pay in food, with a plum pudding for finishing them all:
 
-All the numbers are in `TUNING` in `src/sim/world.ts`. `test/workhouse.test.ts` plays the whole level with a careful and a careless player: the first must always get out, the second must usually be caught. It also checks that everything can be reached, so props can be moved about safely. Run it after changing the map, the patrols or the numbers.
+| Chore | Where |
+| --- | --- |
+| Mend three looms | Mill |
+| Scrub three floors | Dining hall and corridor |
+| Stir the gruel | Dining hall |
+| Carry firewood | From the yard to the kitchen range |
+| Carry a pail of water | From the well to the kitchen sink |
+
+Staff and Snitchley ignore you while you are beside an unfinished chore, while you carry something for one, and for a few seconds after finishing. Any of the staff who sees you pinch food or the key gives chase at once.
+
+All the numbers are in `TUNING` in `src/sim/world.ts`. The tests also check that everything can be reached, so props can be moved about safely.
 
 ## Later phases (not built)
 

@@ -29,7 +29,7 @@ export class TitleScene extends Phaser.Scene {
     const child = this.add.image(290, 690, 'child-big').setOrigin(0.5, 1).setScale(1 / DETAIL);
     this.tweens.add({ targets: child, scaleY: 1.012 / DETAIL, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
-    label(this, width / 2, 96, 'oliver', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic' }).setOrigin(0.5);
+    label(this, width / 2, 96, 'Oliver', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic' }).setOrigin(0.5);
     label(this, width / 2, 178, 'The Great Workhouse Escape', 30, { stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
 
     panel(this, 520, 230, 640, 440);

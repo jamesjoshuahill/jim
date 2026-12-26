@@ -1,4 +1,4 @@
-# oliver
+# Oliver
 
 A cheeky 2D sneaking game set in Victorian England. You are ten years old and you are leaving the workhouse tonight.
 
@@ -27,7 +27,7 @@ Then open http://localhost:5173.
 | P or Esc | Pause |
 | M | Sound on or off |
 
-Pinch the key from the Master's office, cross the yard, unlock the gate and slip past the constable to the end of the street. You can hide under any empty bed, and in cupboards, washing baskets, barrels and bushes; a small pointer shows what Space will use.
+Pinch the key from the Master's office, cross the yard, unlock the gate and slip past the constable to the end of the street. You can hide under any empty bed, and in cupboards, baskets, barrels and bushes; a small pointer shows what Space will use.
 
 Hunger makes you slow, so eat. Chores pay in food, and nobody bothers a child who is hard at work, unless they are already chasing you. If the staff catch you they take back the key, give you the cane (which tires you out) and lock away a supper.
 
