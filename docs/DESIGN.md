@@ -11,6 +11,7 @@
 ## Decisions
 
 - **Keyboard, 2D, browser.** Phaser, TypeScript and Vite.
+- **The player's character is Oliver.** The user uses the name.
 - **Everything is original.** Characters, names, art and story are inspired by Sneaky Sasquatch and Oliver Twist, never copied from them.
 - **Cheeky and suitable for children.** Being caught is funny or tense, never violent. Grown-ups are pompous rather than cruel.
 - **Being caught hurts, but never traps you.** The user asked for real punishments after playing the first versions, which had none. The staff put you back to bed, take the key (and lock the gate), cane you, which costs energy, and lock away one supper. The constable only marches you back to the gate, and shares his sandwich if you are hungry, because there is no food in the street. You keep your pockets and finished chores.
@@ -32,7 +33,7 @@ The route: dormitory, pinch the key from the Master's office, dining hall or mil
 | --- | --- | --- |
 | Matron Thistlewick | Corridor | Paces up and down, and peeks into the dormitory |
 | Mrs Dripping | Kitchen | Mostly watches her stove |
-| Mr Grubbins | Office | Asleep beside the key until a noise wakes him |
+| Mr Grubbins | Office | Asleep beside the key until a noise wakes him. Once the key is gone he wakes, blinks for a moment, then paces his office |
 | Old Clankett | Yard | Does the rounds with a lantern |
 | Constable Plumley | Street | Walks the beat along the street |
 
@@ -61,7 +62,7 @@ How sneaking works:
 
 Hunger: a tummy bar drains slowly, and faster when running. It sets how fast you walk, run and work (`src/sim/hunger.ts`).
 
-Chores are optional and pay in food, with a plum pudding for finishing them all: mend three looms by crawling under them, scrub three floors, stir the gruel, and carry firewood from the yard to the kitchen. The user found it unfair to be caught doing a chore, so staff and Snitchley ignore you the whole time you are beside an unfinished one, for a few seconds after finishing it, and while you carry firewood, and a "Hard at work" sign shows it. Firewood is no excuse in the Master's office or at the gate end of the yard (`offLimits`), or it would be a free pass to the key and the gate. A chore does not save you once a chase is on.
+Chores are optional and pay in food, with a plum pudding for finishing them all: mend three looms, crouching beside them (the user did not want hiding under them), scrub three floors, stir the gruel, and carry firewood and a pail of water from the yard to the kitchen. Grown-ups who see you at it tell you to hurry up. The user found it unfair to be caught doing a chore, so staff and Snitchley ignore you the whole time you are beside an unfinished one, for a few seconds after finishing it, and while you carry firewood, and a "Hard at work" sign shows it. Firewood is no excuse in the Master's office or at the gate end of the yard (`offLimits`), or it would be a free pass to the key and the gate. A chore does not save you once a chase is on, and never excuses stealing: any of the staff who sees you pinch food or the key gives chase at once.
 
 All the numbers are in `TUNING` in `src/sim/world.ts`. `test/workhouse.test.ts` plays the whole level with a careful and a careless player: the first must always get out, the second must usually be caught. It also checks that everything can be reached, so props can be moved about safely. Run it after changing the map, the patrols or the numbers.
 

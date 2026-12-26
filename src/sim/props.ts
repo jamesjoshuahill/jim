@@ -3,7 +3,7 @@ import type { Shape } from './geometry.ts';
 export type PropKind =
   | 'bed' | 'sleeper' | 'cupboard' | 'basket' | 'barrel' | 'bush'
   | 'table' | 'bench' | 'desk' | 'armchair' | 'shelf' | 'dresser' | 'clock' | 'range' | 'sacks' | 'cauldron'
-  | 'loom' | 'wheel' | 'stain' | 'signpost' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
+  | 'loom' | 'sink' | 'wheel' | 'stain' | 'signpost' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
   | 'bell' | 'keyhook' | 'rug' | 'bucket';
 
 /** One object, standing anywhere. `x, y` is the middle of its footprint. */
@@ -50,7 +50,8 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   range: box(3, 0.75),
   sacks: round(0.5),
   cauldron: round(0.5),
-  loom: box(2.3, 1.2, true, 'Crawl under the loom'),
+  loom: box(2.3, 1.2, true),
+  sink: box(1.5, 0.65),
   wheel: round(0.45),
   stain: flat(1.1, 0.7),
   signpost: round(0.1),

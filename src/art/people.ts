@@ -3,7 +3,7 @@ import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded
 
 export type Look = GuardLook | KidLook | 'child';
 export type Facing = 'down' | 'up' | 'side';
-export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash';
+export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash' | 'mend';
 
 export const PERSON = { width: 104, height: 150, feetY: 138 } as const;
 export const FACINGS: readonly Facing[] = ['down', 'up', 'side'];
@@ -71,6 +71,7 @@ export function drawPerson(c: Ctx, look: Look, facing: Facing, frame: number, po
   const chore = pose === 'stand' ? 0 : (SWING[frame] ?? 0);
   const swing = pose === 'stand' ? (SWING[frame] ?? 0) : 0;
   if (pose === 'scrub') scrubbing(c, s, chore);
+  else if (pose === 'mend') mending(c, s, chore);
   else figure(c, s, facing, swing, pose, chore);
   if (look === 'porter' && pose === 'stand') lantern(c, s, facing, swing);
   c.restore();
@@ -373,6 +374,29 @@ function scrubbing(c: Ctx, s: Style, chore: number): void {
   c.save();
   c.translate(15, -36);
   c.rotate(0.35);
+  head(c, s, 'side', false);
+  c.restore();
+}
+
+/** Crouched on one knee, reaching into the works, facing right. */
+function mending(c: Ctx, s: Style, chore: number): void {
+  // The far leg kneels and the near one is bent, foot flat.
+  line(c, [-3, -17, 3, -4, -13, -2], tone(s.legs, -0.35), 8);
+  boot(c, -16, 0, true);
+  line(c, [-3, -17, 11, -19, 10, -5], s.legs, 8.5);
+  boot(c, 10, 0, true);
+  const hand: Point = [25 + chore * 2.5, -31 - chore * 5];
+  line(c, [5, -39, 15, -31, hand[0] - 3, hand[1] + 6], tone(s.coat, -0.4), 5.5);
+  blob(c, [[-11, -13], [-13, -28], [-6, -43], [5, -46], [12, -39], [11, -25], [6, -12], [-3, -10]],
+    fade(c, -13, 0, 13, 0, s.coat, tone(s.coat, 0.15), tone(s.coat, -0.35)));
+  if (s.scarf) blob(c, [[-4, -45], [4, -49], [12, -44], [10, -39], [2, -38], [-4, -40]], s.scarf);
+  line(c, [3, -39, 12, -29, ...hand], tone(s.coat, 0.05), 5.5);
+  oval(c, hand[0] + 1, hand[1], 3, 3, s.skin);
+  // A small spanner, borrowed without asking.
+  line(c, [hand[0] + 2, hand[1], hand[0] + 9, hand[1] - 5], '#9a9ba1', 2.4);
+  c.save();
+  c.translate(6, -57);
+  c.rotate(0.12);
   head(c, s, 'side', false);
   c.restore();
 }

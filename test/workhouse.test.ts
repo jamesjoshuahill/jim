@@ -11,7 +11,7 @@ import { DT, run } from './helpers.ts';
 test('nobody has to stand or walk inside the furniture', () => {
   const { place } = new World(workhouse);
   for (const g of workhouse.guards) {
-    for (const p of g.route) assert.ok(place.fits(p, 0.3, false), `${g.id} stops inside something at ${p.x},${p.y}`);
+    for (const p of [...g.route, ...(g.worriedRoute ?? [])]) assert.ok(place.fits(p, 0.3, false), `${g.id} stops inside something at ${p.x},${p.y}`);
   }
   for (const k of workhouse.kids.filter((k) => k.route.length > 1)) {
     for (const p of k.route) assert.ok(place.fits(p, 0.3, false), `${k.id} stops inside something at ${p.x},${p.y}`);

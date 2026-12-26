@@ -18,7 +18,8 @@ const FEET = PERSON.feetY / PERSON.height;
 const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
   noticed: ['Hm?', 'Eh?', 'What the...?'],
   spotted: ['Oi! You!', 'Stop right there!', 'Come back here!'],
-  approves: ['Hard at work? Good.', 'Hmph. About time.', 'Carry on, child.'],
+  thief: ['Stop, thief!', 'Oi! Put that back!', 'I saw that!'],
+  missesKey: ["Where's my key?!", 'My key! Who took my key?'],
   lostYou: ["Where'd they go?", 'Vanished! Bah!', 'I need a sit down...'],
   heard: ['What was that?', "Who's there?", 'Did I hear...?'],
   wokeUp: ['Wuh?! Pudding?!', 'Snrk! Who? What?'],
@@ -35,6 +36,9 @@ const KEYS = {
 } as const;
 
 type Keys = Record<keyof typeof KEYS, Phaser.Input.Keyboard.Key>;
+
+const HURRY = ['Hurry up!', 'Faster, child!', 'Put your back into it!', 'My granny works quicker!', 'Work harder!', 'Chop chop!', 'Is that all you have done?'];
+const IDLE = ['That will not do itself!', 'Did I say you could stop?', 'Get on with it!', 'No dawdling!'];
 
 interface Bubble {
   text: Phaser.GameObjects.Text;
@@ -198,7 +202,7 @@ export class PlayScene extends Phaser.Scene {
     this.game.events.emit('sim', event);
     const child = (): Vec => this.world.player.pos;
     if ('guard' in event && event.type !== 'caught') {
-      const lines = SAYINGS[event.type];
+      const lines = event.type === 'nags' ? (event.idle ? IDLE : HURRY) : SAYINGS[event.type];
       if (lines) this.say(Phaser.Utils.Array.GetRandom([...lines]), () => event.guard.pos, 1.7);
     }
     if ('kid' in event) {
@@ -228,9 +232,12 @@ export class PlayScene extends Phaser.Scene {
         break;
       case 'noticed':
       case 'heard':
+      case 'nags':
+      case 'missesKey':
         sound.huh();
         break;
       case 'spotted':
+      case 'thief':
         sound.oi();
         this.cameras.main.shake(120, 0.004);
         break;
@@ -260,7 +267,8 @@ export class PlayScene extends Phaser.Scene {
         break;
       case 'fetched':
         sound.pickUp();
-        this.say('This goes to the kitchen range.', child, 2.2);
+        this.bundle.setTexture(event.job.fetch!.what);
+        this.say(event.job.fetch!.hint, child, 2.4);
         break;
       case 'spotDone': {
         sound.done();
@@ -370,7 +378,7 @@ export class PlayScene extends Phaser.Scene {
     const clock = this.time.now / 1000;
     const step = (who: { moving: boolean }, pace: number): number | null => (who.moving ? clock * pace : null);
     const chore = this.world.working?.job.pose ?? 'stand';
-    pose(this.child, 'child', player.pos, player.facing, chore !== 'stand' ? clock * 7 : step(player, player.running ? 13 : 8), chore);
+    pose(this.child, 'child', player.pos, player.facing, chore !== 'stand' ? clock * (chore === 'mend' ? 5 : 7) : step(player, player.running ? 13 : 8), chore);
     this.bundle.setVisible(!!player.carrying && !player.hiddenIn).setPosition(player.pos.x * TILE, player.pos.y * TILE - 26).setDepth(player.pos.y * TILE + 1);
     this.child.setVisible(!player.hiddenIn);
     this.eyes.setVisible(!!player.hiddenIn);
@@ -378,7 +386,7 @@ export class PlayScene extends Phaser.Scene {
       const { kind, shape } = player.hiddenIn;
       const at = px(player.hiddenIn);
       // Peeping out of the lid, the door or the dark under the bed.
-      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : kind === 'loom' ? -20 : 24;
+      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : 24;
       this.eyes.setPosition(at.x + (kind === 'cupboard' ? 14 : 0) + Math.sin(clock * 1.5) * 2, at.y - lift);
     }
 
@@ -437,12 +445,24 @@ export class PlayScene extends Phaser.Scene {
       if (kid.rest === 0) cone(kid, role.cone, 0x9fd08a, 0.13);
       if (kid.suspicion > 0) doubt(kid, kid.suspicion);
     }
+    this.drawProgress();
     this.markInteraction();
+  }
+
+  /** How far along the chore is, just over the player's head. */
+  private drawProgress(): void {
+    const { world, marks } = this;
+    const action = world.phase === 'playing' ? world.interaction() : null;
+    if (action?.kind !== 'work') return;
+    const { x, y } = px(world.player.pos);
+    const top = y - (world.working ? 88 : 100);
+    marks.fillStyle(0x15110f, 0.85).fillRoundedRect(x - 34, top, 68, 11, 4);
+    marks.fillStyle(0xdcb765, 1).fillRoundedRect(x - 32, top + 2, Math.max(4, action.spot.progress * 64), 7, 3);
   }
 
   private markInteraction(): void {
     const action = this.world.phase === 'playing' ? this.world.interaction() : null;
-    if (!action || action.kind === 'leave' || this.world.player.hiddenIn) return;
+    if (!action || action.kind === 'leave' || this.world.working) return;
     // A small bobbing pointer over whatever Space would use.
     const { x, y } = px(action.at);
     const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, fetch: 74, talk: 92, bribe: 104 }[action.kind];
@@ -484,6 +504,6 @@ function pose(pic: Phaser.GameObjects.Image, look: string, at: Vec, angle: numbe
   const frame = stride === null ? 0 : 1 + (Math.floor(stride) % 4);
   const { x, y } = px(at);
   // Chores are drawn facing right, and only scrubbing looks different the other way.
-  const flip = doing === 'scrub' ? cos < 0 : doing === 'stand' && facing === 'side' && cos < 0;
+  const flip = doing === 'scrub' || doing === 'mend' ? cos < 0 : doing === 'stand' && facing === 'side' && cos < 0;
   pic.setTexture(personKey(look, facing, frame, doing)).setFlipX(flip).setPosition(x, y + 10).setDepth(y);
 }

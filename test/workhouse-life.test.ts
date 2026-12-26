@@ -70,29 +70,52 @@ test('work takes holding the key, pays in food, and the staff approve of it', ()
   const seen = types(run(w, 2 + TUNING.safeAfterChore - 0.5, { hold: true }));
   assert.ok(!seen.includes('noticed'), 'time to walk away afterwards');
   const later = types(run(w, 3));
-  assert.ok(seen.includes('approves') && seen.includes('jobDone') && seen.includes('allJobsDone'));
+  assert.ok(seen.includes('nags') && seen.includes('jobDone') && seen.includes('allJobsDone'));
   assert.deepEqual(w.player.food, ['heel of bread', 'pudding']);
   assert.ok(later.includes('spotted'), 'but not for ever');
 });
 
-test('a loom is mended from underneath, and the arrow keys crawl out again', () => {
-  const mend: JobDef = { ...scrub, id: 'mend', at: 'loom' };
+test('a loom is mended from beside it, in the open', () => {
+  const mend: JobDef = { ...scrub, id: 'mend', at: 'loom', pose: 'mend' };
   const w = new World(level(hall, { start: { x: 5, y: 3.2 }, props: [{ kind: 'loom', x: 5, y: 2 }], jobs: [mend] }));
-  run(w, DT);
-  assert.ok(w.safe, 'beside a broken loom counts as being at work');
-  run(w, 0.5, { interact: true, dy: -1 });
-  assert.ok(w.player.hiddenIn, 'an arrow still held from walking up does not crawl out');
-  run(w, 0.5, { hold: true });
-  assert.ok(w.spots[0]!.progress > 0.1);
-  run(w, DT, { dy: 1 });
+  assert.equal(w.interaction()?.kind, 'work');
+  assert.ok(types(run(w, 3, { interact: true, hold: true })).includes('jobDone'));
   assert.equal(w.player.hiddenIn, null);
-  run(w, DT, { interact: true });
-  assert.ok(types(run(w, 3, { hold: true })).includes('jobDone'));
-  assert.equal(w.interaction()?.kind, 'leave');
+});
+
+test('stealing in plain view means a chase, whatever you are carrying', () => {
+  const steal = (face: number) => {
+    const cook = guardDef({ route: [{ x: 2, y: 1.5, wait: 1e9, face }] });
+    const w = new World(level(hall, { start: { x: 6, y: 1.5 }, guards: [cook], food: [{ x: 6, y: 2.2, name: 'pork pie' }] }));
+    w.player.carrying = 'firewood';
+    assert.ok(!types(run(w, 2)).includes('noticed'));
+    return types(run(w, DT, { interact: true }));
+  };
+  assert.deepEqual(steal(0), ['gotFood', 'thief']);
+  assert.deepEqual(steal(Math.PI), ['gotFood'], 'nobody saw');
+});
+
+test('taking the key wakes its keeper, who then paces about until it is back', () => {
+  const keeper = guardDef({ sleeper: true, route: [{ x: 10, y: 3.5 }], worriedRoute: [{ x: 8, y: 3.5, face: Math.PI }, { x: 10.5, y: 1.5, face: 0 }] });
+  const w = new World(level(hall, { start: { x: 2, y: 2 }, props: [{ kind: 'keyhook', x: 2, y: 1.2 }], guards: [keeper] }));
+  run(w, 2);
+  assert.equal(w.guards[0]!.mode, 'asleep');
+  assert.deepEqual(types(run(w, DT, { interact: true })), ['gotKey', 'wokeUp']);
+  assert.equal(w.sees(w.guards[0]!), false, 'a moment to slip away');
+  w.player.pos = { x: 5, y: 5.5 };
+  const seen = types(run(w, 12));
+  assert.ok(seen.includes('missesKey') && !seen.includes('dozedOff'));
+});
+
+test('grown-ups tell a working child to hurry up, again and again', () => {
+  const w = new World(level(hall, { start: { x: 5, y: 1.5 }, props: [{ kind: 'stain', x: 5.5, y: 1.5 }], jobs: [{ ...scrub, seconds: 60 }], guards: [watcher(true)] }));
+  const nags = run(w, 12, { hold: true }).filter((e) => e.type === 'nags');
+  assert.ok(nags.length >= 2 && nags.every((e) => !e.idle));
+  assert.ok(run(w, 6).some((e) => e.type === 'nags' && e.idle), 'and louder when they stop');
 });
 
 test('firewood has to be fetched before the fire can be stoked', () => {
-  const stoke: JobDef = { ...scrub, id: 'wood', at: 'range', fetch: { from: 'woodpile', what: 'firewood' } };
+  const stoke: JobDef = { ...scrub, id: 'wood', at: 'range', fetch: { from: 'woodpile', what: 'firewood', hint: '' } };
   const w = new World(level(hall, { start: { x: 3, y: 2.2 }, props: [{ kind: 'range', x: 3, y: 1.4 }, { kind: 'woodpile', x: 8.5, y: 1.4 }], jobs: [stoke] }));
   assert.equal(w.interaction(), null);
   w.player.pos = { x: 8.5, y: 2.2 };
@@ -108,7 +131,7 @@ test('fetching something is a good excuse, except where it has no business being
     w.player.carrying = 'firewood';
     return types(run(w, 6));
   };
-  assert.deepEqual(stroll([]), []);
+  assert.ok(!stroll([]).includes('noticed'));
   assert.ok(stroll([{ x: 4, y: 1, w: 3, h: 3 }]).includes('spotted'));
 });
 

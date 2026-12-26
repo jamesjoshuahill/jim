@@ -24,6 +24,8 @@ export interface GuardDef {
   cone: Cone;
   /** Dozes at the first waypoint until a noise wakes them. */
   sleeper?: boolean;
+  /** Where they pace once the key has been taken, too worried to doze off again. */
+  worriedRoute?: readonly Waypoint[];
   /** Workhouse staff: they answer the dinner bell, and the bully tells tales to them. */
   staff: boolean;
   /** Lines said when this person catches the player. */
@@ -66,8 +68,8 @@ export interface JobDef {
   /** Seconds each spot takes with a comfortably full stomach. */
   seconds: number;
   /** Something that has to be brought here first. */
-  fetch?: { from: PropKind; what: string };
-  pose: 'scrub' | 'wash' | 'stand';
+  fetch?: { from: PropKind; what: string; hint: string };
+  pose: 'scrub' | 'wash' | 'mend';
   pay: string;
 }
 

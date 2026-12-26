@@ -73,6 +73,7 @@ const props: PropDef[] = [
   // Kitchen
   { kind: 'range', x: 26.5, y: 1.5, w: 4 },
   { kind: 'dresser', x: 33.2, y: 1.35, w: 2.6 },
+  { kind: 'sink', x: 36.1, y: 1.4 },
   { kind: 'barrel', x: 38.2, y: 1.8 },
   { kind: 'table', x: 28.7, y: 4.3, w: 3.6, h: 1.1, angle: 0.03 },
   { kind: 'table', x: 35.2, y: 5.7, w: 2.4, angle: -0.14 },
@@ -200,6 +201,12 @@ const guards: GuardDef[] = [
     staff: true,
     sleeper: true,
     route: [{ x: 20.6, y: 3.25, face: DOWN }],
+    worriedRoute: [
+      { x: 20.4, y: 5.6, wait: 1, face: LEFT },
+      { x: 15.2, y: 5.8, wait: 1.2, face: UP },
+      { x: 14.8, y: 2.6, wait: 1.5, face: RIGHT },
+      { x: 19.4, y: 2.4, wait: 1, face: LEFT },
+    ],
     caughtLines: [
       'I was not asleep! I was resting my moustache!',
       'Harrumph! To bed, you little rascal!',
@@ -257,7 +264,7 @@ const kids: KidDef[] = [
     warnsAbout: 'matron',
     lines: [
       "I'll keep watch. When Matron comes, I'll whistle!",
-      "The key's in the office. Grubbins snores right beside it.",
+      "The key's in the office. Grubbins will miss it, so be quick!",
       'Go when she turns her back. Good luck!',
       "If they catch you, Grubbins takes the key back. So don't!",
     ],
@@ -351,12 +358,16 @@ export const workhouse: LevelDef = {
   guards,
   kids,
   jobs: [
-    { id: 'looms', title: 'Mend the looms', verb: 'mend the loom', at: 'loom', seconds: 5, pose: 'stand', pay: 'lump of cheese' },
+    { id: 'looms', title: 'Mend the looms', verb: 'mend the loom', at: 'loom', seconds: 5, pose: 'mend', pay: 'lump of cheese' },
     { id: 'floors', title: 'Scrub the floors', verb: 'scrub the floor', at: 'stain', seconds: 3.5, pose: 'scrub', pay: 'heel of bread' },
     { id: 'gruel', title: 'Stir the gruel', verb: 'stir the gruel', at: 'cauldron', seconds: 6, pose: 'wash', pay: 'bowl of cold gruel' },
     {
       id: 'wood', title: 'Firewood for the kitchen', verb: 'stoke the fire', at: 'range', seconds: 2, pose: 'wash', pay: 'baked potato',
-      fetch: { from: 'woodpile', what: 'firewood' },
+      fetch: { from: 'woodpile', what: 'firewood', hint: 'This goes to the kitchen range.' },
+    },
+    {
+      id: 'water', title: 'Water from the well', verb: 'fill the sink', at: 'sink', seconds: 2, pose: 'wash', pay: 'rosy apple',
+      fetch: { from: 'well', what: 'pail of water', hint: 'This goes to the kitchen sink. Heavy!' },
     },
   ],
   allJobsPay: 'plum pudding',

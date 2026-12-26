@@ -88,7 +88,8 @@ export class HudScene extends Phaser.Scene {
     const y = player.pos.y * TILE - camera.worldView.y - 34;
     const angle = Math.atan2(goal.at.y - player.pos.y, goal.at.x - player.pos.x);
     const far = Math.hypot(goal.at.x - player.pos.x, goal.at.y - player.pos.y) > 2.5;
-    this.arrow.setVisible(far && world.phase === 'playing')
+    // Out of the way of the progress bar while there is work to do.
+    this.arrow.setVisible(far && world.phase === 'playing' && action?.kind !== 'work')
       .setPosition(x + Math.cos(angle) * 72, y + Math.sin(angle) * 72).setRotation(angle);
 
     const carried = [...(player.hasKey ? ['key'] : []), ...player.food];
@@ -116,13 +117,6 @@ export class HudScene extends Phaser.Scene {
       const count = mine.length > 1 ? `  ${done} of ${mine.length}` : '';
       this.chores[i]!.setText(`${done === mine.length ? '✓' : '•'}  ${job.title}${count}`).setAlpha(done === mine.length ? 0.5 : 1);
     });
-
-    const action = this.play.world.interaction();
-    if (action?.kind === 'work' && !this.overlay) {
-      const left = VIEW.width / 2 - 130;
-      bars.fillStyle(0x15110f, 0.85).fillRoundedRect(left, VIEW.height - 116, 260, 14, 5);
-      bars.fillStyle(0xdcb765, 1).fillRoundedRect(left + 2, VIEW.height - 114, Math.max(6, action.spot.progress * 256), 10, 4);
-    }
   }
 
   private onSim(event: GameEvent): void {
@@ -196,10 +190,8 @@ export class HudScene extends Phaser.Scene {
 
 function promptFor(action: Interaction, hasKey: boolean, snack: string | undefined): string {
   switch (action.kind) {
-    case 'work': return action.spot.job.at === 'loom'
-      ? `Hold Space:  ${action.spot.job.verb}      Arrows:  crawl out`
-      : `Hold Space:  ${action.spot.job.verb}`;
-    case 'fetch': return `Space:  Pick up some ${action.job.fetch!.what}`;
+    case 'work': return `Hold Space:  ${action.spot.job.verb}`;
+    case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up some ${action.job.fetch!.what}`;
     case 'leave': return 'Space:  Climb out';
     case 'hide': return `Space:  ${action.text}`;
     case 'bell': return 'Space:  Ring the dinner bell';

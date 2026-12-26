@@ -1,6 +1,6 @@
 import { type Vec, angleDiff, dist, edge } from './geometry.ts';
 import { FOOD_FILLS, pace } from './hunger.ts';
-import type { Cone, GuardDef, JobDef, KidDef, LevelDef } from './level.ts';
+import type { Cone, GuardDef, JobDef, KidDef, LevelDef, Waypoint } from './level.ts';
 import { Place, type Prop, type Walker, followPath, turnTo, turnTowards } from './place.ts';
 import { PROPS } from './props.ts';
 
@@ -40,6 +40,9 @@ export const TUNING = {
   peckish: 25,
   /** Time to walk away from a finished chore before anyone minds. */
   safeAfterChore: 4,
+  /** How long Mr Grubbins yawns and blinks after the key goes, seeing nothing. */
+  wakingTime: 3,
+  nagEvery: 5,
   caneCosts: 30,
   /** Nobody is ever sent to bed more worn out than this. */
   energyAfterCane: 20,
@@ -73,7 +76,7 @@ export const NO_INPUT: Input = {
   dx: 0, dy: 0, run: false, interact: false, throwFood: false, raspberry: false, eat: false, hold: false,
 };
 
-export type GuardMode = 'patrol' | 'asleep' | 'investigate' | 'search' | 'munch' | 'chase';
+export type GuardMode = 'patrol' | 'asleep' | 'investigate' | 'search' | 'munch' | 'chase' | 'waking';
 
 export interface Guard extends Walker {
   readonly def: GuardDef;
@@ -82,6 +85,10 @@ export interface Guard extends Walker {
   suspicion: number;
   routeIndex: number;
   timer: number;
+  /** Knows that the key has gone. */
+  worried: boolean;
+  /** Seconds until they next have something to say about your work. */
+  nagIn: number;
   /** Where they last saw or heard something. */
   target: Vec | null;
 }
@@ -139,10 +146,11 @@ export interface DroppedFood {
 }
 
 export type GameEvent =
-  | { type: 'noticed' | 'spotted' | 'lostYou' | 'heard' | 'wokeUp' | 'dozedOff' | 'munching' | 'approves'; guard: Guard }
+  | { type: 'noticed' | 'spotted' | 'lostYou' | 'heard' | 'wokeUp' | 'dozedOff' | 'munching' | 'thief' | 'missesKey'; guard: Guard }
+  | { type: 'nags'; guard: Guard; idle: boolean }
   | { type: 'hid' | 'unhid' | 'gotKey' | 'gateLocked' | 'gateOpened' | 'emptyPockets' | 'raspberry' | 'respawned' | 'won' | 'full' | 'hungry' }
   | { type: 'ate'; name: string }
-  | { type: 'fetched'; what: string }
+  | { type: 'fetched'; job: JobDef }
   | { type: 'spotDone'; spot: JobSpot }
   | { type: 'jobDone'; job: JobDef; pay: string }
   | { type: 'allJobsDone'; pay: string }
@@ -194,10 +202,6 @@ export class World {
   /** Someone was watching when the player climbed into the hiding place. */
   private seenHiding = false;
   private nextFoodId = 1;
-  /** Arrow keys only crawl out from under a loom once they have been let go. */
-  private letGo = false;
-  /** Spots somebody has already nodded at. */
-  private readonly approved = new Set<JobSpot>();
   private punishedInside = false;
 
   constructor(level: LevelDef) {
@@ -227,6 +231,8 @@ export class World {
       path: [],
       routeIndex: 0,
       timer: 0,
+      worried: false,
+      nagIn: 0,
       target: null,
     }));
     this.kids = level.kids.map((def) => ({
@@ -293,10 +299,7 @@ export class World {
   /** What the use key would do right now, if anything. */
   interaction(): Interaction | null {
     const { pos, hiddenIn, hasKey, food } = this.player;
-    if (hiddenIn) {
-      const spot = this.spots.find((s) => s.prop === hiddenIn && !s.done);
-      return spot ? { kind: 'work', spot, at: hiddenIn } : { kind: 'leave', at: hiddenIn };
-    }
+    if (hiddenIn) return { kind: 'leave', at: hiddenIn };
 
     let best: Interaction | null = null;
     let bestScore = 1;
@@ -317,8 +320,7 @@ export class World {
       const { job, prop } = spot;
       if (spot.done) continue;
       const { fetch } = job;
-      // Looms are worked on from underneath, so there you hide first.
-      if (!PROPS[prop.kind].hide && (!fetch || this.player.carrying === fetch.what)) {
+      if (!fetch || this.player.carrying === fetch.what) {
         offer(PROPS[prop.kind].solid ? edge(prop.shape, pos).d / touch : dist(pos, prop) / 1.1, { kind: 'work', spot, at: prop });
       }
       if (fetch && !this.player.carrying) {
@@ -342,7 +344,7 @@ export class World {
 
   /** Whether this person can see the player this instant. */
   sees(guard: Guard): boolean {
-    if (this.player.hiddenIn || guard.mode === 'asleep' || this.grace > 0) return false;
+    if (this.player.hiddenIn || guard.mode === 'asleep' || guard.mode === 'waking' || this.grace > 0) return false;
     // A child hard at work is just what the staff like to see.
     if (this.safe && guard.def.staff && guard.mode !== 'chase') return false;
     const { pos } = this.player;
@@ -376,12 +378,13 @@ export class World {
       case 'hide':
         this.seenHiding = this.guards.some((g) => g.mode === 'chase' && this.sees(g));
         player.hiddenIn = action.prop;
-        this.letGo = false;
         this.events.push({ type: 'hid' });
         break;
       case 'key':
         player.hasKey = true;
         this.events.push({ type: 'gotKey' });
+        this.missKey();
+        this.cryThief();
         break;
       case 'gate':
         if (player.hasKey) this.place.gateOpen = true;
@@ -391,6 +394,7 @@ export class World {
         this.foodLeft.splice(this.foodLeft.findIndex((f) => f === action.at), 1);
         player.food.push(action.name);
         this.events.push({ type: 'gotFood', name: action.name, from: action.at });
+        this.cryThief();
         break;
       case 'dropped':
         this.dropped.splice(this.dropped.indexOf(action.food), 1);
@@ -408,7 +412,7 @@ export class World {
         break;
       case 'fetch':
         player.carrying = action.job.fetch!.what;
-        this.events.push({ type: 'fetched', what: player.carrying });
+        this.events.push({ type: 'fetched', job: action.job });
         break;
       case 'work':
         break; // done by holding the key: see work()
@@ -447,10 +451,7 @@ export class World {
   /** At a chore, just finished one, or fetching something for one. */
   private looksBusy(): boolean {
     const { pos, carrying } = this.player;
-    const action = this.interaction();
-    if (this.safeFor > 0 || action?.kind === 'work') return true;
-    // About to crawl under a broken loom.
-    if (action?.kind === 'hide' && this.spots.some((s) => s.prop === action.prop && !s.done)) return true;
+    if (this.safeFor > 0 || this.interaction()?.kind === 'work') return true;
     return carrying !== null
       && !this.level.offLimits.some((r) => pos.x >= r.x && pos.x < r.x + r.w && pos.y >= r.y && pos.y < r.y + r.h);
   }
@@ -461,14 +462,7 @@ export class World {
     const action = this.interaction();
     if (action?.kind !== 'work') return;
     const still = input.dx === 0 && input.dy === 0;
-    if (still) this.letGo = true;
-    if (player.hiddenIn && !still && this.letGo) {
-      player.hiddenIn = null;
-      this.seenHiding = false;
-      this.events.push({ type: 'unhid' });
-      return;
-    }
-    if (!input.hold || (!still && !player.hiddenIn)) return;
+    if (!input.hold || !still) return;
 
     const { spot } = action;
     this.working = spot;
@@ -547,7 +541,7 @@ export class World {
   }
 
   private lure(guard: Guard, at: Vec): void {
-    if (guard.mode === 'chase' || guard.mode === 'munch') return;
+    if (guard.mode === 'chase' || guard.mode === 'munch' || guard.mode === 'waking') return;
     if (guard.mode === 'asleep') this.events.push({ type: 'wokeUp', guard });
     else if (guard.mode !== 'investigate') this.events.push({ type: 'heard', guard });
     guard.mode = 'investigate';
@@ -569,10 +563,7 @@ export class World {
       return;
     }
 
-    if (this.working && guard.def.staff && !this.player.hiddenIn && !this.approved.has(this.working) && this.inView(guard, guard.def.cone)) {
-      this.approved.add(this.working);
-      this.events.push({ type: 'approves', guard });
-    }
+    this.nag(guard, dt);
     const before = guard.suspicion;
     if (sees) {
       const near = Math.min(1, dist(guard.pos, this.player.pos) / guard.def.cone.range);
@@ -604,11 +595,59 @@ export class World {
         guard.facing += Math.cos(guard.timer * 2.6) * 2.4 * dt;
         if (guard.timer <= 0) this.goBackToWork(guard);
         break;
+      case 'waking':
+        guard.timer -= dt;
+        if (guard.timer > 0) break;
+        this.events.push({ type: 'missesKey', guard });
+        this.goBackToWork(guard);
+        break;
       case 'munch':
         guard.timer -= dt;
         if (guard.timer <= 0) this.goBackToWork(guard);
         break;
     }
+  }
+
+  /** Grown-ups can't watch a child work without telling them to do it faster. */
+  private nag(guard: Guard, dt: number): void {
+    guard.nagIn = Math.max(0, guard.nagIn - dt);
+    const busy = this.working !== null || this.player.carrying !== null;
+    if (guard.nagIn > 0 || !guard.def.staff || guard.mode === 'munch' || guard.mode === 'waking') return;
+    if (!this.safe || (!busy && this.interaction()?.kind !== 'work') || !this.inView(guard, guard.def.cone)) return;
+    guard.nagIn = TUNING.nagEvery;
+    this.events.push({ type: 'nags', guard, idle: !busy });
+  }
+
+  /** Any of the staff who sees something being pinched gives chase, chores or no chores. */
+  private cryThief(): void {
+    if (this.grace > 0) return;
+    for (const guard of this.guards) {
+      if (!guard.def.staff || ['asleep', 'waking', 'munch', 'chase'].includes(guard.mode)) continue;
+      const close = dist(guard.pos, this.player.pos) < TUNING.bumpDistance && this.place.clearView(guard.pos, this.player.pos);
+      if (!close && !this.inView(guard, guard.def.cone)) continue;
+      guard.suspicion = 1;
+      guard.mode = 'chase';
+      guard.timer = 0;
+      guard.target = { ...this.player.pos };
+      this.events.push({ type: 'thief', guard });
+    }
+  }
+
+  /** Taking the key wakes whoever was dozing beside it. */
+  private missKey(): void {
+    for (const guard of this.guards) {
+      if (!guard.def.worriedRoute) continue;
+      guard.worried = true;
+      guard.routeIndex = 0;
+      if (guard.mode !== 'asleep') continue;
+      guard.mode = 'waking';
+      guard.timer = TUNING.wakingTime;
+      this.events.push({ type: 'wokeUp', guard });
+    }
+  }
+
+  private routeOf(guard: Guard): readonly Waypoint[] {
+    return (guard.worried && guard.def.worriedRoute) || guard.def.route;
   }
 
   private arriveAtNoise(guard: Guard): void {
@@ -649,16 +688,16 @@ export class World {
     guard.mode = 'patrol';
     guard.target = null;
     guard.timer = 0;
-    const stop = guard.def.route[guard.routeIndex]!;
+    const stop = this.routeOf(guard)[guard.routeIndex]!;
     this.walkTo(guard, stop);
   }
 
   private patrol(guard: Guard, dt: number): void {
     if (!followPath(guard, TUNING.patrolSpeed, dt)) return;
-    const { route, sleeper } = guard.def;
+    const route = this.routeOf(guard);
     const stop = route[guard.routeIndex]!;
     if (stop.face !== undefined) turnTo(guard, stop.face, dt);
-    if (sleeper) {
+    if (guard.def.sleeper && !guard.worried) {
       guard.mode = 'asleep';
       guard.suspicion = 0;
       this.events.push({ type: 'dozedOff', guard });
@@ -857,7 +896,9 @@ export class World {
       const first = guard.def.route[0]!;
       guard.pos = { x: first.x, y: first.y };
       guard.facing = first.face ?? 0;
-      guard.mode = guard.def.sleeper ? 'asleep' : 'patrol';
+      guard.worried = this.player.hasKey && guard.def.worriedRoute !== undefined;
+      guard.mode = guard.def.sleeper && !guard.worried ? 'asleep' : 'patrol';
+      guard.nagIn = 0;
       guard.suspicion = 0;
       guard.path = [];
       guard.routeIndex = 0;

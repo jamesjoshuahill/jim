@@ -10,7 +10,7 @@ const IRON = '#3b3a40';
 
 /** How far each thing sticks up above its footprint, for sizing its picture. */
 const TALL: Partial<Record<PropKind, number>> = {
-  tree: 270, loom: 110, wheel: 80, signpost: 120, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60,
+  tree: 270, loom: 110, sink: 90, wheel: 80, signpost: 120, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60,
 };
 
 export function propBounds(p: Prop): { left: number; up: number; width: number; height: number } {
@@ -405,6 +405,20 @@ const PAINT: Record<PropKind, Painter> = {
   },
 
   loom: (c, b, seed) => loom(c, b, seed, false),
+
+  sink(c, b, seed) {
+    const { w, h } = b;
+    block(c, { ...b, w: w - 12, tall: 26 }, '#5d4a3d', '#4a3a30', (_, fw, fh) => planks(c, 0, 0, fw, fh, 2, seed));
+    block(c, { ...b, tall: 15, lift: 26 }, '#8f8d88', '#a9a7a1', undefined, (_, tw, th) => {
+      box(c, -tw / 2 + 6, -th / 2 + 5, tw - 12, th - 10, 4, '#4d4c4b');
+      box(c, -tw / 2 + 8, -th / 2 + 9, tw - 16, th - 15, 3, fade(c, 0, -th / 2, 0, th / 2, '#3b4a55', '#6f8a98'));
+      grain(c, -tw / 2, -th / 2, tw, th, seed, 1);
+    });
+    // The pump has been dry since anyone can remember, hence the well.
+    line(c, [w / 2 - 16, -h / 2 - 38, w / 2 - 16, -h / 2 - 72], '#3b3a40', 6);
+    curve(c, [w / 2 - 16, -h / 2 - 68], [w / 2 - 34, -h / 2 - 72], [w / 2 - 34, -h / 2 - 56], '#4a494f', 5);
+    line(c, [w / 2 - 16, -h / 2 - 70, w / 2, -h / 2 - 58], '#4a494f', 3.4);
+  },
 
   wheel(c) {
     line(c, [-24, 6, 24, 2], '#5c4431', 7);

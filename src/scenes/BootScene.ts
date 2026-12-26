@@ -29,6 +29,7 @@ export class BootScene extends Phaser.Scene {
     this.drawFrames('master', 'down', 'asleep');
     this.drawFrames('child', 'side', 'scrub');
     this.drawFrames('child', 'up', 'wash');
+    this.drawFrames('child', 'side', 'mend');
     for (const kid of workhouse.kids) {
       if (kid.pose) this.drawFrames(kid.look, kid.pose === 'wash' ? 'up' : 'down', kid.pose);
     }

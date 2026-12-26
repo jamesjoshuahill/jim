@@ -7,6 +7,7 @@ export const FOOD_FILLS: Readonly<Record<string, number>> = {
   'lump of cheese': 30,
   'jam tart': 25,
   'currant bun': 25,
+  'rosy apple': 25,
   'heel of bread': 20,
   'bowl of cold gruel': 15,
 };
