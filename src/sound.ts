@@ -1,0 +1,59 @@
+// Little sounds made from oscillators, so there are no audio files.
+
+let audio: AudioContext | null = null;
+let muted = false;
+
+export function toggleMute(): boolean {
+  muted = !muted;
+  return muted;
+}
+
+interface Note {
+  freq: number;
+  to?: number;
+  at?: number;
+  length: number;
+  type?: OscillatorType;
+  volume?: number;
+}
+
+function play(...notes: Note[]): void {
+  if (muted) return;
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') void audio.resume();
+  for (const { freq, to = freq, at = 0, length, type = 'triangle', volume = 0.12 } of notes) {
+    const start = audio.currentTime + at;
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + length);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(start);
+    osc.stop(start + length);
+  }
+}
+
+export const sound = {
+  step: () => play({ freq: 110, to: 60, length: 0.05, volume: 0.05 }),
+  rustle: () => play({ freq: 240, to: 120, length: 0.12, type: 'sawtooth', volume: 0.03 }),
+  pickUp: () => play({ freq: 520, length: 0.08 }, { freq: 780, at: 0.08, length: 0.12 }),
+  key: () => play({ freq: 880, length: 0.1 }, { freq: 1175, at: 0.09, length: 0.1 }, { freq: 1568, at: 0.18, length: 0.25 }),
+  locked: () => play({ freq: 160, length: 0.08, type: 'square', volume: 0.05 }, { freq: 130, at: 0.1, length: 0.12, type: 'square', volume: 0.05 }),
+  gate: () => play({ freq: 180, to: 420, length: 0.5, type: 'sawtooth', volume: 0.05 }),
+  throw: () => play({ freq: 700, to: 250, length: 0.3, type: 'sine' }, { freq: 120, to: 50, at: 0.3, length: 0.12, volume: 0.2 }),
+  raspberry: () => play(...Array.from({ length: 11 }, (_, i): Note => ({
+    freq: 105 - i * 3, to: 70 - i * 2, at: i * 0.045, length: 0.045, type: 'sawtooth', volume: 0.13,
+  }))),
+  bell: () => play(...[0, 0.35, 0.7, 1.05].flatMap((at): Note[] => [
+    { freq: 990, at, length: 0.5, type: 'sine', volume: 0.14 },
+    { freq: 2480, at, length: 0.25, type: 'sine', volume: 0.05 },
+  ])),
+  huh: () => play({ freq: 300, to: 420, length: 0.16, volume: 0.07 }),
+  oi: () => play({ freq: 440, to: 660, length: 0.1, type: 'square', volume: 0.07 }, { freq: 660, to: 880, at: 0.1, length: 0.18, type: 'square', volume: 0.07 }),
+  caught: () => play(...[311, 294, 277].map((freq, i): Note => ({ freq, at: i * 0.28, length: 0.26, type: 'sawtooth', volume: 0.07 })),
+    { freq: 262, to: 200, at: 0.84, length: 0.8, type: 'sawtooth', volume: 0.07 }),
+  win: () => play(...[523, 659, 784, 1047, 784, 1047].map((freq, i): Note => ({ freq, at: i * 0.13, length: 0.24 }))),
+};
