@@ -51,6 +51,20 @@ These came from the user, mostly after playing. Ask before changing one.
 - Space is the use key in every hint.
 - The whole end of the street is the way out, because a corner was not obvious enough.
 
+**The streets of London (planned, not built)**
+
+- The next level is the streets. Oliver asks people for jobs that pay small coins, and finishing all six ends the level: find something lost, sell things, deliver, beat carpets, polish boots, sweep a chimney.
+- Anyone can be asked. Some who are hiring give clues in how they look.
+- Selling means finding willing buyers. Nobody can be asked twice.
+- Money buys only food, at market stalls. Oliver can also steal food and pick pockets, by creeping up behind and holding Space.
+- The police want him only if he steals, and stay suspicious for a while after losing him. Only they and the victim care, not other passers-by.
+- Being caught means a smack, less strength, some food lost and stolen coins taken. Earned coins are safe.
+- Friendly street kids distract the police, give tips about jobs and hide him in their den.
+- The chimney is climbed inside, in its own scene. A slip slides him down a bit, and he cannot fail.
+- It is foggy daytime throughout, with no evening, to keep it simple.
+- It ends with a feast in the den, then a letter offering a place as servant in a posh house.
+- Escaping the workhouse leads straight on. The browser remembers, and the title then offers either level.
+
 ## Decisions made while building
 
 These are the agents' own choices. Change them if you have a good reason.
@@ -121,7 +135,7 @@ All the numbers are in `TUNING` in `src/sim/world.ts`. The tests also check that
 
 ## Later phases (not built)
 
-1. **Getting on in the world.** Odd jobs in the streets, then better ones such as servant in a posh house. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
+1. **Getting on in the world.** Odd jobs in the streets come first: the plan is in [STREETS.md](STREETS.md). Then better ones such as servant in a posh house. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
 2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:
