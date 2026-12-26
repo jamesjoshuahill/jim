@@ -34,6 +34,7 @@ export const level = (map: string[], over: Partial<LevelDef> = {}): LevelDef => 
   kids: [],
   jobs: [],
   allJobsPay: 'pudding',
+  offLimits: [],
   food: [],
   signs: [],
   ...over,

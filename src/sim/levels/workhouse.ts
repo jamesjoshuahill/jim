@@ -360,6 +360,10 @@ export const workhouse: LevelDef = {
     },
   ],
   allJobsPay: 'plum pudding',
+  offLimits: [
+    { x: 13, y: 1, w: 10, h: 8 }, // Mr Grubbins's office, with the key in it
+    { x: 1, y: 20, w: 10, h: 9 }, // the gate end of the yard
+  ],
   food: [
     { x: 29.6, y: 4.2, name: 'pork pie' },
     { x: 27.7, y: 4.35, name: 'currant bun' },

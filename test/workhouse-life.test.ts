@@ -64,17 +64,22 @@ const scrub: JobDef = { id: 'scrub', title: 'Scrub', verb: 'scrub', at: 'stain',
 
 test('work takes holding the key, pays in food, and the staff approve of it', () => {
   const w = new World(level(hall, { start: { x: 5, y: 1.5 }, props: [{ kind: 'stain', x: 5.5, y: 1.5 }], jobs: [scrub], guards: [watcher(true)] }));
-  run(w, 0.3, { interact: true });
+  run(w, 4, { interact: true });
   assert.equal(w.spots[0]!.progress, 0);
-  const seen = types(run(w, 3.5, { hold: true }));
+  assert.equal(w.guards[0]!.suspicion, 0, 'safe beside a chore, even without holding the key');
+  const seen = types(run(w, 2 + TUNING.safeAfterChore - 0.5, { hold: true }));
+  assert.ok(!seen.includes('noticed'), 'time to walk away afterwards');
+  const later = types(run(w, 3));
   assert.ok(seen.includes('approves') && seen.includes('jobDone') && seen.includes('allJobsDone'));
   assert.deepEqual(w.player.food, ['heel of bread', 'pudding']);
-  assert.ok(seen.indexOf('spotted') > seen.indexOf('jobDone'), 'only idle hands are noticed');
+  assert.ok(later.includes('spotted'), 'but not for ever');
 });
 
 test('a loom is mended from underneath, and the arrow keys crawl out again', () => {
   const mend: JobDef = { ...scrub, id: 'mend', at: 'loom' };
   const w = new World(level(hall, { start: { x: 5, y: 3.2 }, props: [{ kind: 'loom', x: 5, y: 2 }], jobs: [mend] }));
+  run(w, DT);
+  assert.ok(w.safe, 'beside a broken loom counts as being at work');
   run(w, 0.5, { interact: true, dy: -1 });
   assert.ok(w.player.hiddenIn, 'an arrow still held from walking up does not crawl out');
   run(w, 0.5, { hold: true });
@@ -95,4 +100,21 @@ test('firewood has to be fetched before the fire can be stoked', () => {
   w.player.pos = { x: 3, y: 2.2 };
   assert.ok(types(run(w, 3, { hold: true })).includes('jobDone'));
   assert.equal(w.player.carrying, null);
+});
+
+test('fetching something is a good excuse, except where it has no business being', () => {
+  const stroll = (offLimits: { x: number; y: number; w: number; h: number }[]) => {
+    const w = new World(level(hall, { start: { x: 5, y: 1.5 }, guards: [watcher(true)], offLimits }));
+    w.player.carrying = 'firewood';
+    return types(run(w, 6));
+  };
+  assert.deepEqual(stroll([]), []);
+  assert.ok(stroll([{ x: 4, y: 1, w: 3, h: 3 }]).includes('spotted'));
+});
+
+test('a chore does not save anyone who is already being chased', () => {
+  const w = new World(level(hall, { start: { x: 7, y: 1.5 }, props: [{ kind: 'stain', x: 7, y: 3 }], jobs: [scrub], guards: [watcher(true)] }));
+  while (w.guards[0]!.mode !== 'chase') run(w, DT);
+  w.player.pos = { x: 7, y: 2.6 };
+  assert.ok(types(run(w, 5, { hold: true })).includes('caught'));
 });

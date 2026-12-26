@@ -94,6 +94,8 @@ export interface LevelDef {
   jobs: readonly JobDef[];
   /** Extra pay for finishing every job. */
   allJobsPay: string;
+  /** Where carrying something for a job is no excuse for being there. */
+  offLimits: readonly { x: number; y: number; w: number; h: number }[];
   food: readonly FoodDef[];
   signs: readonly RoomSign[];
 }

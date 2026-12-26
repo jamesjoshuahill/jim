@@ -38,6 +38,8 @@ export const TUNING = {
   hungerPerSecond: 0.2,
   hungerRunning: 0.9,
   peckish: 25,
+  /** Time to walk away from a finished chore before anyone minds. */
+  safeAfterChore: 4,
   caneCosts: 30,
   /** Nobody is ever sent to bed more worn out than this. */
   energyAfterCane: 20,
@@ -173,6 +175,9 @@ export class World {
   readonly spots: JobSpot[];
   /** The spot being worked at this instant. */
   working: JobSpot | null = null;
+  /** Hard at work, as far as the staff and the bully can tell. No help once a chase is on. */
+  safe = false;
+  private safeFor = 0;
   phase: Phase = 'playing';
   time = 0;
   timesCaught = 0;
@@ -261,7 +266,9 @@ export class World {
     if (input.throwFood) this.throwFood();
     if (input.raspberry) this.blowRaspberry();
     if (input.eat) this.eat();
+    this.safeFor = Math.max(0, this.safeFor - dt);
     this.work(input, dt);
+    this.safe = this.looksBusy();
     this.getHungrier(dt);
     this.movePlayer(input, dt);
 
@@ -337,7 +344,7 @@ export class World {
   sees(guard: Guard): boolean {
     if (this.player.hiddenIn || guard.mode === 'asleep' || this.grace > 0) return false;
     // A child hard at work is just what the staff like to see.
-    if (this.working && guard.def.staff && guard.mode !== 'chase') return false;
+    if (this.safe && guard.def.staff && guard.mode !== 'chase') return false;
     const { pos } = this.player;
     if (dist(guard.pos, pos) < TUNING.bumpDistance && this.place.clearView(guard.pos, pos)) return true;
     // Nobody keeps a lookout with a mouthful of pie.
@@ -437,6 +444,17 @@ export class World {
     if (before >= TUNING.peckish && player.energy < TUNING.peckish) this.events.push({ type: 'hungry' });
   }
 
+  /** At a chore, just finished one, or fetching something for one. */
+  private looksBusy(): boolean {
+    const { pos, carrying } = this.player;
+    const action = this.interaction();
+    if (this.safeFor > 0 || action?.kind === 'work') return true;
+    // About to crawl under a broken loom.
+    if (action?.kind === 'hide' && this.spots.some((s) => s.prop === action.prop && !s.done)) return true;
+    return carrying !== null
+      && !this.level.offLimits.some((r) => pos.x >= r.x && pos.x < r.x + r.w && pos.y >= r.y && pos.y < r.y + r.h);
+  }
+
   private work(input: Input, dt: number): void {
     const { player } = this;
     this.working = null;
@@ -459,6 +477,7 @@ export class World {
     if (spot.progress < 1) return;
     spot.progress = 1;
     spot.done = true;
+    this.safeFor = TUNING.safeAfterChore;
     if (spot.job.fetch) player.carrying = null;
     this.events.push({ type: 'spotDone', spot });
     if (this.spots.some((s) => s.job === spot.job && !s.done)) return;
@@ -746,7 +765,7 @@ export class World {
       return;
     }
     // He knows you're about, but he hasn't anything new to tell yet.
-    if (kid.rest === 0 && !this.player.hiddenIn && !this.working && this.grace === 0 && this.inView(kid, cone)) {
+    if (kid.rest === 0 && !this.player.hiddenIn && !this.safe && this.grace === 0 && this.inView(kid, cone)) {
       kid.suspicion += dt / TUNING.noticeFar;
       turnTowards(kid, this.player.pos, dt);
       if (kid.suspicion >= 1) {
@@ -800,6 +819,8 @@ export class World {
     this.caughtTimer = TUNING.caughtTime;
     this.player.moving = false;
     this.working = null;
+    this.safe = false;
+    this.safeFor = 0;
     this.player.carrying = null;
     this.punishedInside = guard.def.staff;
     if (!guard.def.staff) this.player.energy = Math.max(this.player.energy, TUNING.energyAfterSandwich);

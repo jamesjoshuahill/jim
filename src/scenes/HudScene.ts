@@ -16,6 +16,7 @@ export class HudScene extends Phaser.Scene {
   private pocketNote!: Phaser.GameObjects.Text;
   private pocketsShown = '';
   private chores: Phaser.GameObjects.Text[] = [];
+  private busy!: Phaser.GameObjects.Text;
   private choreList!: Phaser.GameObjects.Container;
   private tummy!: Phaser.GameObjects.Text;
   private bars!: Phaser.GameObjects.Graphics;
@@ -51,6 +52,8 @@ export class HudScene extends Phaser.Scene {
       label(this, 34, 78, 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
       ...this.chores,
     ]);
+    this.busy = label(this, VIEW.width / 2 + 110, 78, 'Hard at work: nobody minds you', 17,
+      { color: '#e4ecc9', backgroundColor: '#3f5230', padding: { x: 10, y: 5 } }).setOrigin(0.5, 0);
     this.prompt = label(this, VIEW.width / 2, VIEW.height - 74, '', 25,
       { color: DARK, backgroundColor: GOLD, padding: { x: 16, y: 8 }, fontStyle: 'bold' }).setOrigin(0.5);
     this.arrow = this.add.triangle(0, 0, 0, 0, 0, 16, 17, 8, 0xdcb765, 0.9).setStrokeStyle(1.5, 0x241c1c);
@@ -75,6 +78,8 @@ export class HudScene extends Phaser.Scene {
     const action = world.phase === 'playing' ? world.interaction() : null;
     this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey, player.food.at(-1)) : '');
 
+    const chased = world.guards.some((g) => g.mode === 'chase');
+    this.busy.setVisible(world.safe && !chased && !world.outside && !this.overlay);
     this.showBars();
 
     // An arrow orbiting the player, pointing at the goal.

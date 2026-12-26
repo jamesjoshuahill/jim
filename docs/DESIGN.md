@@ -61,7 +61,7 @@ How sneaking works:
 
 Hunger: a tummy bar drains slowly, and faster when running. It sets how fast you walk, run and work (`src/sim/hunger.ts`).
 
-Chores are optional and pay in food, with a plum pudding for finishing them all: mend three looms by crawling under them, scrub three floors, stir the gruel, and carry firewood from the yard to the kitchen. Staff and Snitchley ignore a child who is hard at work, unless they are already chasing.
+Chores are optional and pay in food, with a plum pudding for finishing them all: mend three looms by crawling under them, scrub three floors, stir the gruel, and carry firewood from the yard to the kitchen. The user found it unfair to be caught doing a chore, so staff and Snitchley ignore you the whole time you are beside an unfinished one, for a few seconds after finishing it, and while you carry firewood, and a "Hard at work" sign shows it. Firewood is no excuse in the Master's office or at the gate end of the yard (`offLimits`), or it would be a free pass to the key and the gate. A chore does not save you once a chase is on.
 
 All the numbers are in `TUNING` in `src/sim/world.ts`. `test/workhouse.test.ts` plays the whole level with a careful and a careless player: the first must always get out, the second must usually be caught. It also checks that everything can be reached, so props can be moved about safely. Run it after changing the map, the patrols or the numbers.
 

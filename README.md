@@ -29,7 +29,7 @@ Then open http://localhost:5173.
 
 Pinch the key from the Master's office, cross the yard, unlock the gate and slip past the constable to the end of the street. You can hide under any empty bed, and in cupboards, washing baskets, barrels and bushes; a small pointer shows what Space will use.
 
-Hunger makes you slow, so eat. Chores pay in food, and nobody bothers a child who is hard at work. If the staff catch you they take back the key, give you the cane (which tires you out) and lock away a supper.
+Hunger makes you slow, so eat. Chores pay in food, and nobody bothers a child who is hard at work, unless they are already chasing you. If the staff catch you they take back the key, give you the cane (which tires you out) and lock away a supper.
 
 Talk to the other children: most are friends and will help. Snitchley tells the staff on you, unless you give him something to eat.
 
