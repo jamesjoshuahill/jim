@@ -1,5 +1,6 @@
 import type { Prop } from '../sim/place.ts';
 import type { PropKind } from '../sim/props.ts';
+import { ITEMS } from './items.ts';
 import {
   type Block, type Ctx, type Point, TILE as T, blob, block, box, chance, curve, drum, fade, grain, line, oval, poly, rounded, softShadow, tone,
 } from './shapes.ts';
@@ -10,8 +11,11 @@ const IRON = '#3b3a40';
 
 /** How far each thing sticks up above its footprint, for sizing its picture. */
 const TALL: Partial<Record<PropKind, number>> = {
-  tree: 270, loom: 110, sink: 90, wheel: 80, signpost: 120, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60,
+  tree: 270, loom: 110, sink: 90, wheel: 80, signpost: 120, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60, carpet: 100, den: 110, organ: 90, stall: 90,
 };
+
+/** Things that lie flat, under everybody's feet. */
+export const FLAT: ReadonlySet<PropKind> = new Set(['rug', 'keyhook', 'stain', 'doorstep']);
 
 export function propBounds(p: Prop): { left: number; up: number; width: number; height: number } {
   const reach = p.shape.kind === 'circle' ? p.shape.r : Math.hypot(p.shape.w, p.shape.h) / 2;
@@ -27,8 +31,23 @@ export function paintProp(c: Ctx, p: Prop): void {
   const s = p.shape;
   const r = s.kind === 'circle' ? s.r * T : 0;
   const b: Block = s.kind === 'box' ? { w: s.w * T, h: s.h * T, angle: s.angle, tall: 0 } : { w: r * 2, h: r * 2, angle: 0, tall: 0 };
-  if (!['rug', 'keyhook', 'stain'].includes(p.kind)) softShadow(c, 5, 5, (s.kind === 'circle' ? r : b.w / 2) + 20, (s.kind === 'circle' ? r * 0.8 : b.h / 2) + 14);
+  if (!FLAT.has(p.kind)) softShadow(c, 5, 5, (s.kind === 'circle' ? r : b.w / 2) + 20, (s.kind === 'circle' ? r * 0.8 : b.h / 2) + 14);
   PAINT[p.kind](c, b, seed, r);
+  if (p.goods) setOut(c, b, p.goods);
+}
+
+/** Heaps of whatever a stall sells, along its counter. */
+function setOut(c: Ctx, b: Block, goods: string): void {
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.translate(-b.w / 2 + 16 + i * ((b.w - 36) / 5) + (row % 2) * 4, -58 + row * 20 + chance(i, row) * 3);
+      c.scale(0.68, 0.68);
+      c.translate(-20, -20);
+      ITEMS[goods]!(c);
+      c.restore();
+    }
+  }
 }
 
 type Painter = (c: Ctx, b: Block, seed: number, r: number) => void;
@@ -695,5 +714,93 @@ const PAINT: Record<PropKind, Painter> = {
     oval(c, 0, -19, 12, 6.4, '#98969c');
     oval(c, 0, -18.5, 10, 5, '#2f3a44');
     curve(c, [-12, -19], [-2, -2], [12, -18], '#4b4a50', 1.8);
+  },
+
+  stall(c, b, seed) {
+    const stripes = [['#8a4038', '#d8ceb8'], ['#4c6a6b', '#d8ceb8'], ['#7a6236', '#d8ceb8']][Math.floor(chance(seed) * 3)]!;
+    block(c, { ...b, tall: 36 }, '#4b3527', '#7d5c42', (_, w, h) => {
+      // A striped cloth down the front, with a scalloped hem.
+      const n = 12;
+      for (let i = 0; i < n; i++) {
+        const sw = w / n;
+        c.beginPath();
+        c.moveTo(i * sw, 0);
+        c.lineTo((i + 1) * sw, 0);
+        c.lineTo((i + 1) * sw, h * 0.66);
+        c.quadraticCurveTo((i + 0.5) * sw, h * 0.92, i * sw, h * 0.66);
+        c.closePath();
+        c.fillStyle = tone(stripes[i % 2]!, -0.08 - (i % 3) * 0.05);
+        c.fill();
+      }
+    }, (_, w, h) => planks(c, -w / 2, -h / 2, w, h, 3, seed));
+  },
+
+  carpet(c, b, seed) {
+    const { w } = b;
+    for (const x of [-w / 2 - 4, w / 2 + 4]) line(c, [x, 3, x, -88], '#57402f', 5);
+    line(c, [-w / 2 - 4, -84, w / 2 + 4, -84], '#a79a7c', 2.4);
+    const [ground, border, motif] = [['#6d2f2f', '#c9a45c', '#33434a'], ['#33485a', '#c2b8a0', '#8a4038'], ['#4c5a3a', '#c9a45c', '#6d2f2f']][Math.floor(chance(seed) * 3)]! as [string, string, string];
+    box(c, -w / 2 + 3, -87, w - 6, 78, 2, fade(c, -w / 2, 0, w / 2, 0, tone(ground, 0.12), tone(ground, -0.22)));
+    c.strokeStyle = border;
+    c.lineWidth = 3;
+    c.strokeRect(-w / 2 + 10, -79, w - 20, 62);
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * (w * 0.27);
+      poly(c, [[x, -68], [x + 11, -48], [x, -28], [x - 11, -48]], motif);
+      poly(c, [[x, -58], [x + 5, -48], [x, -38], [x - 5, -48]], border);
+    }
+    for (let x = -w / 2 + 5; x < w / 2 - 4; x += 4) line(c, [x, -9, x, -3], '#c2b8a0', 1.3);
+  },
+
+  bootbox(c, b, seed) {
+    block(c, { ...b, tall: 17 }, '#6b4a30', '#80603f', (_, w, h) => {
+      planks(c, 0, 0, w, h, 2, seed);
+      oval(c, w / 2, h / 2, 5, 3, '#1c1416');
+    }, (_, w, h) => planks(c, -w / 2, -h / 2, w, h, 2, seed));
+    for (const x of [-10, 6]) {
+      blob(c, [[x - 5, -20], [x - 5, -38], [x + 4, -38], [x + 5, -27], [x + 13, -24], [x + 13, -18], [x - 4, -17]], '#2c211d');
+      for (let i = 0; i < 4; i++) oval(c, x + i * 3.4, -21 - (i % 2) * 5, 3, 2.2, '#6b4d30');
+    }
+    oval(c, 15, -8, 5, 3, '#2a2024');
+  },
+
+  doorstep(c, b) {
+    box(c, -b.w / 2, -b.h / 2, b.w, b.h, 3, fade(c, 0, -b.h / 2, 0, b.h / 2, '#a5a09a', '#6d6864'));
+    oval(c, 0, 0, b.w * 0.3, 5, 'rgba(255,250,235,0.14)');
+  },
+
+  /** Crates, planks and an old sail, with a dark way in. */
+  den(c, b, seed) {
+    const { w, h } = b;
+    block(c, { ...b, tall: 58 }, '#5d4432', '#6b5341', (_, fw, fh) => {
+      planks(c, 0, 0, fw, fh, 5, seed);
+      line(c, [8, 6, fw * 0.3, fh - 6], 'rgba(40,24,16,0.6)', 6);
+      blob(c, [[fw * 0.36, fh], [fw * 0.36, fh * 0.45], [fw * 0.5, fh * 0.2], [fw * 0.66, fh * 0.45], [fw * 0.68, fh], [fw * 0.5, fh + 4]], '#0d090c');
+    });
+    blob(c, [[-w * 0.56, -52], [-w * 0.45, -h / 2 - 66], [0, -h / 2 - 84], [w * 0.46, -h / 2 - 62], [w * 0.56, -46], [w * 0.4, -28], [w * 0.2, -40], [0, -34], [-w * 0.24, -42], [-w * 0.46, -30]],
+      fade(c, -w / 2, -h - 80, w / 2, -30, '#a79c80', '#857a62', '#5a523f'));
+    box(c, w * 0.12, -58, 17, 15, 1, '#8a4038');
+    for (const [x, y] of [[-w * 0.3, -66], [w * 0.28, -72]] as const) curve(c, [x, y], [x + 9, y + 12], [x + 2, y + 26], 'rgba(40,30,24,0.35)', 2.4);
+    c.fillStyle = '#e4dfd0';
+    c.save();
+    c.translate(-w * 0.27, -24);
+    c.rotate(-0.08);
+    box(c, -20, -9, 40, 15, 1, '#cfc09a');
+    c.fillStyle = '#33291f';
+    c.font = 'bold 8px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('Go away', 0, 1.5);
+    c.restore();
+    line(c, [w * 0.4, -80, w * 0.4, -106], '#57402f', 3);
+    poly(c, [[w * 0.4, -106], [w * 0.4 + 20, -100], [w * 0.4, -93]], '#8a4038');
+  },
+
+  organ(c, b, seed) {
+    for (const x of [-b.w * 0.3, b.w * 0.3]) line(c, [x, 6, x, -14], '#3a2a20', 4);
+    block(c, { ...b, tall: 40, lift: 10 }, '#6d3b36', '#8a5a42', (_, w, h) => {
+      box(c, 5, 5, w - 10, h - 11, 2, '#3a2420');
+      for (let i = 0; i < 7; i++) box(c, 9 + i * ((w - 20) / 7), 8 + Math.abs(3 - i) * 2.4, 4.6, h - 20 - Math.abs(3 - i) * 2.4, 2, '#d8bd74');
+    }, (_, w, h) => planks(c, -w / 2, -h / 2, w, h, 2, seed));
+    line(c, [b.w / 2, -30, b.w / 2 + 12, -30, b.w / 2 + 12, -20], '#8b8a90', 3);
   },
 };

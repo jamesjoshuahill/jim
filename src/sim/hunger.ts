@@ -8,6 +8,7 @@ export const FOOD_FILLS: Readonly<Record<string, number>> = {
   'jam tart': 25,
   'currant bun': 25,
   'rosy apple': 25,
+  'hot potato': 35,
   'heel of bread': 20,
   'bowl of cold gruel': 15,
 };

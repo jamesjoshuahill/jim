@@ -90,6 +90,33 @@ export const ITEMS: Record<string, (c: Ctx) => void> = {
     c.restore();
     curve(c, [10, 16], [20, -6], [30, 16], '#4b4a50', 1.8);
   },
+  'hot potato'(c) {
+    ITEMS['baked potato']!(c);
+    for (const x of [15, 21, 27]) curve(c, [x, 12], [x - 4, 7], [x + 1, 2], 'rgba(255,255,255,0.4)', 1.6);
+  },
+  coin(c) {
+    oval(c, 21, 23, 11, 10.5, 'rgba(15,8,8,0.4)');
+    oval(c, 20, 21, 11, 10.5, fade(c, 10, 11, 30, 31, '#e6b877', '#b5743a', '#7c4a22'));
+    oval(c, 20, 21, 8.4, 8, fade(c, 12, 13, 28, 29, '#b5743a', '#d9a05c'));
+    c.fillStyle = '#6b3e1c';
+    c.font = 'bold 12px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('1', 20, 25.4);
+  },
+  newspapers(c) {
+    for (let i = 0; i < 4; i++) box(c, 6 + i * 0.7, 23 - i * 3.4, 27, 11, 1, i % 2 ? '#c4bdab' : '#e0dac9');
+    c.fillStyle = '#33291f';
+    c.font = 'bold 6px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('FOG', 21, 19);
+    line(c, [12, 21.5, 30, 21.5], 'rgba(50,46,46,0.6)', 0.9);
+  },
+  parcel(c) {
+    box(c, 7, 13, 26, 18, 2, fade(c, 7, 13, 33, 31, '#c49b66', '#83603a'));
+    line(c, [20, 13, 20, 31], '#ece6d6', 1.8);
+    line(c, [7, 22, 33, 22], '#ece6d6', 1.8);
+    for (const k of [-1, 1]) curve(c, [20, 13], [20 + k * 9, 5], [20 + k * 6, 13], '#ece6d6', 1.6);
+  },
   firewood(c) {
     for (const [x, y] of [[12, 26], [20, 27], [28, 26], [16, 20], [24, 20]] as const) {
       line(c, [x, y, x + 6, y - 5], '#5a4231', 8);

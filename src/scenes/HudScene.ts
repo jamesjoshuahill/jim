@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { TILE } from '../art/shapes.ts';
 import { hungerWord } from '../sim/hunger.ts';
-import { objective, rankFor } from '../sim/story.ts';
-import type { GameEvent, Interaction, Punishment } from '../sim/world.ts';
-import { bustKey } from './BootScene.ts';
+import { objective, rankFor, streetRankFor } from '../sim/story.ts';
+import type { Street } from '../sim/street.ts';
+import type { GameEvent, Interaction, Punishment, Smack } from '../sim/world.ts';
 import type { PlayScene } from './PlayScene.ts';
-import { DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
+import { bustKey } from './pictures.ts';
+import { CREAM, DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
 /** Everything pinned to the screen: goal, pockets, prompts and the big messages. */
 export class HudScene extends Phaser.Scene {
@@ -19,6 +20,7 @@ export class HudScene extends Phaser.Scene {
   private chores: Phaser.GameObjects.Text[] = [];
   private choreList!: Phaser.GameObjects.Container;
   private tummy!: Phaser.GameObjects.Text;
+  private purse: Phaser.GameObjects.Text | null = null;
   private bars!: Phaser.GameObjects.Graphics;
   private overlay: Phaser.GameObjects.Container | null = null;
 
@@ -45,11 +47,18 @@ export class HudScene extends Phaser.Scene {
     panel(this, VIEW.width - 356, 68, 340, 40);
     this.tummy = label(this, VIEW.width - 340, 78, '', 17);
     this.bars = this.add.graphics();
-    const { jobs } = this.play.world.level;
+    const { level, street } = this.play.world;
+    this.purse = null;
+    if (street) {
+      panel(this, VIEW.width - 356, 114, 340, 40);
+      this.add.image(VIEW.width - 326, 134, 'coin').setScale(0.75 / 3);
+      this.purse = label(this, VIEW.width - 306, 124, '', 17);
+    }
+    const jobs = street ? street.required : level.jobs;
     this.chores = jobs.map((_, i) => label(this, 34, 101 + i * 23, '', 16));
     this.choreList = this.add.container(0, 0, [
       panel(this, 16, 68, 262, 40 + jobs.length * 23, 0.7),
-      label(this, 34, 78, 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
+      label(this, 34, 78, street ? 'Jobs (paid in coins)' : 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
       ...this.chores,
     ]);
     this.prompt = label(this, VIEW.width / 2, VIEW.height - 74, '', 25,
@@ -74,7 +83,7 @@ export class HudScene extends Phaser.Scene {
     this.goal.setText(goal.text);
 
     const action = world.phase === 'playing' ? world.interaction() : null;
-    this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey, player.food.at(-1)) : '');
+    this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey, player.food.at(-1), world.street) : '');
 
     this.showBars();
 
@@ -82,8 +91,9 @@ export class HudScene extends Phaser.Scene {
     const camera = this.play.cameras.main;
     const x = player.pos.x * TILE - camera.worldView.x;
     const y = player.pos.y * TILE - camera.worldView.y - 34;
-    const angle = Math.atan2(goal.at.y - player.pos.y, goal.at.x - player.pos.x);
-    const far = Math.hypot(goal.at.x - player.pos.x, goal.at.y - player.pos.y) > 2.5;
+    const at = goal.at ?? player.pos;
+    const angle = Math.atan2(at.y - player.pos.y, at.x - player.pos.x);
+    const far = Math.hypot(at.x - player.pos.x, at.y - player.pos.y) > 2.5;
     // Out of the way of the progress bar while there is work to do.
     this.arrow.setVisible(far && world.phase === 'playing' && action?.kind !== 'work')
       .setPosition(x + Math.cos(angle) * 72, y + Math.sin(angle) * 72).setRotation(angle);
@@ -92,13 +102,15 @@ export class HudScene extends Phaser.Scene {
     if (carried.join() !== this.pocketsShown) {
       this.pocketsShown = carried.join();
       for (const pic of this.pockets) pic.destroy();
-      this.pockets = carried.map((name, i) => this.add.image(VIEW.width - 238 + i * 42, 38, name).setScale(1 / 3));
+      // A full pocket squashes up, so nothing falls off the edge.
+      const gap = Math.min(42, 200 / Math.max(1, carried.length - 1));
+      this.pockets = carried.map((name, i) => this.add.image(VIEW.width - 238 + i * gap, 38, name).setScale(1 / 3));
       this.pocketNote.setText(carried.length ? 'Pockets:' : 'Pockets: just fluff');
     }
   }
 
   private showBars(): void {
-    const { player, spots, level } = this.play.world;
+    const { player, spots, level, street } = this.play.world;
     const { bars } = this;
     this.tummy.setText(`Tummy:  ${hungerWord(player.energy)}`);
     const colour = player.energy < 25 ? 0xb8452f : player.energy < 50 ? 0xd08a34 : 0x7f9a4c;
@@ -107,6 +119,17 @@ export class HudScene extends Phaser.Scene {
     bars.fillStyle(colour, 1).fillRoundedRect(x, 81, Math.max(8, player.energy * 1.18), 14, 4);
 
     this.choreList.setVisible(!this.play.world.outside);
+    if (street) {
+      this.purse?.setText(`Coins:  ${street.coins}${street.stolen ? `   (${street.stolen} pinched)` : ''}`);
+      street.required.forEach((job, i) => {
+        const done = street.done.has(job.id);
+        const mine = spots.filter((s) => s.job.id === job.id);
+        const count = job !== street.active ? '' : job.kind === 'sell' ? `  ${street.sold} of ${job.count}` : mine.length > 1 ? `  ${mine.filter((s) => s.done).length} of ${mine.length}` : '';
+        this.chores[i]!.setText(`${done ? '✓' : job === street.active ? '»' : '•'}  ${street.known.has(job.id) ? job.title : '?'}${count}`)
+          .setAlpha(done ? 0.5 : 1).setColor(job === street.active ? GOLD : CREAM);
+      });
+      return;
+    }
     level.jobs.forEach((job, i) => {
       const mine = spots.filter((s) => s.job === job);
       const done = mine.filter((s) => s.done).length;
@@ -117,8 +140,8 @@ export class HudScene extends Phaser.Scene {
 
   private onSim(event: GameEvent): void {
     if (event.type === 'caught') {
-      this.showOverlay('Caught!', `“${event.line}”\n${event.guard.def.name}\n\n${consequences(event.punishment)}`,
-        event.punishment ? 'Marched back to bed...' : 'Marched back to the gate...',
+      this.showOverlay('Caught!', `“${event.line}”\n${event.guard.def.name}\n\n${event.smack ? smackCosts(event.smack) : consequences(event.punishment)}`,
+        event.smack ? 'Marched back to Grimstone Road...' : event.punishment ? 'Marched back to bed...' : 'Marched back to the gate...',
         { bust: event.guard.def.look, key: event.punishment?.lostKey ?? false });
     } else if (event.type === 'respawned') {
       this.clearOverlay();
@@ -150,17 +173,32 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showWin(): void {
-    const { time, timesCaught, player } = this.play.world;
+    const { time, timesCaught, player, street } = this.play.world;
     const minutes = Math.floor(time / 60);
     const seconds = String(Math.floor(time % 60)).padStart(2, '0');
     const caught = timesCaught === 0 ? 'Never caught' : `Caught ${timesCaught} time${timesCaught === 1 ? '' : 's'}`;
+    if (street) {
+      const day = street.timesPinched === 0 ? 'Nothing pinched' : `Pinched ${street.timesPinched} time${street.timesPinched === 1 ? '' : 's'}`;
+      this.showOverlay('A good day’s work!',
+        `All five jobs done! The gang budge up and make room for you by the fire, and Sprat gives you the good blanket.\n\n${caught}   •   ${day}   •   Coins: ${street.coins}   •   ${minutes}:${seconds}\n\nThey'll call you: ${streetRankFor(timesCaught, street.timesPinched)}\n\nThat is all of London for now. Mr Flue's chimney is still too hot to sweep.`,
+        'Press Enter for another day in London, or T for the title');
+      this.whenPressed({ ENTER: () => this.scene.start('play', { level: 'streets' }), T: () => this.scene.start('title') });
+      return;
+    }
     this.showOverlay('You’ve escaped!',
       `You vanish into the fog with all of London ahead of you.\n\n${caught}   •   Out in ${minutes}:${seconds}   •   Suppers kept: ${player.food.length}\n\nThey'll call you: ${rankFor(timesCaught, player.food.length)}`,
-      'Press Enter to escape all over again');
-    this.input.keyboard!.once('keydown-ENTER', () => {
-      this.scene.stop();
-      this.scene.start('play');
-    });
+      'Press Enter to walk into London, or R to escape all over again');
+    this.whenPressed({ ENTER: () => this.scene.start('play', { level: 'streets' }), R: () => this.scene.start('play', { level: 'workhouse' }) });
+  }
+
+  /** The keys on an end screen. Each leaves the level behind. */
+  private whenPressed(keys: Record<string, () => void>): void {
+    for (const [key, go] of Object.entries(keys)) {
+      this.input.keyboard!.once(`keydown-${key}`, () => {
+        this.scene.stop('play');
+        go();
+      });
+    }
   }
 
   /** `caught` adds a portrait of whoever did it, and the key if they took it back. */
@@ -194,8 +232,18 @@ export class HudScene extends Phaser.Scene {
   }
 }
 
-function promptFor(action: Interaction, hasKey: boolean, snack: string | undefined): string {
+function promptFor(action: Interaction, hasKey: boolean, snack: string | undefined, street: Street | null): string {
   switch (action.kind) {
+    case 'ask': {
+      const { def, linesSaid, alert, stall } = action.folk;
+      const asked = linesSaid > 0 || alert > 0 || !!stall || !!street?.def.jobs.some((j) => j.giver === def.id && street.known.has(j.id));
+      return asked ? `Space:  Talk to ${def.name}` : `Space:  Ask ${def.name} for work`;
+    }
+    case 'sell': return `Space:  Offer ${action.folk.def.name} a newspaper`;
+    case 'handOver': return street?.active?.kind === 'deliver' ? `Space:  Give ${action.folk.def.name} the parcel` : `Space:  Tell ${action.folk.def.name} the good news`;
+    case 'pinch': return action.folk.stall ? `Hold Space:  Pinch a ${action.folk.stall.sells}` : `Hold Space:  Pick ${pocketOf(action.folk.def.name)}`;
+    case 'buy': return `Space:  Buy a ${action.stall.sells} for ${action.stall.price} coin${action.stall.price === 1 ? '' : 's'}`;
+    case 'dog': return 'Space:  Call the little dog';
     case 'work': return `Hold Space:  ${action.spot.job.verb}`;
     case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up some ${action.job.fetch!.what}`;
     case 'leave': return 'Space:  Climb out';
@@ -208,6 +256,16 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
     case 'bribe': return `Space:  Buy ${action.kid.def.name} off with your ${snack}`;
     case 'dropped': return `Space:  Pick up the ${action.food.name}`;
   }
+}
+
+const pocketOf = (name: string): string => `${name}'s pocket`;
+
+function smackCosts({ stolenCoins, food }: Smack): string {
+  return [
+    'Smack! Right on the backside. Now you feel weaker.',
+    ...(stolenCoins ? [`He takes back the ${stolenCoins === 1 ? 'coin' : `${stolenCoins} coins`} you pinched. What you earned is still yours.`] : []),
+    ...(food ? [`Your ${food} is evidence, he says. He eats the evidence.`] : []),
+  ].join('\n');
 }
 
 function consequences(punishment: Punishment | null): string {

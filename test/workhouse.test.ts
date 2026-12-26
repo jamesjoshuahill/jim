@@ -78,7 +78,7 @@ function play(careful: boolean, delay: number, limit = 420): World {
     }
     const nook = hides.reduce((a, b) => (dist(a, pos) < dist(b, pos) ? a : b));
     const duck = careful && (threat < 6.5 || chased) && dist(nook, pos) < 5;
-    const goal = duck ? nook : objective(w).at;
+    const goal = duck ? nook : objective(w).at!;
     think -= DT;
     if (think <= 0 || heading !== goal && duck) {
       think = 0.25;

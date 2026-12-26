@@ -1,6 +1,6 @@
 # Oliver
 
-A cheeky 2D sneaking game set in Victorian England. You are ten years old and you are leaving the workhouse tonight.
+A cheeky 2D sneaking game set in Victorian England. You are ten years old and you are leaving the workhouse tonight. After that, there is all of London.
 
 ## Run it
 
@@ -20,18 +20,28 @@ Then open http://localhost:5173.
 | Arrows or WASD | Tiptoe about |
 | Shift | Run: fast, but noisy |
 | Space | Hide, pinch, talk, ring the bell, open the gate |
-| Hold Space | Do a chore |
+| Hold Space | Do a chore, or pick a pocket from behind |
 | E | Eat what is on top of your pocket |
 | Q | Throw food to lure a grown-up |
 | F | Blow a raspberry, which also lures them |
 | P or Esc | Pause |
 | M | Sound on or off |
 
+### The workhouse
+
 Pinch the key from the Master's office, cross the yard, unlock the gate and slip past the constable to the end of the street. You can hide under any empty bed, and in cupboards, baskets, barrels and bushes; a small pointer shows what Space will use.
 
 Hunger makes you slow, so eat. Chores pay in food, and nobody bothers a child who is hard at work, unless they are already chasing you. If the staff catch you they take back the key, give you the cane (which tires you out) and lock away a supper.
 
 Talk to the other children: most are friends and will help. Snitchley tells the staff on you, unless you give him something to eat.
+
+### The streets of London
+
+Escaping leads straight on to the streets. The browser remembers, so the title then offers either level: choose with the left and right arrows.
+
+Ask people for work, from in front. Five jobs pay in coins, one job at a time, and coins buy food at the market stalls. Look for people who seem to need a hand, and ask Mags for tips. When all five are done, go back to the den, up the alley on the left.
+
+Or creep up behind someone and hold Space to pinch what they have. If they notice they shout, and if a constable sees he gives chase. Then hide, or lie low in the den until his cone is no longer orange. If he catches you he takes the stolen coins and some food, but never what you earned.
 
 ## Work on it
 

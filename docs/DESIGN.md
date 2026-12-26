@@ -51,7 +51,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - Space is the use key in every hint.
 - The whole end of the street is the way out, because a corner was not obvious enough.
 
-**The streets of London (planned, not built)**
+**The streets of London (stage 1 built; the chimney and the ending are not)**
 
 - The next level is the streets. Oliver asks people for jobs that pay small coins, and finishing all six ends the level: find something lost, sell things, deliver, beat carpets, polish boots, sweep a chimney.
 - Anyone can be asked. Some who are hiring give clues in how they look.
@@ -71,7 +71,8 @@ These are the agents' own choices. Change them if you have a good reason.
 
 - **Rules are separate from drawing.** `src/sim` has all the game rules and never imports Phaser, so they are tested with `node --test`. Scenes draw the `World` and turn its events into sounds and speech bubbles.
 - **No asset files.** Art is drawn in code (`src/art`), and sounds (`src/sound.ts`) and music (`src/music.ts`) come from oscillators, so there is nothing to license.
-- **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, jobs, food and signs. The legend is in `src/sim/place.ts`. Walls still follow the map's squares.
+- **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, jobs, food and signs. The legend is in `src/sim/place.ts`. Walls still follow the map's squares. All the levels are listed in `src/sim/levels/index.ts`.
+- **Painted-on things are data too.** Windows, candles, notices, shops, roofs and roads are in `src/art/scenery.ts`, one entry per level. Each level's pictures are drawn the first time it is played (`src/scenes/pictures.ts`).
 - **Props are shapes.** Each one in `src/sim/props.ts` is a circle or a box with a real size. Walking, seeing and path-finding all use those shapes.
 - **Cheeky and suitable for children.** Grown-ups are pompous rather than cruel. The cane is one line of text and is never shown.
 - **Punishment never traps you.** You keep your pockets and finished chores, and the cane leaves you some energy. The constable only takes you back to the gate, and shares his sandwich: without it, tired players were caught in the street for ever.
@@ -133,13 +134,46 @@ Staff and Snitchley ignore you while you are beside an unfinished chore, while y
 
 All the numbers are in `TUNING` in `src/sim/world.ts`. The tests also check that everything can be reached, so props can be moved about safely.
 
+## Phase 2: the streets of London (stage 1 built)
+
+Oliver starts at the foggy end of Grimstone Road. He asks people for work, does five jobs in any order, and goes back to the den. The plan, and how the building of it differed, is in [STREETS.md](STREETS.md).
+
+| Job | Who asks, and where | Pay |
+| --- | --- | --- |
+| Find the lost dog | Mrs Loveday, Grimstone Road | 3 |
+| Sell five newspapers | Mr Inkpen, corner of the market | 3 |
+| Deliver the parcel | Miss Buttons, Tanner Street, for Captain Barnacle | 2 |
+| Beat the carpets | Mrs Brisket, the washing yard | 3 |
+| Polish the boots | Sir Percy Puddleby, the Green | 2 |
+| Sweep a chimney (stage 2) | Mr Flue, Tanner Street, says to come back another day | |
+
+| Who else | What they do |
+| --- | --- |
+| Constables Plumley and Nettle | Walk rounds, one low and one high. They ignore Oliver until he steals |
+| Mags, Grimstone Road | Tips: whom to ask, and how to do the job in hand |
+| Jem, the market | Makes a racket to draw the constables to him |
+| Sprat, the den | Explains the den |
+| Nan Pippin, Mr Spud, Mrs Crumb | Sell an apple for 1, a hot potato for 2 and a pork pie for 3 |
+| Seven passers-by | No work, but they may buy a newspaper, and most have a pocket |
+
+How it works (`src/sim/street.ts`, owned by `World` when a level has a `street`):
+
+- **Where you stand decides what Space does.** In front of someone you ask, sell or buy. Behind them you pinch, by holding Space for a second and a half. The prompt says which.
+- **A victim shouts** if you bump into them, run, or are in view when they turn. Constables in earshot come, and know whom to look for. A pale cone shows what someone near you can see.
+- **A constable who sees a theft** gives chase. One who loses you stays suspicious for 45 seconds, with an orange cone, and forgets four times faster while you hide in the den. As in the workhouse, hiding does not work while he is watching you climb in.
+- **Caught** means a smack told in one line, 30 strength (never below 20), one food and all stolen coins. The job in hand and earned coins are kept. Stolen coins are spent first.
+- **A suspicious constable leaves a child who is beating or polishing alone**, as the staff do in the workhouse. Carrying a parcel is no excuse.
+- **Running is not suspicious here**, unless a constable is already after you.
+- **The arrow helps only when Oliver knows the way.** Otherwise you use the descriptions and the kids' tips.
+- **Nobody gets stuck.** Every job can be done while famished, and a street kid shares one crust with someone very hungry.
+
+`src/save.ts` remembers only which levels are open. The title then offers either.
+
 ## Later phases (not built)
 
-1. **Getting on in the world.** Odd jobs in the streets come first: the plan is in [STREETS.md](STREETS.md). Then better ones such as servant in a posh house. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
+1. **Getting on in the world.** Stage 2 of the streets comes first: the chimney, the feast and the letter, in [STREETS.md](STREETS.md). Then better jobs such as servant in a posh house. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
 2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:
 
-- Progress that lasts between levels (money, trust, jobs) and saving it. `World` covers one visit to one level, so this belongs beside it, not in it.
-- Goals per level. `objective()` in `src/sim/story.ts` knows only the workhouse's key, gate and exit.
-- A choice of level. `BootScene` and `PlayScene` name `workhouse` directly.
+- Progress that lasts between levels (money, trust, jobs) and saving it. `World` covers one visit to one level, so this belongs beside it, in `src/save.ts`, not in it.

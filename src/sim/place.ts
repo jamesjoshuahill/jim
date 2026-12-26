@@ -1,10 +1,12 @@
 import { type Shape, type Vec, clamp, dist, edge, rayHit } from './geometry.ts';
 import { PROPS, type PropDef, shapeOf } from './props.ts';
 
-export type Ground = 'wall' | 'floor' | 'flags' | 'yard' | 'pavement' | 'road' | 'gate' | 'exit';
+export type Ground = 'wall' | 'floor' | 'flags' | 'yard' | 'pavement' | 'road' | 'gate' | 'exit' | 'square' | 'alley' | 'green' | 'fog';
 
 const LEGEND: Readonly<Record<string, Ground>> = {
   '#': 'wall', '.': 'floor', ':': 'flags', ',': 'yard', '-': 'pavement', '=': 'road', G: 'gate', E: 'exit',
+  // Fog is a street that carries on, but not for the likes of you.
+  o: 'square', ';': 'alley', g: 'green', f: 'fog',
 };
 
 /** Path-finding squares per tile, and the room a body needs around it. */
@@ -55,6 +57,10 @@ export class Place {
     return this.at(Math.floor(p.x), Math.floor(p.y));
   }
 
+  has(ground: Ground): boolean {
+    return this.ground.includes(ground);
+  }
+
   /** The middle of all the tiles of one kind of ground. */
   middleOf(ground: Ground): Vec {
     let n = 0;
@@ -71,7 +77,7 @@ export class Place {
 
   private wallAt(tx: number, ty: number, gateOpen: boolean): boolean {
     const g = this.at(tx, ty);
-    return g === 'wall' || (g === 'gate' && !gateOpen);
+    return g === 'wall' || g === 'fog' || (g === 'gate' && !gateOpen);
   }
 
   /** Moves a round body, sliding along whatever it bumps into. */

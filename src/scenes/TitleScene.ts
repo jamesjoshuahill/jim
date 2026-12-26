@@ -1,19 +1,33 @@
 import Phaser from 'phaser';
-import { workhouse } from '../sim/levels/workhouse.ts';
 import { DETAIL } from '../art/shapes.ts';
-import { LIGHT_DETAIL, lightKey, mapKey } from './BootScene.ts';
+import { openLevels } from '../save.ts';
+import type { LevelId } from '../sim/levels/index.ts';
+import { LIGHT_DETAIL, lightKey, mapKey } from './pictures.ts';
 import { CREAM, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
 const CONTROLS: readonly (readonly [string, string])[] = [
   ['Arrows / WASD', 'tiptoe about'],
   ['Shift', 'run (fast, but noisy)'],
   ['Space', 'hide, pinch, talk, open'],
-  ['Hold Space', 'do a chore, once you are beside it'],
+  ['Hold Space', 'do a chore, or pick a pocket from behind'],
   ['E', 'eat, because hunger makes you slow'],
   ['Q', 'throw food to lure a grown-up'],
   ['F', 'blow a raspberry'],
   ['P', 'pause      M   mute'],
 ];
+
+const TITLES: Record<LevelId, { name: string; story: string; start: string }> = {
+  workhouse: {
+    name: 'The Great Workhouse Escape',
+    story: 'You are ten years old, and the cheekiest child in Grimstone Workhouse. Tonight you are leaving. Find the gate key, cross the yard, and don\'t get caught. Your friends will help. Snitchley will not.',
+    start: 'Press Enter or Space to sneak out of bed',
+  },
+  streets: {
+    name: 'The Streets of London',
+    story: 'You are out, and you have nothing in your pockets but fluff. Ask people for work: anyone might have some. Or creep up behind them and hold Space, if you do not mind the police.',
+    start: 'Press Enter or Space to try your luck in London',
+  },
+};
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -23,32 +37,58 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = VIEW;
     fitCamera(this);
-    this.add.image(-560, -1420, mapKey(workhouse.id)).setOrigin(0).setScale(1 / DETAIL);
-    this.add.image(-560, -1420, lightKey(workhouse.id)).setOrigin(0).setScale(1 / LIGHT_DETAIL).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.add.image(-560, -1420, mapKey('workhouse')).setOrigin(0).setScale(1 / DETAIL);
+    this.add.image(-560, -1420, lightKey('workhouse')).setOrigin(0).setScale(1 / LIGHT_DETAIL).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.add.rectangle(0, 0, width, height, 0x0d0a14, 0.35).setOrigin(0);
     const child = this.add.image(290, 690, 'child-big').setOrigin(0.5, 1).setScale(1 / DETAIL);
     this.tweens.add({ targets: child, scaleY: 1.012 / DETAIL, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     label(this, width / 2, 96, 'Oliver', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic' }).setOrigin(0.5);
-    label(this, width / 2, 178, 'The Great Workhouse Escape', 30, { stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
+    const name = label(this, width / 2, 178, '', 30, { stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
 
     panel(this, 520, 230, 640, 440);
-    label(this, 550, 252,
-      'You are ten years old, and the cheekiest child in Grimstone Workhouse. Tonight you are leaving. Find the gate key, cross the yard, and don\'t get caught. Your friends will help. Snitchley will not.',
-      21, { wordWrap: { width: 580 }, lineSpacing: 5 });
+    const story = label(this, 550, 252, '', 21, { wordWrap: { width: 580 }, lineSpacing: 5 });
     CONTROLS.forEach(([key, what], i) => {
       label(this, 550, 384 + i * 34, key, 21, { color: GOLD, fontStyle: 'bold' });
       label(this, 745, 384 + i * 34, what, 21);
     });
 
-    const go = label(this, width / 2, height - 90, 'Press Enter or Space to sneak out of bed', 30, { color: CREAM, stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
+    const levels = openLevels();
+    // Whoever has got as far as the streets most likely wants to go back there.
+    let chosen = levels.length - 1;
+    const choosing = levels.length > 1;
+    const go = label(this, width / 2, height - (choosing ? 44 : 90), '', 30, { color: CREAM, stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
     this.tweens.add({ targets: go, alpha: 0.4, duration: 800, yoyo: true, repeat: -1 });
+    const options = choosing ? levels.map((id, i) => label(this, width / 2 + (i - (levels.length - 1) / 2) * 400, height - 96, `${i + 1}.  ${TITLES[id].name}`, 23,
+      { padding: { x: 14, y: 7 }, backgroundColor: '#15110f' }).setOrigin(0.5).setInteractive({ useHandCursor: true })) : [];
 
-    const start = (): void => {
-      this.scene.start('play');
+    const choose = (i: number): void => {
+      chosen = Phaser.Math.Clamp(i, 0, levels.length - 1);
+      const { name: title, story: words, start: prompt } = TITLES[levels[chosen]!];
+      name.setText(title);
+      story.setText(words);
+      go.setText(prompt);
+      options.forEach((o, k) => o.setColor(k === chosen ? '#241c1c' : CREAM).setBackgroundColor(k === chosen ? GOLD : '#15110f'));
     };
-    this.input.keyboard!.once('keydown-ENTER', start);
-    this.input.keyboard!.once('keydown-SPACE', start);
-    this.input.once('pointerdown', start);
+    choose(chosen);
+    const start = (): void => {
+      this.scene.start('play', { level: levels[chosen]! });
+    };
+    const keyboard = this.input.keyboard!;
+    keyboard.once('keydown-ENTER', start);
+    keyboard.once('keydown-SPACE', start);
+    if (!choosing) {
+      this.input.once('pointerdown', start);
+      return;
+    }
+    keyboard.on('keydown-LEFT', () => choose(chosen - 1));
+    keyboard.on('keydown-RIGHT', () => choose(chosen + 1));
+    keyboard.on('keydown-A', () => choose(chosen - 1));
+    keyboard.on('keydown-D', () => choose(chosen + 1));
+    ['ONE', 'TWO'].forEach((key, i) => keyboard.on(`keydown-${key}`, () => choose(i)));
+    options.forEach((o, i) => o.on('pointerdown', () => {
+      choose(i);
+      start();
+    }));
   }
 }

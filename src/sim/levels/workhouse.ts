@@ -1,4 +1,5 @@
-import type { GuardDef, KidDef, LevelDef } from '../level.ts';
+import type { Vec } from '../geometry.ts';
+import type { GuardDef, JobDef, KidDef, LevelDef } from '../level.ts';
 import type { PropDef } from '../props.ts';
 
 const RIGHT = 0;
@@ -376,7 +377,10 @@ const kids: KidDef[] = [
   },
 ];
 
-export const workhouse: LevelDef = {
+/** Here there is a gate to be put back outside of, and every chore pays in food. */
+type Workhouse = Omit<LevelDef, 'jobs'> & { outsideStart: Vec; allJobsPay: string; jobs: readonly (JobDef & { pay: string })[] };
+
+export const workhouse: Workhouse = {
   id: 'workhouse',
   map,
   props,

@@ -2,7 +2,7 @@
 // It plans a moment ahead, so it can change mood on the very next beat.
 import { mixer } from './sound.ts';
 
-export type Mood = 'silent' | 'creepy' | 'peril';
+export type Mood = 'silent' | 'creepy' | 'peril' | 'jaunty';
 
 /** Notes are MIDI numbers (69 is the A above middle C); 0 is a rest. */
 interface Tune {
@@ -28,6 +28,17 @@ const RUN = [
   39, 39, 46, 39, 42, 39, 45, 46, 37, 37, 45, 37, 40, 43, 45, 49,
 ];
 const STABS = [62, 0, 0, 65, 0, 0, 68, 0, 0, 0, 69, 0, 68, 0, 65, 0, 63, 0, 0, 66, 0, 0, 70, 0, 69, 0, 73, 0, 76, 0, 79, 81];
+
+// Out and about: a bouncy oom-pah in G, whistled over the top.
+const WHISTLE = [
+  79, 0, 78, 79, 83, 0, 79, 0, 76, 0, 79, 0, 74, 0, 0, 0,
+  72, 0, 74, 76, 79, 0, 76, 0, 74, 0, 71, 0, 69, 0, 0, 0,
+  79, 0, 78, 79, 83, 0, 86, 0, 84, 0, 83, 0, 81, 0, 79, 0,
+  78, 0, 81, 0, 74, 76, 78, 0, 79, 0, 74, 0, 79, 0, 0, 0,
+];
+/** Bass note and the chord above it, one for every four steps. */
+const OOMPAH = [[43, 59, 62], [43, 59, 62], [40, 59, 64], [38, 57, 62], [36, 60, 64], [36, 60, 64], [43, 59, 62], [38, 57, 60],
+  [43, 59, 62], [43, 59, 62], [36, 60, 64], [45, 60, 64], [38, 57, 60], [38, 57, 60], [43, 59, 62], [43, 59, 62]] as const;
 
 const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
@@ -99,6 +110,21 @@ const TUNES: Record<Exclude<Mood, 'silent'>, Tune> = {
       // A clock ticking somewhere, and now and then the wind.
       if (i % 3 === 0) puff(at, 0.03, i % 6 ? 2600 : 3300, 0.035);
       if (step % 32 === 10) puff(at, 5, 420, 0.05, 2.2);
+    },
+  },
+  jaunty: {
+    step: 0.19,
+    length: WHISTLE.length * 2,
+    play(step, at) {
+      const i = step % WHISTLE.length;
+      const tune = WHISTLE[i]!;
+      // Whistled first, then taken up by a squeeze-box an octave lower.
+      if (tune && step < WHISTLE.length) note(tune, at, 0.26, 'sine', 0.045, 0.02);
+      else if (tune) note(tune - 12, at, 0.3, 'sawtooth', 0.026, 0.03, 1500);
+      const [bass, ...chord] = OOMPAH[Math.floor(i / 4)]!;
+      if (i % 4 === 0) note(bass, at, 0.3, 'triangle', 0.12, 0.008, 700);
+      if (i % 4 === 2) for (const n of chord) note(n, at, 0.13, 'triangle', 0.035, 0.005, 1800);
+      if (i % 4 === 2) puff(at, 0.03, 4200, 0.02);
     },
   },
   peril: {

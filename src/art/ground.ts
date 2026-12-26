@@ -1,11 +1,12 @@
 import type { LevelDef } from '../sim/level.ts';
 import type { Ground, Place } from '../sim/place.ts';
+import type { Scenery } from './scenery.ts';
 import { type Ctx, TILE as T, blob, box, chance, curve, fade, grain, line, oval, tone } from './shapes.ts';
 
 const INDOORS: readonly Ground[] = ['floor', 'flags'];
 
 /** Paints everything that lies flat, and the walls. */
-export function paintGround(c: Ctx, level: LevelDef, place: Place): void {
+export function paintGround(c: Ctx, level: LevelDef, place: Place, scenery: Scenery): void {
   const W = place.width * T;
   const H = place.height * T;
   c.fillStyle = '#17141a';
@@ -13,15 +14,24 @@ export function paintGround(c: Ctx, level: LevelDef, place: Place): void {
 
   within(c, place, ['floor'], () => paintBoards(c, W, H));
   within(c, place, ['flags'], () => paintSlabs(c, W, H, '#78736c', 46, 9));
-  within(c, place, ['yard', 'gate'], () => paintYard(c, place));
-  // The street runs straight on through the exit, so paint it by rows there.
-  const road = (y: number): boolean => y >= 31 && y <= 33;
-  within(c, place, ['pavement', 'exit'], () => paintSlabs(c, W, H, '#6f7078', 74, 2), (y) => !road(y));
-  within(c, place, ['road', 'exit'], () => paintRoad(c, place), road);
-  paintKerbs(c, place);
-  paintWayOut(c, place);
+  const { yard } = scenery;
+  if (yard) within(c, place, ['yard', 'gate'], () => paintYard(c, place, yard));
+  if (place.has('square')) within(c, place, ['square'], () => paintSetts(c, W, H));
+  if (place.has('alley')) within(c, place, ['alley'], () => paintAlleys(c, W, H));
+  if (place.has('green')) within(c, place, ['green'], () => paintGrass(c, W, H));
+  // A street runs straight on through the exit or into the fog, so paint it by rows there.
+  const road = (y: number): boolean => scenery.roads.some((r) => y >= r.top && y < r.top + r.rows);
+  within(c, place, ['pavement', 'exit', 'fog'], () => paintSlabs(c, W, H, scenery.day ? '#a19d94' : '#6f7078', 74, 2), (y) => !road(y));
+  within(c, place, ['road', 'exit', 'fog'], () => {
+    for (const r of scenery.roads) paintRoad(c, place, r.top, scenery.day);
+  }, road);
+  for (const r of scenery.roads) paintKerbs(c, place, r.top);
+  if (place.has('exit')) paintWayOut(c, place);
   paintWalls(c, place);
-  paintDecorations(c, place);
+  if (scenery.day) paintRoofs(c, place, scenery);
+  paintEdges(c, place);
+  paintDecorations(c, scenery);
+  if (place.has('fog')) paintFogBanks(c, place);
   for (const sign of level.signs) paintSign(c, sign.text, sign.x * T, sign.y * T + 5);
 }
 
@@ -93,10 +103,10 @@ function paintSlabs(c: Ctx, W: number, H: number, colour: string, size: number, 
   }
 }
 
-function paintYard(c: Ctx, place: Place): void {
-  const top = 20 * T;
+function paintYard(c: Ctx, place: Place, yard: NonNullable<Scenery['yard']>): void {
+  const top = yard.top * T;
   const W = place.width * T;
-  const H = 9 * T;
+  const H = yard.rows * T;
   c.fillStyle = '#5a5145';
   c.fillRect(0, top, W, H);
   const at = (i: number, n: number): [number, number] => [chance(i, n) * W, top + chance(i, n, 9) * H];
@@ -116,14 +126,13 @@ function paintYard(c: Ctx, place: Place): void {
     oval(c, x, y, r, r * 0.72, `hsl(${25 + chance(i, 9) * 20} 6% ${35 + chance(i, 10) * 13}%)`);
     oval(c, x - r * 0.25, y - r * 0.25, r * 0.45, r * 0.25, 'rgba(255,250,240,0.09)');
   }
-  // The way people walk: doors to gate.
-  for (const [a, b, d] of [[[17.5, 20], [15, 25.5], [5, 28.6]], [[34.5, 20], [24, 23.5], [5, 28.6]]] as const) {
+  for (const [a, b, d] of yard.paths) {
     for (let w = 0; w < 3; w++) {
       curve(c, [a[0] * T, a[1] * T], [b[0] * T, b[1] * T], [d[0] * T, d[1] * T], 'rgba(150,132,108,0.07)', 60 - w * 18);
     }
   }
   // Puddles with a bit of moon in them.
-  for (const [x, y, r] of [[20, 22.6, 46], [30.2, 26.2, 60], [7.8, 24.2, 38], [36, 20.8, 30]] as const) {
+  for (const [x, y, r] of yard.puddles) {
     const px = x * T;
     const py = y * T;
     const ring = (k: number): [number, number][] => Array.from({ length: 9 }, (_, i) => {
@@ -139,7 +148,7 @@ function paintYard(c: Ctx, place: Place): void {
   for (let i = 0; i < 330; i++) {
     const wall = i % 3;
     const x = wall === 0 ? T + chance(i, 11) ** 2 * 130 : wall === 1 ? W - T - chance(i, 11) ** 2 * 130 : chance(i, 11) * W;
-    const y = wall === 2 ? 28 * T - 4 - chance(i, 12) ** 2 * 80 : top + 20 + chance(i, 12) * (H - T - 30);
+    const y = wall === 2 ? (yard.top + yard.rows - 1) * T - 4 - chance(i, 12) ** 2 * 80 : top + 20 + chance(i, 12) * (H - T - 30);
     for (let b = 0; b < 6; b++) {
       const lean = (chance(i, b, 13) - 0.5) * 16;
       curve(c, [x + b * 2 - 6, y], [x + b * 2 - 6, y - 7], [x + b * 2 - 6 + lean, y - 8 - chance(i, b, 14) * 9],
@@ -148,11 +157,11 @@ function paintYard(c: Ctx, place: Place): void {
   }
 }
 
-function paintRoad(c: Ctx, place: Place): void {
-  const top = 31 * T;
+function paintRoad(c: Ctx, place: Place, firstRow: number, day: boolean): void {
+  const top = firstRow * T;
   const H = 3 * T;
   const W = place.width * T;
-  c.fillStyle = '#25242a';
+  c.fillStyle = day ? '#45423f' : '#25242a';
   c.fillRect(0, top, W, H);
   for (let row = 0; row * 13 < H + 13; row++) {
     for (let i = 0; i * 21 < W + 21; i++) {
@@ -160,15 +169,15 @@ function paintRoad(c: Ctx, place: Place): void {
       const x = i * 21 + (row % 2) * 10 + chance(row, i) * 4;
       const y = top + row * 13 + Math.sin(x / 300) * 5 + chance(row, i, 1) * 2;
       const light = 27 + chance(row, i, 2) * 10 + Math.sin((row / 15) * Math.PI) * 6;
-      box(c, x, y, 18.5, 11, 4.5, `hsl(235 7% ${light}%)`);
+      box(c, x, y, 18.5, 11, 4.5, day ? `hsl(38 5% ${light + 17}%)` : `hsl(235 7% ${light}%)`);
       if (chance(row, i, 3) > 0.45) box(c, x + 3, y + 1.6, 10, 2, 1, 'rgba(215,222,240,0.13)');
     }
   }
   for (const y of [top + 58, top + 136]) line(c, [0, y, W * 0.3, y + 4, W * 0.7, y - 3, W, y], 'rgba(12,10,16,0.24)', 9);
 }
 
-function paintKerbs(c: Ctx, place: Place): void {
-  for (const [y, down] of [[31, 1], [34, -1]] as const) {
+function paintKerbs(c: Ctx, place: Place, top: number): void {
+  for (const [y, down] of [[top, 1], [top + 3, -1]] as const) {
     for (let x = T, i = 0; x < place.width * T; i++) {
       const w = 60 + chance(i, y) * 50;
       const right = Math.min(x + w - 2, place.width * T);
@@ -216,7 +225,6 @@ function paintWalls(c: Ctx, place: Place): void {
       paintFace(c, start * T, y * T, (x + 1 - start) * T, inside);
     }
   }
-  paintEdges(c, place);
 }
 
 const CAP = 10;
@@ -304,18 +312,11 @@ function paintEdges(c: Ctx, place: Place): void {
   }
 }
 
-/** Candle brackets, windows and notices. Also where the light map puts its lights. */
-export function wallCandles(place: Place): { x: number; y: number }[] {
-  const spots: { x: number; y: number }[] = [];
-  for (const [x, y] of [[2.6, 0], [6.3, 0], [10.1, 0], [15.2, 0], [19.6, 0], [30.4, 0], [36.6, 0],
-    [3.4, 8], [14.4, 8], [20.8, 8], [30.9, 8], [37.2, 8], [3, 12], [11.6, 12], [17.6, 12], [23.2, 12], [29.2, 12], [37.4, 12]] as const) {
-    if (place.at(Math.floor(x), y) === 'wall') spots.push({ x, y: y + 0.55 });
-  }
-  return spots;
-}
+/** Also where the light map puts its lights. */
+const wallCandles = (scenery: Scenery): { x: number; y: number }[] => scenery.candles.map(([x, y]) => ({ x, y: y + 0.55 }));
 
-function paintDecorations(c: Ctx, place: Place): void {
-  for (const { x, y } of wallCandles(place)) {
+function paintDecorations(c: Ctx, scenery: Scenery): void {
+  for (const { x, y } of wallCandles(scenery)) {
     const px = x * T;
     const py = y * T;
     curve(c, [px, py + 10], [px + 1, py + 15], [px, py + 6], '#1c181b', 3);
@@ -324,15 +325,167 @@ function paintDecorations(c: Ctx, place: Place): void {
     oval(c, px, py - 9, 2.2, 4.6, '#ffc864');
     oval(c, px, py - 8, 1.1, 2.6, '#fff3cd');
   }
-  for (const [x, y] of [[1, 28], [9.3, 28], [13.6, 28], [18.4, 28], [23, 28], [27.4, 28], [32, 28], [36.6, 28], [3.6, 19], [8.4, 19], [13.4, 19], [22.6, 19], [27, 19], [31, 19], [37.4, 19]] as const) {
-    paintWindow(c, x * T, y * T, chance(x, y) > 0.35);
+  for (const [x, y] of scenery.windows) paintWindow(c, x * T, y * T, chance(x, y) > (scenery.day ? 0.75 : 0.35));
+  for (const x of scenery.moonlit) paintWindow(c, x * T - 15, 0, false);
+  for (const { x, y, w, colour, name } of scenery.shops ?? []) paintShop(c, x * T, y * T, w * T, colour, name);
+  for (const { x, y, colour } of scenery.doors ?? []) paintDoor(c, x * T, y * T, colour);
+  for (const n of scenery.notices) notice(c, n.x * T, n.y * T + n.down, n.lines);
+}
+
+function paintDoor(c: Ctx, x: number, y: number, colour: string): void {
+  box(c, x - 21, y + 8, 42, 56, 2, '#8d8781');
+  box(c, x - 16, y + 13, 32, 51, 1, fade(c, x - 16, 0, x + 16, 0, tone(colour, 0.12), tone(colour, -0.25)));
+  for (const [dx, dy] of [[-12, 18], [2, 18], [-12, 41], [2, 41]] as const) box(c, x + dx, y + dy, 10, 18, 1, 'rgba(0,0,0,0.22)');
+  oval(c, x + 11, y + 39, 1.8, 1.8, '#d8bd74');
+}
+
+function paintShop(c: Ctx, x: number, y: number, w: number, colour: string, name: string): void {
+  box(c, x, y + 6, w, 58, 2, fade(c, 0, y + 6, 0, y + 64, tone(colour, 0.1), tone(colour, -0.35)));
+  const panes = Math.max(1, Math.round(w / 70));
+  const pane = (w - 8) / panes;
+  for (let i = 0; i < panes; i++) {
+    const px = x + 6 + i * pane;
+    box(c, px, y + 25, pane - 4, 30, 1, fade(c, px, y + 25, px + pane, y + 55, '#e6c98c', '#9c7a4c'));
+    // Odds and ends on show.
+    for (let k = 0; k * 9 < pane - 14; k++) {
+      const hue = ['#8a4038', '#3b4a55', '#d8d0bd', '#6d7f45'][Math.floor(chance(i, k, x) * 4)]!;
+      box(c, px + 5 + k * 9, y + 54 - 5 - chance(i, k) * 11, 6, 5 + chance(i, k) * 11, 1.5, hue);
+    }
+    line(c, [px + (pane - 4) / 2, y + 25, px + (pane - 4) / 2, y + 55], tone(colour, -0.3), 1.6);
   }
-  // Tall dormitory windows, with the moon outside.
-  for (const x of [4.35, 8.15]) paintWindow(c, x * T - 15, 0, false);
-  notice(c, 8 * T, 12 * T + 15, ['BE GRATEFUL', 'BE QUIET']);
-  notice(c, 18.9 * T, 8 * T + 15, ['NO SECONDS', 'NO THIRDS']);
-  notice(c, 23.8 * T, 8 * T + 15, ['NO FUN', 'on Sundays']);
-  notice(c, 15 * T, 28 * T + 16, ['MISSING', 'one teaspoon']);
+  c.font = 'italic bold 13px Georgia, serif';
+  c.textAlign = 'center';
+  c.fillStyle = '#efdcae';
+  c.fillText(name, x + w / 2, y + 20);
+}
+
+// --- a foggy day ---------------------------------------------------------------
+
+/** Neat square stones, for the market. */
+function paintSetts(c: Ctx, W: number, H: number): void {
+  c.fillStyle = '#3f3a38';
+  c.fillRect(0, 0, W, H);
+  for (let row = 0; row * 17 < H; row++) {
+    for (let i = 0; i * 20 < W + 20; i++) {
+      const x = i * 20 - (row % 2) * 10 + chance(row, i) * 2;
+      const y = row * 17 + chance(row, i, 1) * 2;
+      box(c, x, y, 18, 15, 3.5, `hsl(${28 + chance(row, i, 4) * 14} ${8 + chance(row, i, 5) * 5}% ${45 + chance(row, i, 2) * 11}%)`);
+      if (chance(row, i, 3) > 0.5) box(c, x + 3, y + 2, 10, 2, 1, 'rgba(255,248,230,0.12)');
+    }
+  }
+  // Straw and cabbage leaves, as after any market.
+  for (let i = 0; i < 900; i++) {
+    const [x, y] = [chance(i, 21) * W, chance(i, 22) * H];
+    if (i % 9) line(c, [x, y, x + (chance(i, 23) - 0.5) * 16, y + (chance(i, 24) - 0.5) * 10], 'rgba(196,170,104,0.55)', 1.3);
+    else oval(c, x, y, 5, 3, 'rgba(110,132,78,0.7)', chance(i, 25) * 3);
+  }
+}
+
+function paintAlleys(c: Ctx, W: number, H: number): void {
+  paintSlabs(c, W, H, '#77716a', 44, 5);
+  // A gutter's worth of mud, and moss in the corners.
+  for (let i = 0; i < 1300; i++) {
+    c.globalAlpha = 0.12;
+    oval(c, chance(i, 31) * W, chance(i, 32) * H, 14 + chance(i, 33) * 34, 7 + chance(i, 34) * 13, i % 3 ? '#2f2a24' : '#4e5a3c', chance(i, 35));
+  }
+  c.globalAlpha = 1;
+}
+
+function paintGrass(c: Ctx, W: number, H: number): void {
+  c.fillStyle = '#56643f';
+  c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 1200; i++) {
+    c.globalAlpha = 0.14;
+    oval(c, chance(i, 41) * W, chance(i, 42) * H, 26 + chance(i, 43) * 60, 12 + chance(i, 44) * 26, ['#3f4d31', '#6d7a4c', '#75694a', '#4c5a38'][i % 4]!, chance(i, 45));
+  }
+  c.globalAlpha = 1;
+  for (let i = 0; i < 9000; i++) {
+    const [x, y] = [chance(i, 46) * W, chance(i, 47) * H];
+    line(c, [x, y, x + (chance(i, 48) - 0.5) * 6, y - 4 - chance(i, 49) * 6], `hsl(${74 + chance(i, 50) * 26} 26% ${25 + chance(i, 51) * 20}%)`, 1.3);
+  }
+}
+
+/** Slates over every bit of building that isn't a front wall. */
+function paintRoofs(c: Ctx, place: Place, scenery: Scenery): void {
+  c.save();
+  c.beginPath();
+  for (let y = 0; y < place.height; y++) {
+    for (let x = 0; x < place.width; x++) {
+      if (place.at(x, y) !== 'wall' || (y + 1 < place.height && place.at(x, y + 1) !== 'wall')) continue;
+      c.rect(x * T, y * T, T + 0.5, T + 3);
+    }
+  }
+  c.clip();
+  const W = place.width * T;
+  const H = place.height * T;
+  c.fillStyle = '#2c2c33';
+  c.fillRect(0, 0, W, H);
+  for (let row = 0; row * 14 < H; row++) {
+    for (let i = 0; i * 22 < W + 22; i++) {
+      const x = i * 22 - (row % 2) * 11;
+      box(c, x, row * 14, 20.8, 13, 2, `hsl(${226 + chance(row, i) * 24} ${5 + chance(row, i, 1) * 5}% ${35 + chance(row, i, 2) * 8}%)`);
+    }
+  }
+  for (const { x, to, y } of scenery.ridges ?? []) {
+    c.fillStyle = fade(c, 0, (y - 1.2) * T, 0, y * T, 'rgba(230,232,240,0)', 'rgba(230,232,240,0.16)');
+    c.fillRect(x * T, (y - 1.2) * T, (to - x) * T, 1.2 * T);
+    c.fillStyle = fade(c, 0, y * T, 0, (y + 1.2) * T, 'rgba(8,8,14,0.34)', 'rgba(8,8,14,0)');
+    c.fillRect(x * T, y * T, (to - x) * T, 1.2 * T);
+    line(c, [x * T, y * T, to * T, y * T], '#565058', 6);
+  }
+  c.restore();
+  for (const [x, y] of scenery.chimneys ?? []) paintChimney(c, x * T, y * T, chance(x, y));
+}
+
+function paintChimney(c: Ctx, x: number, y: number, seed: number): void {
+  c.fillStyle = 'rgba(8,6,12,0.35)';
+  c.fillRect(x - 14, y, 52, 16);
+  box(c, x - 18, y - 26, 38, 40, 1, fade(c, x - 18, 0, x + 20, 0, '#7a5648', '#4a332d'));
+  for (let i = 1; i < 5; i++) line(c, [x - 17, y - 26 + i * 8, x + 19, y - 26 + i * 8], 'rgba(20,10,8,0.4)', 1);
+  box(c, x - 21, y - 30, 44, 7, 1, '#6d6566');
+  for (const dx of [-11, 9]) {
+    box(c, x + dx - 5, y - 44, 11, 15, 2, fade(c, x + dx - 5, 0, x + dx + 6, 0, '#a06a4c', '#6b4232'));
+    oval(c, x + dx + 0.5, y - 44, 5.5, 2.4, '#1c1618');
+    for (let i = 0; i < 6; i++) {
+      c.globalAlpha = 0.1;
+      oval(c, x + dx + i * 5 * seed, y - 52 - i * 7, 7 + i * 2.6, 6 + i * 2, '#e4e2dd');
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+/** Where a street runs out of the level, the fog is too thick to go on. */
+function paintFogBanks(c: Ctx, place: Place): void {
+  for (let y = 0; y < place.height; y++) {
+    for (const [x, inwards] of [[0, 1], [place.width - 1, -1]] as const) {
+      if (place.at(x, y) !== 'fog') continue;
+      const edge = (inwards > 0 ? 0 : place.width) * T;
+      const reach = edge + inwards * 2.6 * T;
+      c.fillStyle = fade(c, edge, 0, reach, 0, 'rgba(206,206,200,1)', 'rgba(206,206,200,0.72)', 'rgba(206,206,200,0)');
+      c.fillRect(Math.min(edge, reach), y * T, 2.6 * T, T + 0.5);
+    }
+  }
+}
+
+/** Drifts of fog, laid over everything and everybody. */
+export function paintFog(c: Ctx, place: Place): void {
+  const W = place.width * T;
+  const H = place.height * T;
+  c.fillStyle = 'rgba(208,210,206,0.1)';
+  c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) {
+    const r = 150 + chance(i, 61) * 260;
+    const [x, y] = [chance(i, 62) * W, chance(i, 63) * H];
+    c.save();
+    c.translate(x, y);
+    c.scale(1, 0.42);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, 'rgba(222,223,218,0.2)');
+    g.addColorStop(1, 'rgba(222,223,218,0)');
+    c.fillStyle = g;
+    c.fillRect(-r, -r, r * 2, r * 2);
+    c.restore();
+  }
 }
 
 function paintWindow(c: Ctx, x: number, y: number, lit: boolean): void {
@@ -373,7 +526,11 @@ function paintSign(c: Ctx, text: string, x: number, y: number): void {
 }
 
 /** Darkness, with holes in it where the lamps are. Multiplied over everything. */
-export function paintLight(c: Ctx, place: Place): void {
+export function paintLight(c: Ctx, place: Place, scenery: Scenery): void {
+  if (scenery.day) {
+    paintDaylight(c, place);
+    return;
+  }
   const rooms: [readonly Ground[], string][] = [
     [INDOORS, 'rgb(186,170,164)'], [['yard', 'gate'], 'rgb(158,168,200)'], [['pavement', 'road', 'exit'], 'rgb(146,152,186)'],
   ];
@@ -394,7 +551,7 @@ export function paintLight(c: Ctx, place: Place): void {
     c.fillStyle = g;
     c.fillRect((x - r) * T, (y - r) * T, r * 2 * T, r * 2 * T);
   };
-  for (const { x, y } of wallCandles(place)) lamp(x, y + 0.7, 3.4, 'rgba(83,47,16,0.95)');
+  for (const { x, y } of wallCandles(scenery)) lamp(x, y + 0.7, 3.4, 'rgba(83,47,16,0.95)');
   for (const p of place.props) {
     if (p.kind === 'lamp') lamp(p.x, p.y - 0.6, 5, 'rgba(105,61,20,1)');
     if (p.kind === 'range') lamp(p.x, p.y + 0.8, 4.2, 'rgba(94,39,10,0.95)');
@@ -404,7 +561,7 @@ export function paintLight(c: Ctx, place: Place): void {
   const exit = place.middleOf('exit');
   for (const dy of [-2.2, 0, 2.2]) lamp(exit.x + 0.6, exit.y + dy, 3, 'rgba(110,67,20,1)');
   // Moonlight through the dormitory windows.
-  for (const x of [4.35, 8.15]) {
+  for (const x of scenery.moonlit) {
     c.beginPath();
     c.moveTo((x - 0.2) * T, 1 * T);
     c.lineTo((x + 0.3) * T, 1 * T);
@@ -413,6 +570,27 @@ export function paintLight(c: Ctx, place: Place): void {
     c.closePath();
     c.fillStyle = fade(c, 0, T, 0, 5.6 * T, 'rgba(90,110,150,0.55)', 'rgba(70,90,130,0)');
     c.fill();
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+
+/** Grey daylight, a little gloomier down the alleys. */
+function paintDaylight(c: Ctx, place: Place): void {
+  c.fillStyle = 'rgb(242,241,236)';
+  c.fillRect(0, 0, place.width * T, place.height * T);
+  within(c, place, ['alley'], () => {
+    c.fillStyle = 'rgb(210,210,214)';
+    c.fillRect(0, 0, place.width * T, place.height * T);
+  });
+  c.globalCompositeOperation = 'lighter';
+  for (const p of place.props) {
+    if (p.kind !== 'lamp') continue;
+    const [x, y, r] = [p.x * T, (p.y - 1.8) * T, 2.6 * T];
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(41,34,14,0.9)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
   }
   c.globalCompositeOperation = 'source-over';
 }

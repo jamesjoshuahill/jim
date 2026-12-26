@@ -1,8 +1,10 @@
 # Level 2: the streets of London
 
+**Stage 1 is built. Stage 2 is not.** What changed while building stage 1 is at the end.
+
 ## Context
 
-The workhouse escape is built. The next level is the first part of "Getting on in the world" in `docs/DESIGN.md`: Oliver walks the streets, asks people for work, and finishes when every job is done. He can earn coins and buy food, or steal and risk the police. The code today knows only one level, so some of the work is making room for a second.
+The workhouse escape is built. The next level is the first part of "Getting on in the world" in `docs/DESIGN.md`: Oliver walks the streets, asks people for work, and finishes when every job is done. He can earn coins and buy food, or steal and risk the police. When this was written the code knew only one level, so some of the work was making room for a second.
 
 ## What the user decided
 
@@ -84,3 +86,17 @@ Record these decisions in `docs/DESIGN.md` in the same commit as the work, and u
 - New `test/chimney.test.ts`: it can always be finished, and a slip never drops you below the bottom.
 - In the browser with `npm run dev`: escape the workhouse, continue into the streets, do every job, steal and be caught, lie low in the den, then reload and pick a level.
 - You play it at the end of each stage. Nothing is merged into `main` until you say you are happy.
+
+## What changed while building stage 1
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| A goal field on each level | A level with a `street` part gets the street goals | A separate field would only repeat it |
+| Fixed positions in `ground.ts` move into the level | They are in `src/art/scenery.ts`, one entry per level | Levels belong to the rules, which know nothing about drawing |
+| You ask from in front | Tapping Space behind someone makes them turn round, and only holding it pinches | It is hard to get in front of someone who is walking, and a tap can never steal by accident |
+| Food is pinched from a stall | It is pinched from behind the keeper, like a pocket, twice per stall | One rule to learn. The keeper looks round now and then |
+| Ten townsfolk | Thirteen, and three stall keepers | Seven people buy a newspaper, so a missed one does not matter |
+| – | A suspicious constable leaves a child doing carpets or boots alone | The user decided that being caught while doing a chore is unfair |
+| – | Constables ignore running feet unless they are after you | Otherwise an honest child who runs is followed about |
+| – | Faint pale cones show what people near you can see | You cannot creep up on someone without knowing where they look |
+| The end is in the den | Stage 1 ends there with a short "A good day's work!" screen | It is replaced by the feast in stage 2. `Street.required` already leaves out a job of kind `later`, so making the chimney real makes it count |

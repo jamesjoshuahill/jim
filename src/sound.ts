@@ -74,5 +74,8 @@ export const sound = {
   oi: () => play({ freq: 440, to: 660, length: 0.1, type: 'square', volume: 0.07 }, { freq: 660, to: 880, at: 0.1, length: 0.18, type: 'square', volume: 0.07 }),
   caught: () => play(...[311, 294, 277].map((freq, i): Note => ({ freq, at: i * 0.28, length: 0.26, type: 'sawtooth', volume: 0.07 })),
     { freq: 262, to: 200, at: 0.84, length: 0.8, type: 'sawtooth', volume: 0.07 }),
+  coin: () => play({ freq: 1319, length: 0.07, type: 'square', volume: 0.05 }, { freq: 1760, at: 0.07, length: 0.22, type: 'square', volume: 0.05 }),
+  woof: () => play({ freq: 420, to: 210, length: 0.09, type: 'sawtooth', volume: 0.09 }, { freq: 460, to: 220, at: 0.17, length: 0.1, type: 'sawtooth', volume: 0.09 }),
+  thump: () => play({ freq: 120, to: 55, length: 0.12, volume: 0.22 }, { freq: 700, to: 300, length: 0.04, type: 'sawtooth', volume: 0.03 }),
   win: () => play(...[523, 659, 784, 1047, 784, 1047].map((freq, i): Note => ({ freq, at: i * 0.13, length: 0.24 }))),
 };

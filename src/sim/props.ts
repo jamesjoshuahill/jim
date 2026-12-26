@@ -4,7 +4,8 @@ export type PropKind =
   | 'bed' | 'sleeper' | 'cupboard' | 'basket' | 'barrel' | 'bush'
   | 'table' | 'bench' | 'desk' | 'armchair' | 'shelf' | 'dresser' | 'clock' | 'range' | 'sacks' | 'cauldron'
   | 'loom' | 'sink' | 'wheel' | 'stain' | 'signpost' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
-  | 'bell' | 'keyhook' | 'rug' | 'bucket';
+  | 'bell' | 'keyhook' | 'rug' | 'bucket'
+  | 'stall' | 'carpet' | 'bootbox' | 'doorstep' | 'den' | 'organ';
 
 /** One object, standing anywhere. `x, y` is the middle of its footprint. */
 export interface PropDef {
@@ -16,6 +17,10 @@ export interface PropDef {
   h?: number;
   /** Turned by this many radians. */
   angle?: number;
+  /** Names one particular prop, such as a stall. */
+  id?: string;
+  /** The food set out on a stall. */
+  goods?: string;
 }
 
 interface PropInfo {
@@ -66,6 +71,12 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   keyhook: flat(0.6, 0.1),
   rug: flat(3.6, 2.2),
   bucket: flat(0.4, 0.3),
+  stall: box(2.4, 0.85),
+  carpet: box(1.7, 0.12, true),
+  bootbox: box(0.6, 0.45),
+  doorstep: flat(1.2, 0.4),
+  den: box(1.9, 0.9, true, 'Slip into the den'),
+  organ: box(0.95, 0.5),
 };
 
 export function shapeOf(prop: PropDef): Shape {
