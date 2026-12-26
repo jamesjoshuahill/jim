@@ -83,7 +83,7 @@ These are the agents' own choices. Change them if you have a good reason.
 
 - **Rules are separate from drawing.** `src/sim` has all the game rules and never imports Phaser, so they are tested with `node --test`. Scenes draw the `World` and turn its events into sounds and speech bubbles.
 - **No asset files.** Art is drawn in code (`src/art`), and sounds (`src/sound.ts`) and music (`src/music.ts`) come from oscillators, so there is nothing to license.
-- **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, jobs, food and signs. The legend is in `src/sim/place.ts`. Walls still follow the map's squares. All the levels are listed in `src/sim/levels/index.ts`.
+- **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, jobs, food and signs. The legend is in `src/sim/place.ts`. Walls still follow the map's squares. All the levels are listed in `src/sim/levels/index.ts`. Keep a map within 40 by 36 tiles: the ground is one picture, already 3840 pixels wide, and many graphics cards stop at 4096.
 - **Painted-on things are data too.** Windows, candles, notices, shops, roofs and roads are in `src/art/scenery.ts`, one entry per level. Each level's pictures are drawn the first time it is played (`src/scenes/pictures.ts`).
 - **Props are shapes.** Each one in `src/sim/props.ts` is a circle or a box with a real size. Walking, seeing and path-finding all use those shapes.
 - **Cheeky and suitable for children.** Grown-ups are pompous rather than cruel. The cane is one line of text and is never shown.
@@ -148,7 +148,7 @@ All the numbers are in `TUNING` in `src/sim/world.ts`. The tests also check that
 
 ## Phase 2: the streets of London (built)
 
-Oliver starts at the foggy end of Grimstone Road. He asks people for work, does six jobs in any order, and goes back to the den for supper and a letter. The plan, and how the building of it differed, is in [STREETS.md](STREETS.md).
+Oliver starts at the foggy end of Grimstone Road. He asks people for work, does six jobs in any order, and goes back to the den for supper and a letter.
 
 | Job | Who asks, and where | Pay |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ Oliver starts at the foggy end of Grimstone Road. He asks people for work, does 
 
 How it works (`src/sim/street.ts`, owned by `World` when a level has a `street`):
 
-- **Where you stand decides what Space does.** In front of someone you ask, sell or buy. Behind them you pinch, by holding Space for a second and a half. The prompt says which.
+- **Where you stand decides what Space does.** In front of someone you ask, sell or buy. Behind them you pinch, by holding Space for a second and a half. The prompt says which. Only tapping Space behind someone makes them turn round, so nobody steals by accident.
 - **A victim shouts** if you bump into them, run, or are in view when they turn. Constables in earshot come, and know whom to look for. A pale cone shows what someone near you can see.
 - **A constable who sees a theft** gives chase. One who loses you stays suspicious for 45 seconds, with an orange cone, and forgets four times faster while you hide in the den. As in the workhouse, hiding does not work while he is watching you climb in.
 - **Caught** means a smack told in one line, 30 strength (never below 20), one food and all stolen coins. The job in hand and earned coins are kept. Stolen coins are spent first.
@@ -184,6 +184,7 @@ The chimney (`src/sim/chimney.ts`, drawn by `src/scenes/ChimneyScene.ts`) runs o
 - Climb, and hold Space to brush eight sooty patches. You cannot get out until all are done. A gauge at the side shows which are left.
 - Dust trickles for about a second before soot falls. A hit slides you down a little, never below the hearth, so it cannot be failed.
 - Ledges block the way up, and keep soot off anyone under them.
+- Oliver cannot go up while a constable is chasing him. The street stands still meanwhile, so it would freeze the chase and drop him back into it.
 - It takes a careful player about a minute. The numbers are in `FLUE`, and `test/chimney.test.ts` sweeps it with careful and careless climbers.
 
 The ending (`src/scenes/SupperScene.ts`) is supper with Jem, Mags, Sprat and Biscuit the dog, then a letter from Mr Starch, the butler of Larkspur House, offering a place as a servant. Those names, and the letter, are the agent's choices. Its last line depends on whether Oliver stole anything.
