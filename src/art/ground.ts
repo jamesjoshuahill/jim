@@ -14,19 +14,22 @@ export function paintGround(c: Ctx, level: LevelDef, place: Place): void {
   within(c, place, ['floor'], () => paintBoards(c, W, H));
   within(c, place, ['flags'], () => paintSlabs(c, W, H, '#78736c', 46, 9));
   within(c, place, ['yard', 'gate'], () => paintYard(c, place));
-  within(c, place, ['pavement', 'exit'], () => paintSlabs(c, W, H, '#6f7078', 74, 2));
-  within(c, place, ['road'], () => paintRoad(c, place));
+  // The street runs straight on through the exit, so paint it by rows there.
+  const road = (y: number): boolean => y >= 31 && y <= 33;
+  within(c, place, ['pavement', 'exit'], () => paintSlabs(c, W, H, '#6f7078', 74, 2), (y) => !road(y));
+  within(c, place, ['road', 'exit'], () => paintRoad(c, place), road);
   paintKerbs(c, place);
+  paintWayOut(c, place);
   paintWalls(c, place);
   paintDecorations(c, place);
   for (const sign of level.signs) paintSign(c, sign.text, sign.x * T, sign.y * T + 5);
 }
 
-function within(c: Ctx, place: Place, kinds: readonly Ground[], paint: () => void): void {
+function within(c: Ctx, place: Place, kinds: readonly Ground[], paint: () => void, rows: (y: number) => boolean = () => true): void {
   c.save();
   c.beginPath();
   for (let y = 0; y < place.height; y++) {
-    for (let x = 0; x < place.width; x++) if (kinds.includes(place.at(x, y))) c.rect(x * T, y * T, T + 0.5, T + 0.5);
+    for (let x = 0; x < place.width; x++) if (rows(y) && kinds.includes(place.at(x, y))) c.rect(x * T, y * T, T + 0.5, T + 0.5);
   }
   c.clip();
   paint();
@@ -166,15 +169,30 @@ function paintRoad(c: Ctx, place: Place): void {
 
 function paintKerbs(c: Ctx, place: Place): void {
   for (const [y, down] of [[31, 1], [34, -1]] as const) {
-    for (let x = T, i = 0; x < (place.width - 1) * T; i++) {
+    for (let x = T, i = 0; x < place.width * T; i++) {
       const w = 60 + chance(i, y) * 50;
-      const right = Math.min(x + w - 2, (place.width - 1) * T);
+      const right = Math.min(x + w - 2, place.width * T);
       box(c, x, y * T - 5, right - x, 10, 2, tone('#8b8a8d', chance(i, y, 1) * 0.2 - 0.14));
       x += w;
     }
     c.fillStyle = 'rgba(10,8,14,0.5)';
-    c.fillRect(T, y * T + (down > 0 ? 5 : -8), (place.width - 2) * T, 4);
+    c.fillRect(T, y * T + (down > 0 ? 5 : -8), (place.width - 1) * T, 4);
   }
+}
+
+/** The whole end of the street glows with lamplit fog: London, that way. */
+function paintWayOut(c: Ctx, place: Place): void {
+  const { x, y } = place.middleOf('exit');
+  const top = (y - 3) * T;
+  const left = (x - 3.4) * T;
+  const right = place.width * T;
+  c.fillStyle = fade(c, left, 0, right, 0, 'rgba(255,205,120,0)', 'rgba(255,205,120,0.22)', 'rgba(255,222,160,0.8)');
+  c.fillRect(left, top, right - left, 6 * T);
+  for (let i = 0; i < 26; i++) {
+    c.globalAlpha = 0.07;
+    oval(c, right - chance(i, 1) * 150, top + chance(i, 2) * 6 * T, 50 + chance(i, 3) * 50, 16 + chance(i, 4) * 16, '#fff0cc');
+  }
+  c.globalAlpha = 1;
 }
 
 // --- walls -------------------------------------------------------------------
@@ -384,7 +402,7 @@ export function paintLight(c: Ctx, place: Place): void {
     if (p.kind === 'table' && (p.w ?? 0) > 5) lamp(p.x, p.y, 3.6, 'rgba(77,44,15,0.9)');
   }
   const exit = place.middleOf('exit');
-  lamp(exit.x, exit.y, 3, 'rgba(110,67,20,1)');
+  for (const dy of [-2.2, 0, 2.2]) lamp(exit.x + 0.6, exit.y + dy, 3, 'rgba(110,67,20,1)');
   // Moonlight through the dormitory windows.
   for (const x of [4.35, 8.15]) {
     c.beginPath();

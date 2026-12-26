@@ -3,7 +3,7 @@ import type { Shape } from './geometry.ts';
 export type PropKind =
   | 'bed' | 'sleeper' | 'cupboard' | 'basket' | 'barrel' | 'bush'
   | 'table' | 'bench' | 'desk' | 'armchair' | 'shelf' | 'dresser' | 'clock' | 'range' | 'sacks' | 'cauldron'
-  | 'tub' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
+  | 'loom' | 'wheel' | 'stain' | 'signpost' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
   | 'bell' | 'keyhook' | 'rug' | 'bucket';
 
 /** One object, standing anywhere. `x, y` is the middle of its footprint. */
@@ -37,7 +37,7 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   bed: box(0.95, 1.95, false, 'Hide under the bed'),
   sleeper: box(0.95, 1.95),
   cupboard: box(1.05, 0.55, true, 'Hide in the cupboard'),
-  basket: round(0.4, false, 'Hide in the washing'),
+  basket: round(0.4, false, 'Hide in the basket'),
   barrel: round(0.38, false, 'Hide in the barrel'),
   bush: round(0.55, false, 'Hide in the bush'),
   table: box(2, 0.85),
@@ -50,7 +50,10 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   range: box(3, 0.75),
   sacks: round(0.5),
   cauldron: round(0.5),
-  tub: round(0.55),
+  loom: box(2.3, 1.2, true, 'Crawl under the loom'),
+  wheel: round(0.45),
+  stain: flat(1.1, 0.7),
+  signpost: round(0.1),
   sheet: box(4, 0.12, true),
   crate: box(0.85, 0.7, true),
   woodpile: box(2, 0.6, true),

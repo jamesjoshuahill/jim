@@ -1,5 +1,5 @@
 import type { Vec } from './geometry.ts';
-import type { PropDef } from './props.ts';
+import type { PropDef, PropKind } from './props.ts';
 
 export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable';
 export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully';
@@ -53,6 +53,24 @@ export interface KidDef {
   warnsAbout?: string;
 }
 
+/**
+ * A chore. There is one spot to work at for every prop of kind `at`, and the
+ * whole chore pays in food. Grown-ups leave a child who is hard at work alone.
+ */
+export interface JobDef {
+  id: string;
+  title: string;
+  /** What Space does: "Scrub the floor". */
+  verb: string;
+  at: PropKind;
+  /** Seconds each spot takes with a comfortably full stomach. */
+  seconds: number;
+  /** Something that has to be brought here first. */
+  fetch?: { from: PropKind; what: string };
+  pose: 'scrub' | 'wash' | 'stand';
+  pay: string;
+}
+
 export interface FoodDef extends Vec {
   name: string;
 }
@@ -73,6 +91,9 @@ export interface LevelDef {
   outsideStart: Vec;
   guards: readonly GuardDef[];
   kids: readonly KidDef[];
+  jobs: readonly JobDef[];
+  /** Extra pay for finishing every job. */
+  allJobsPay: string;
   food: readonly FoodDef[];
   signs: readonly RoomSign[];
 }

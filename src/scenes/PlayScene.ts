@@ -6,24 +6,26 @@ import { type Vec, dist } from '../sim/geometry.ts';
 import { workhouse } from '../sim/levels/workhouse.ts';
 import type { Walker } from '../sim/place.ts';
 import { type GameEvent, type Guard, type Input, type Kid, TUNING, World } from '../sim/world.ts';
+import { currentMood, setMood } from '../music.ts';
 import { sound, toggleMute } from '../sound.ts';
 import { LIGHT_DETAIL, lightKey, mapKey, personKey, propKey } from './BootScene.ts';
 import { DARK, label } from './ui.ts';
 
 const STEP = 1 / 60;
-const NOTHING_PRESSED = { interact: false, throwFood: false, raspberry: false };
+const NOTHING_PRESSED = { interact: false, throwFood: false, raspberry: false, eat: false };
 const FEET = PERSON.feetY / PERSON.height;
 
 const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
   noticed: ['Hm?', 'Eh?', 'What the...?'],
-  spotted: ['OI! YOU!', 'STOP RIGHT THERE!', 'COME BACK HERE!'],
+  spotted: ['Oi! You!', 'Stop right there!', 'Come back here!'],
+  approves: ['Hard at work? Good.', 'Hmph. About time.', 'Carry on, child.'],
   lostYou: ["Where'd they go?", 'Vanished! Bah!', 'I need a sit down...'],
   heard: ['What was that?', "Who's there?", 'Did I hear...?'],
   wokeUp: ['Wuh?! Pudding?!', 'Snrk! Who? What?'],
   munching: ['Ooh! Free supper!', "Don't mind if I do!", 'Mmm! Finders keepers!'],
   warned: ["Psst! Matron's coming!", 'Hide! Quick!', 'Bonnet alert!'],
-  bullySaw: ["I'm TELLING on you!", 'MATRON! MAAATRON!', "Ooh, you're for it now!"],
-  bullyTold: ['They went THAT way!', 'It was them! I saw!'],
+  bullySaw: ["I'm telling on you!", 'Matron! Maaatron!', "Ooh, you're for it now!"],
+  bullyTold: ['They went that way!', 'It was them! I saw!'],
   bribed: ['Mmf. I saw nuffink.', 'Pleasure doing business.'],
 };
 
@@ -57,6 +59,10 @@ export class PlayScene extends Phaser.Scene {
   private foodPics!: Map<string, Phaser.GameObjects.Image>;
   private droppedPics!: Map<number, Phaser.GameObjects.Image>;
   private bubbles: Bubble[] = [];
+  private propPics!: Phaser.GameObjects.Image[];
+  private bundle!: Phaser.GameObjects.Image;
+  private calm = 0;
+  private workSound = 0;
   private footstep = 0;
   private snore = 0;
 
@@ -77,10 +83,10 @@ export class PlayScene extends Phaser.Scene {
     this.cones = this.add.graphics().setDepth(50_001);
     this.marks = this.add.graphics().setDepth(90_000);
 
-    place.props.forEach((prop, i) => {
+    this.propPics = place.props.map((prop, i) => {
       const { left, up, width, height } = propBounds(prop);
-      const lies = prop.kind === 'rug' || prop.kind === 'keyhook';
-      this.add.image(prop.x * TILE, prop.y * TILE, propKey(level.id, i))
+      const lies = prop.kind === 'rug' || prop.kind === 'keyhook' || prop.kind === 'stain';
+      return this.add.image(prop.x * TILE, prop.y * TILE, propKey(level.id, i))
         .setOrigin(left / width, up / height).setScale(1 / DETAIL).setDepth(lies ? -6 : prop.y * TILE);
     });
     const gate = place.middleOf('gate');
@@ -94,6 +100,7 @@ export class PlayScene extends Phaser.Scene {
     this.droppedPics = new Map();
 
     this.child = this.personPic('child');
+    this.bundle = this.add.image(0, 0, 'firewood').setScale(1 / 3).setVisible(false);
     this.eyes = this.add.image(0, 0, 'eyes').setScale(0.9 / 3).setVisible(false).setDepth(80_000);
     this.people = new Map([...this.world.guards, ...this.world.kids].map((p) => [p, this.personPic(p.def.look)]));
     this.lanterns = new Map(this.world.guards.filter((g) => g.def.look === 'porter' || g.def.look === 'constable')
@@ -105,6 +112,8 @@ export class PlayScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.child, false, 0.12, 0.12, 0, 30);
     this.cameras.main.fadeIn(400);
     this.scene.launch('hud', { play: this });
+    this.game.events.on('hidden', this.hush, this);
+    this.events.once('shutdown', () => this.game.events.off('hidden', this.hush, this));
     this.say('Right. Time to go.', () => this.world.player.pos, 2.4);
   }
 
@@ -119,6 +128,7 @@ export class PlayScene extends Phaser.Scene {
         dx: Number(keys.right.isDown || keys.d.isDown) - Number(keys.left.isDown || keys.a.isDown),
         dy: Number(keys.down.isDown || keys.s.isDown) - Number(keys.up.isDown || keys.w.isDown),
         run: keys.run.isDown,
+        hold: keys.space.isDown,
         ...this.pressed,
       };
       Object.assign(this.pressed, NOTHING_PRESSED);
@@ -130,17 +140,44 @@ export class PlayScene extends Phaser.Scene {
     this.updateBubbles(delta);
     this.makeFootsteps(delta);
     this.makeSnores(delta);
+    this.makeWorkSounds(delta);
+    this.chooseMusic(delta);
+  }
+
+  /** Peril the moment anyone gives chase, and a little while after they give up. */
+  private chooseMusic(delta: number): void {
+    const { world } = this;
+    if (world.phase !== 'playing') {
+      setMood('silent');
+      this.calm = 0;
+      return;
+    }
+    this.calm = world.guards.some((g) => g.mode === 'chase') ? 2.5 : this.calm - delta;
+    setMood(this.calm > 0 ? 'peril' : 'creepy');
+  }
+
+  private makeWorkSounds(delta: number): void {
+    this.workSound -= delta;
+    if (!this.world.working || this.workSound > 0) return;
+    this.workSound = 0.35;
+    sound.work();
   }
 
   private personPic(look: string): Phaser.GameObjects.Image {
     return this.add.image(0, 0, personKey(look, 'down', 0)).setOrigin(0.5, FEET).setScale(1 / DETAIL);
   }
 
+  /** No music from a tab nobody is looking at. */
+  private hush(): void {
+    if (currentMood() !== 'silent') setMood('silent');
+  }
+
   private listenToKeys(): void {
     this.keys = this.input.keyboard!.addKeys(KEYS) as Keys;
     const { keys, pressed } = this;
     // Key-down events, because polling misses a tap shorter than one frame.
-    for (const key of [keys.e, keys.space]) key.on('down', () => (pressed.interact = true));
+    keys.space.on('down', () => (pressed.interact = true));
+    keys.e.on('down', () => (pressed.eat = true));
     keys.q.on('down', () => (pressed.throwFood = true));
     keys.f.on('down', () => (pressed.raspberry = true));
     keys.m.on('down', () => this.game.events.emit('muted', toggleMute()));
@@ -149,6 +186,7 @@ export class PlayScene extends Phaser.Scene {
         // The end screen has its own keys.
         if (this.world.phase === 'won') return;
         this.game.events.emit('paused');
+        this.hush();
         this.scene.pause();
       });
     }
@@ -210,6 +248,34 @@ export class PlayScene extends Phaser.Scene {
         this.foodPics.get(`${event.from.x},${event.from.y}`)?.setVisible(false);
         this.say(`Yoink! One ${event.name}.`, child, 1.8);
         break;
+      case 'ate':
+        sound.munch();
+        this.say(`Mmm. ${event.name[0]!.toUpperCase()}${event.name.slice(1)}!`, child, 1.4);
+        break;
+      case 'full':
+        this.say("I couldn't eat another crumb.", child, 1.6);
+        break;
+      case 'hungry':
+        this.say('My tummy is rumbling. I need to eat!', child, 2.6);
+        break;
+      case 'fetched':
+        sound.pickUp();
+        this.say('This goes to the kitchen range.', child, 2.2);
+        break;
+      case 'spotDone': {
+        sound.done();
+        const i = this.world.place.props.indexOf(event.spot.prop);
+        if (event.spot.prop.kind === 'loom') this.propPics[i]!.setTexture(`${propKey(this.world.level.id, i)}-mended`);
+        if (event.spot.prop.kind === 'stain') this.propPics[i]!.setVisible(false);
+        this.say('That one is done!', child, 1.5);
+        break;
+      }
+      case 'jobDone':
+        this.say(`All done! I earned a ${event.pay}.`, child, 2.6);
+        break;
+      case 'allJobsDone':
+        this.say(`Every chore finished! A whole ${event.pay}!`, child, 3.5);
+        break;
       case 'emptyPockets':
         this.say('Nothing in my pockets but fluff.', child, 1.6);
         break;
@@ -235,16 +301,22 @@ export class PlayScene extends Phaser.Scene {
       }
       case 'raspberry':
         sound.raspberry();
-        this.say('THBBBPT!', child, 1);
+        this.say('Thbbbpt!', child, 1);
         this.ring(child(), TUNING.raspberryNoise);
         break;
       case 'bell':
         sound.bell();
-        this.say('DING! DING! DING!', () => event.at, 2.2);
+        this.say('Ding! Ding! Ding!', () => event.at, 2.2);
         this.ring(event.at, 14);
         break;
       case 'caught':
         sound.caught();
+        if (event.punishment) {
+          this.keyPic.setVisible(true);
+          this.gate.setTexture('gate-shut');
+          const { lockedAway } = event.punishment;
+          if (lockedAway) this.foodPics.get(`${lockedAway.at.x},${lockedAway.at.y}`)?.setVisible(false);
+        }
         break;
       case 'respawned':
         this.cameras.main.fadeIn(350);
@@ -296,15 +368,17 @@ export class PlayScene extends Phaser.Scene {
   private drawPeople(): void {
     const { player, guards, kids, dropped } = this.world;
     const clock = this.time.now / 1000;
-    const step = (who: Walker, pace: number): number | null => (who.moving ? clock * pace : null);
-    pose(this.child, 'child', player.pos, player.facing, player.moving ? clock * (player.running ? 13 : 8) : null);
+    const step = (who: { moving: boolean }, pace: number): number | null => (who.moving ? clock * pace : null);
+    const chore = this.world.working?.job.pose ?? 'stand';
+    pose(this.child, 'child', player.pos, player.facing, chore !== 'stand' ? clock * 7 : step(player, player.running ? 13 : 8), chore);
+    this.bundle.setVisible(!!player.carrying && !player.hiddenIn).setPosition(player.pos.x * TILE, player.pos.y * TILE - 26).setDepth(player.pos.y * TILE + 1);
     this.child.setVisible(!player.hiddenIn);
     this.eyes.setVisible(!!player.hiddenIn);
     if (player.hiddenIn) {
       const { kind, shape } = player.hiddenIn;
       const at = px(player.hiddenIn);
       // Peeping out of the lid, the door or the dark under the bed.
-      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : 24;
+      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : kind === 'loom' ? -20 : 24;
       this.eyes.setPosition(at.x + (kind === 'cupboard' ? 14 : 0) + Math.sin(clock * 1.5) * 2, at.y - lift);
     }
 
@@ -368,10 +442,10 @@ export class PlayScene extends Phaser.Scene {
 
   private markInteraction(): void {
     const action = this.world.phase === 'playing' ? this.world.interaction() : null;
-    if (!action || action.kind === 'leave') return;
+    if (!action || action.kind === 'leave' || this.world.player.hiddenIn) return;
     // A small bobbing pointer over whatever Space would use.
     const { x, y } = px(action.at);
-    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, talk: 92, bribe: 104 }[action.kind];
+    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, fetch: 74, talk: 92, bribe: 104 }[action.kind];
     const top = y - tall - (action.kind === 'hide' && action.prop.kind === 'cupboard' ? 52 : 0) - Math.sin(this.time.now / 180) * 3;
     this.marks.fillStyle(0x15110f, 0.7).fillTriangle(x - 10, top - 14, x + 10, top - 14, x, top + 2);
     this.marks.fillStyle(0xe8c878, 1).fillTriangle(x - 7, top - 12, x + 7, top - 12, x, top - 1);

@@ -8,6 +8,8 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['Arrows / WASD', 'tiptoe about'],
   ['Shift', 'run (fast, but noisy)'],
   ['Space', 'hide, pinch, talk, open'],
+  ['Hold Space', 'do a chore, once you are beside it'],
+  ['E', 'eat, because hunger makes you slow'],
   ['Q', 'throw food to lure a grown-up'],
   ['F', 'blow a raspberry'],
   ['P', 'pause      M   mute'],
@@ -30,13 +32,13 @@ export class TitleScene extends Phaser.Scene {
     label(this, width / 2, 96, 'oliver', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic' }).setOrigin(0.5);
     label(this, width / 2, 178, 'The Great Workhouse Escape', 30, { stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
 
-    panel(this, 520, 230, 640, 420);
+    panel(this, 520, 230, 640, 440);
     label(this, 550, 252,
       'You are ten years old, and the cheekiest child in Grimstone Workhouse. Tonight you are leaving. Find the gate key, cross the yard, and don\'t get caught. Your friends will help. Snitchley will not.',
       21, { wordWrap: { width: 580 }, lineSpacing: 5 });
     CONTROLS.forEach(([key, what], i) => {
-      label(this, 550, 388 + i * 39, key, 21, { color: GOLD, fontStyle: 'bold' });
-      label(this, 745, 388 + i * 39, what, 21);
+      label(this, 550, 384 + i * 34, key, 21, { color: GOLD, fontStyle: 'bold' });
+      label(this, 745, 384 + i * 34, what, 21);
     });
 
     const go = label(this, width / 2, height - 90, 'Press Enter or Space to sneak out of bed', 30, { color: CREAM, stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);

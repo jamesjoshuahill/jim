@@ -1,10 +1,24 @@
 // Little sounds made from oscillators, so there are no audio files.
 
-let audio: AudioContext | null = null;
+let desk: { audio: AudioContext; master: GainNode } | null = null;
 let muted = false;
+
+/** Everything goes through one volume knob, so that mute silences the music too. */
+export function mixer(): { audio: AudioContext; master: GainNode } {
+  if (!desk) {
+    const audio = new AudioContext();
+    const master = audio.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(audio.destination);
+    desk = { audio, master };
+  }
+  if (desk.audio.state === 'suspended') void desk.audio.resume();
+  return desk;
+}
 
 export function toggleMute(): boolean {
   muted = !muted;
+  mixer().master.gain.value = muted ? 0 : 1;
   return muted;
 }
 
@@ -19,8 +33,7 @@ interface Note {
 
 function play(...notes: Note[]): void {
   if (muted) return;
-  audio ??= new AudioContext();
-  if (audio.state === 'suspended') void audio.resume();
+  const { audio, master } = mixer();
   for (const { freq, to = freq, at = 0, length, type = 'triangle', volume = 0.12 } of notes) {
     const start = audio.currentTime + at;
     const osc = audio.createOscillator();
@@ -30,7 +43,7 @@ function play(...notes: Note[]): void {
     osc.frequency.exponentialRampToValueAtTime(to, start + length);
     gain.gain.setValueAtTime(volume, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    osc.connect(gain).connect(audio.destination);
+    osc.connect(gain).connect(master);
     osc.start(start);
     osc.stop(start + length);
   }
@@ -40,6 +53,9 @@ export const sound = {
   step: () => play({ freq: 110, to: 60, length: 0.05, volume: 0.05 }),
   rustle: () => play({ freq: 240, to: 120, length: 0.12, type: 'sawtooth', volume: 0.03 }),
   pickUp: () => play({ freq: 520, length: 0.08 }, { freq: 780, at: 0.08, length: 0.12 }),
+  munch: () => play(...[0, 0.13, 0.26].map((at): Note => ({ freq: 210, to: 90, at, length: 0.08, type: 'sawtooth', volume: 0.05 }))),
+  work: () => play({ freq: 170, to: 130, length: 0.07, type: 'triangle', volume: 0.05 }, { freq: 900, to: 500, at: 0.05, length: 0.03, volume: 0.02 }),
+  done: () => play({ freq: 587, length: 0.12 }, { freq: 740, at: 0.11, length: 0.12 }, { freq: 880, at: 0.22, length: 0.3 }),
   key: () => play({ freq: 880, length: 0.1 }, { freq: 1175, at: 0.09, length: 0.1 }, { freq: 1568, at: 0.18, length: 0.25 }),
   locked: () => play({ freq: 160, length: 0.08, type: 'square', volume: 0.05 }, { freq: 130, at: 0.1, length: 0.12, type: 'square', volume: 0.05 }),
   gate: () => play({ freq: 180, to: 420, length: 0.5, type: 'sawtooth', volume: 0.05 }),

@@ -10,12 +10,12 @@ const IRON = '#3b3a40';
 
 /** How far each thing sticks up above its footprint, for sizing its picture. */
 const TALL: Partial<Record<PropKind, number>> = {
-  tree: 270, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60,
+  tree: 270, loom: 110, wheel: 80, signpost: 120, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60,
 };
 
 export function propBounds(p: Prop): { left: number; up: number; width: number; height: number } {
   const reach = p.shape.kind === 'circle' ? p.shape.r : Math.hypot(p.shape.w, p.shape.h) / 2;
-  const half = Math.max(reach * T + 26, p.kind === 'tree' ? 150 : 0);
+  const half = Math.max(reach * T + 26, p.kind === 'tree' ? 150 : p.kind === 'signpost' ? 54 : 0);
   const up = (p.shape.kind === 'circle' ? reach : Math.min(reach, Math.abs(Math.sin(p.shape.angle)) * reach + p.shape.h / 2)) * T + (TALL[p.kind] ?? 70);
   const down = (p.shape.kind === 'circle' ? reach : Math.min(reach, Math.abs(Math.sin(p.shape.angle)) * reach + p.shape.h / 2)) * T + 26;
   return { left: half, up, width: half * 2, height: up + down };
@@ -27,7 +27,7 @@ export function paintProp(c: Ctx, p: Prop): void {
   const s = p.shape;
   const r = s.kind === 'circle' ? s.r * T : 0;
   const b: Block = s.kind === 'box' ? { w: s.w * T, h: s.h * T, angle: s.angle, tall: 0 } : { w: r * 2, h: r * 2, angle: 0, tall: 0 };
-  if (!['rug', 'keyhook'].includes(p.kind)) softShadow(c, 5, 5, (s.kind === 'circle' ? r : b.w / 2) + 20, (s.kind === 'circle' ? r * 0.8 : b.h / 2) + 14);
+  if (!['rug', 'keyhook', 'stain'].includes(p.kind)) softShadow(c, 5, 5, (s.kind === 'circle' ? r : b.w / 2) + 20, (s.kind === 'circle' ? r * 0.8 : b.h / 2) + 14);
   PAINT[p.kind](c, b, seed, r);
 }
 
@@ -98,6 +98,61 @@ function candle(c: Ctx, x: number, y: number): void {
   box(c, x - 2.4, y - 13, 4.8, 13, 1.5, '#ddd4b8');
   oval(c, x, y - 18, 2.3, 5, '#ffc864');
   oval(c, x, y - 17, 1.1, 2.8, '#fff6d8');
+}
+
+/** A power loom. Broken ones trail loose threads; mended ones have cloth on them. */
+function loom(c: Ctx, b: Block, seed: number, mended: boolean): void {
+  const { w, h } = b;
+  c.save();
+  c.transform(Math.cos(b.angle), Math.sin(b.angle), 0, 1, 0, 0);
+  const back = -h / 2 + 5;
+  const front = h / 2 - 5;
+  const [l, r] = [-w / 2 + 6, w / 2 - 6];
+  box(c, l, back - 24, r - l, h + 12, 2, 'rgba(12,8,12,0.72)');
+  const post = (x: number, y: number, tall: number): void => box(c, x - 4.5, y - tall, 9, tall, 1, fade(c, x - 5, 0, x + 5, 0, '#6b4f39', '#35261d'));
+  const beam = (y: number, thick: number, colour: string): void => box(c, l - 6, y - thick / 2, r - l + 12, thick, thick / 2, fade(c, 0, y - thick / 2, 0, y + thick / 2, tone(colour, 0.18), tone(colour, -0.4)));
+  post(l, back, 88);
+  post(r, back, 88);
+  beam(back - 82, 10, '#6f5038');
+  // The warp: hundreds of threads slanting from the back beam to the front.
+  for (let i = 0; i <= 46; i++) {
+    const x = l + 9 + ((r - l - 18) * i) / 46;
+    const loose = !mended && chance(seed, i) > 0.62;
+    if (loose) curve(c, [x, back - 56], [x + (chance(seed, i, 1) - 0.5) * 34, back - 20], [x + (chance(seed, i, 2) - 0.5) * 26, front - 16 - chance(seed, i, 3) * 16], '#b9b09a', 1);
+    else line(c, [x, back - 58, x, front - 40], i % 6 ? '#c4bca8' : '#9a4c42', 1.1);
+  }
+  beam(back - 58, 9, '#7d5c42');
+  // Heddles, hanging from the top.
+  c.save();
+  if (!mended) c.rotate(0.05);
+  for (const y of [back - 40, back - 32]) {
+    line(c, [l + 8, y, r - 8, y], '#4a3428', 3);
+    for (let x = l + 12; x < r - 8; x += 6) line(c, [x, y, x, y + 14], 'rgba(150,145,140,0.6)', 0.9);
+  }
+  c.restore();
+  if (mended) {
+    box(c, l + 9, front - 50, r - l - 18, 27, 1, fade(c, 0, front - 50, 0, front - 23, '#8d8573', '#6d6658'));
+    for (let i = 0; i < 3; i++) line(c, [l + 10, front - 45 + i * 8, r - 10, front - 45 + i * 8], '#8a4038', 2);
+  }
+  post(l, front, 52);
+  post(r, front, 52);
+  beam(front - 42, 11, '#7d5c42');
+  beam(front - 20, mended ? 15 : 8, mended ? '#8d8573' : '#5c4431');
+  // Iron gears on the end.
+  for (const [x, y, radius] of [[r + 3, front - 32, 14], [r + 3, front - 13, 8]] as const) {
+    for (let i = 0; i < 12; i++) line(c, [x, y, x + Math.cos(i * 0.5236) * (radius + 2.5), y + Math.sin(i * 0.5236) * (radius + 2.5)], '#4a494f', 2.6);
+    oval(c, x, y, radius, radius, fade(c, x - radius, y - radius, x + radius, y + radius, '#77767d', '#36353b'));
+    oval(c, x, y, radius * 0.4, radius * 0.4, '#242328');
+  }
+  c.restore();
+}
+
+/** How a loom looks once it has been mended. */
+export function paintMended(c: Ctx, p: Prop): void {
+  if (p.shape.kind !== 'box') return;
+  const { w, h, angle } = p.shape;
+  softShadow(c, 5, 5, (w * T) / 2 + 20, (h * T) / 2 + 14);
+  loom(c, { w: w * T, h: h * T, angle, tall: 0 }, p.x * 13 + p.y * 7, true);
 }
 
 const PAINT: Record<PropKind, Painter> = {
@@ -349,18 +404,41 @@ const PAINT: Record<PropKind, Painter> = {
     c.restore();
   },
 
-  tub(c, _b, _seed, r) {
-    drum(c, r * 0.98, 0.66, 25, '#7b5d40', 2);
-    for (let i = -5; i <= 5; i++) line(c, [i * 6.3, -20 + 23 * Math.sqrt(1 - (i / 5.7) ** 2), i * 6.1, 21 * Math.sqrt(1 - (i / 5.7) ** 2)], 'rgba(20,10,6,0.4)', 1.1);
-    oval(c, 0, -25, r, r * 0.68, '#96765a');
-    oval(c, 0, -24, r * 0.88, r * 0.57, fade(c, -r, -40, r, -10, '#7e9aa4', '#4c636f'));
-    for (let i = 0; i < 26; i++) oval(c, (chance(i) - 0.5) * r * 1.35, -24 + (chance(i, 1) - 0.5) * r * 0.75, 3 + chance(i, 2) * 5, 2.4 + chance(i, 3) * 3.4, `rgba(236,242,244,${0.35 + chance(i, 4) * 0.45})`);
-    c.save();
-    c.translate(11, -30);
-    c.rotate(0.3);
-    box(c, -10, -23, 20, 32, 2, '#8a6b4a');
-    for (let i = 0; i < 6; i++) line(c, [-7, -17 + i * 4, 7, -17 + i * 4], '#a9b2b6', 1.8);
-    c.restore();
+  loom: (c, b, seed) => loom(c, b, seed, false),
+
+  wheel(c) {
+    line(c, [-24, 6, 24, 2], '#5c4431', 7);
+    for (const x of [-20, 16]) line(c, [x, 4, x - 3, 17], '#4a3428', 4);
+    line(c, [-7, 3, -7, -34], '#5c4431', 5);
+    c.beginPath();
+    c.arc(-7, -36, 25, 0, Math.PI * 2);
+    c.strokeStyle = '#6f5038';
+    c.lineWidth = 4.5;
+    c.stroke();
+    for (let i = 0; i < 6; i++) line(c, [-7, -36, -7 + Math.cos(i * 1.047) * 24, -36 + Math.sin(i * 1.047) * 24], '#7d5c42', 2.2);
+    line(c, [14, -60, 25, -14], '#b8b0a0', 1);
+    line(c, [25, 0, 25, -30], '#5c4431', 4);
+    blob(c, [[19, -28], [25, -48], [32, -29], [29, -21], [21, -21]], '#cfc7b4');
+  },
+
+  stain(c, b, seed) {
+    c.rotate(b.angle);
+    for (let i = 0; i < 9; i++) {
+      const x = (chance(seed, i) - 0.5) * b.w * 0.75;
+      const y = (chance(seed, i, 1) - 0.5) * b.h * 0.7;
+      oval(c, x, y, 8 + chance(seed, i, 2) * 15, 5 + chance(seed, i, 3) * 8, `rgba(${26 + i * 3},${20 + i * 2},14,0.42)`, chance(seed, i, 4) * 3);
+    }
+    for (let i = 0; i < 6; i++) oval(c, (chance(seed, i, 5) - 0.5) * b.w, (chance(seed, i, 6) - 0.5) * b.h, 3, 2, 'rgba(24,18,12,0.6)');
+    curve(c, [-12, -5], [-3, -10], [9, -6], 'rgba(200,190,150,0.25)', 2);
+  },
+
+  signpost(c) {
+    box(c, -3.5, -100, 7, 100, 1, fade(c, -4, 0, 4, 0, '#72543e', '#38281f'));
+    poly(c, [[-18, -96], [34, -96], [48, -84], [34, -72], [-18, -72]], fade(c, 0, -96, 0, -72, '#8a6848', '#5c4431'));
+    c.fillStyle = '#20150f';
+    c.font = 'bold 13px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('London', 11, -79.5);
   },
 
   sheet(c, b, seed) {

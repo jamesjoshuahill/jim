@@ -36,12 +36,12 @@ const map = [
   '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 26
   '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#', // 27
   '####GG##################################', // 28
-  '#--------------------------------------#', // 29 street
-  '#--------------------------------------#', // 30
-  '#======================================#', // 31
-  '#======================================#', // 32
-  '#======================================#', // 33
-  '#-------------------------------------E#', // 34
+  '#-------------------------------------EE', // 29 street
+  '#-------------------------------------EE', // 30
+  '#=====================================EE', // 31
+  '#=====================================EE', // 32
+  '#=====================================EE', // 33
+  '#-------------------------------------EE', // 34
   '########################################', // 35
 ];
 
@@ -98,21 +98,23 @@ const props: PropDef[] = [
   { kind: 'table', x: 8, y: 17.5, w: 8.6, h: 0.8, angle: -0.008 },
   { kind: 'bench', x: 7.9, y: 16.8, w: 7.8 },
   { kind: 'cauldron', x: 14.2, y: 14.1 },
+  { kind: 'stain', x: 2.6, y: 16.3, angle: 0.4 },
+  { kind: 'stain', x: 16.4, y: 17.9, angle: -0.3 },
+  { kind: 'stain', x: 7, y: 10.9, angle: 0.1 },
   { kind: 'cupboard', x: 19, y: 13.4 },
   { kind: 'barrel', x: 19.3, y: 18.2 },
 
-  // Laundry
-  { kind: 'basket', x: 21.8, y: 13.9 },
-  { kind: 'basket', x: 24.4, y: 14.2 },
-  { kind: 'dresser', x: 30.9, y: 13.35, w: 2 },
-  { kind: 'tub', x: 34.7, y: 14 },
-  { kind: 'tub', x: 36.3, y: 14.4 },
+  // Mill
+  { kind: 'loom', x: 23.4, y: 15, angle: 0.03 },
+  { kind: 'loom', x: 31.6, y: 15.1, angle: -0.04 },
+  { kind: 'loom', x: 30.9, y: 17.5, angle: 0.03 },
+  { kind: 'basket', x: 21.7, y: 18.2 },
+  { kind: 'basket', x: 25.7, y: 13.8 },
+  { kind: 'dresser', x: 30.6, y: 13.35, w: 2 },
+  { kind: 'wheel', x: 35.6, y: 14.2 },
   { kind: 'barrel', x: 38.3, y: 13.8 },
-  { kind: 'sheet', x: 25.2, y: 15.8, w: 4.6, angle: 0.05 },
-  { kind: 'sheet', x: 33.1, y: 15.9, w: 4.4, angle: -0.06 },
-  { kind: 'sheet', x: 26.6, y: 17.7, w: 4.2, angle: -0.03 },
-  { kind: 'basket', x: 22, y: 18.2 },
-  { kind: 'basket', x: 31.5, y: 18.1 },
+  { kind: 'basket', x: 37.3, y: 15.2 },
+  { kind: 'sacks', x: 24.3, y: 18.2 },
   { kind: 'table', x: 37.5, y: 17.9, w: 1.6, h: 0.75, angle: 0.08 },
 
   // Yard
@@ -126,6 +128,7 @@ const props: PropDef[] = [
   { kind: 'bush', x: 9.3, y: 26.6 },
   { kind: 'crate', x: 20.4, y: 25.4, angle: 0.25 },
   { kind: 'barrel', x: 21.5, y: 25.9 },
+  { kind: 'sheet', x: 21.8, y: 22.7, w: 3.4, angle: 0.05 },
   { kind: 'cart', x: 26.6, y: 21.6, angle: -0.12 },
   { kind: 'tree', x: 25.7, y: 25.4 },
   { kind: 'bush', x: 28.4, y: 27 },
@@ -139,6 +142,7 @@ const props: PropDef[] = [
   { kind: 'lamp', x: 8.3, y: 30.8 },
   { kind: 'lamp', x: 20.2, y: 30.8 },
   { kind: 'lamp', x: 33.2, y: 30.8 },
+  { kind: 'signpost', x: 37.4, y: 30.8 },
   { kind: 'barrel', x: 3, y: 30.3 },
   { kind: 'cart', x: 10.6, y: 31.9, angle: 0.05 },
   { kind: 'barrel', x: 17.6, y: 29.6 },
@@ -197,7 +201,7 @@ const guards: GuardDef[] = [
     sleeper: true,
     route: [{ x: 20.6, y: 3.25, face: DOWN }],
     caughtLines: [
-      'I was NOT asleep! I was resting my moustache!',
+      'I was not asleep! I was resting my moustache!',
       'Harrumph! To bed, you little rascal!',
       'You woke me from a dream about pudding!',
     ],
@@ -255,6 +259,7 @@ const kids: KidDef[] = [
       "I'll keep watch. When Matron comes, I'll whistle!",
       "The key's in the office. Grubbins snores right beside it.",
       'Go when she turns her back. Good luck!',
+      "If they catch you, Grubbins takes the key back. So don't!",
     ],
   },
   {
@@ -270,7 +275,7 @@ const kids: KidDef[] = [
     lines: [
       'Are you really going? Send me a pineapple!',
       "Any empty bed is good for hiding under. Mind the spiders.",
-      "Don't trust Snitchley. He tells the staff EVERYTHING.",
+      "Don't trust Snitchley. He tells the staff everything.",
     ],
   },
   {
@@ -284,6 +289,7 @@ const kids: KidDef[] = [
       'I saved you some bread. Only licked it once!',
       "If Snitchley sees you, give him something to eat. He'll shut up.",
       'Grown-ups love a free supper. Chuck one and run!',
+      'Eat something! You can hardly run on an empty tummy.',
     ],
   },
   {
@@ -294,8 +300,8 @@ const kids: KidDef[] = [
     pose: 'scrub',
     role: { friend: true, favour: { kind: 'tip' } },
     lines: [
-      'Mind my clean floor! Oh, never mind. Go on.',
-      'Ring that dinner bell and they ALL come running.',
+      'Look busy! Nobody bothers you while you are working.',
+      'Ring that dinner bell and they all come running.',
       'The yard is through that door. Clankett has bad ears.',
     ],
   },
@@ -305,7 +311,7 @@ const kids: KidDef[] = [
     look: 'nell',
     route: [{ x: 35.4, y: 15.1, face: UP }],
     pose: 'wash',
-    role: { friend: true, favour: { kind: 'racket', shout: 'OOPS! MY WASHBOARD!' } },
+    role: { friend: true, favour: { kind: 'racket', shout: 'Oops! My bobbins!' } },
     lines: ["I'll make a racket. You scarper!"],
   },
   {
@@ -317,7 +323,7 @@ const kids: KidDef[] = [
       { x: 16.6, y: 26.4, wait: 6, face: RIGHT },
     ],
     pose: 'sweep',
-    role: { friend: true, favour: { kind: 'racket', shout: 'HELP! A RAT! A HUGE RAT!' } },
+    role: { friend: true, favour: { kind: 'racket', shout: 'Help! A rat! A huge rat!' } },
     lines: ["I'll keep old Clankett busy. Watch this!"],
   },
   {
@@ -344,6 +350,16 @@ export const workhouse: LevelDef = {
   outsideStart: { x: 1.7, y: 29.7 },
   guards,
   kids,
+  jobs: [
+    { id: 'looms', title: 'Mend the looms', verb: 'mend the loom', at: 'loom', seconds: 5, pose: 'stand', pay: 'lump of cheese' },
+    { id: 'floors', title: 'Scrub the floors', verb: 'scrub the floor', at: 'stain', seconds: 3.5, pose: 'scrub', pay: 'heel of bread' },
+    { id: 'gruel', title: 'Stir the gruel', verb: 'stir the gruel', at: 'cauldron', seconds: 6, pose: 'wash', pay: 'bowl of cold gruel' },
+    {
+      id: 'wood', title: 'Firewood for the kitchen', verb: 'stoke the fire', at: 'range', seconds: 2, pose: 'wash', pay: 'baked potato',
+      fetch: { from: 'woodpile', what: 'firewood' },
+    },
+  ],
+  allJobsPay: 'plum pudding',
   food: [
     { x: 29.6, y: 4.2, name: 'pork pie' },
     { x: 27.7, y: 4.35, name: 'currant bun' },
@@ -357,7 +373,7 @@ export const workhouse: LevelDef = {
     { x: 28.5, y: 8, text: 'Kitchen' },
     { x: 5.5, y: 12, text: 'Dining Hall' },
     { x: 15.5, y: 12, text: 'Dining Hall' },
-    { x: 27.5, y: 12, text: 'Laundry' },
+    { x: 27.5, y: 12, text: 'Mill' },
     { x: 17.5, y: 19, text: 'Yard' },
     { x: 34.5, y: 19, text: 'Yard' },
     { x: 7.5, y: 28, text: 'Way Out' },

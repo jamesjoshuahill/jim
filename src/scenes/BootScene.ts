@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { paintGround, paintLight } from '../art/ground.ts';
 import { ITEMS, drawGate } from '../art/items.ts';
 import { FACINGS, FRAMES, LOOKS, PERSON, type Pose, drawPerson } from '../art/people.ts';
-import { paintProp, propBounds } from '../art/props.ts';
+import { paintMended, paintProp, propBounds } from '../art/props.ts';
 import { type Ctx, DETAIL, TILE } from '../art/shapes.ts';
 import { workhouse } from '../sim/levels/workhouse.ts';
 import { Place } from '../sim/place.ts';
@@ -27,6 +27,8 @@ export class BootScene extends Phaser.Scene {
       for (const facing of FACINGS) this.drawFrames(look, facing);
     }
     this.drawFrames('master', 'down', 'asleep');
+    this.drawFrames('child', 'side', 'scrub');
+    this.drawFrames('child', 'up', 'wash');
     for (const kid of workhouse.kids) {
       if (kid.pose) this.drawFrames(kid.look, kid.pose === 'wash' ? 'up' : 'down', kid.pose);
     }
@@ -55,6 +57,14 @@ export class BootScene extends Phaser.Scene {
       this.draw(propKey(workhouse.id, i), width, height, DETAIL, (c) => {
         c.translate(left, up);
         paintProp(c, prop);
+      });
+    });
+    place.props.forEach((prop, i) => {
+      if (prop.kind !== 'loom') return;
+      const { left, up, width, height } = propBounds(prop);
+      this.draw(`${propKey(workhouse.id, i)}-mended`, width, height, DETAIL, (c) => {
+        c.translate(left, up);
+        paintMended(c, prop);
       });
     });
     this.scene.start('title');

@@ -1,0 +1,159 @@
+// Background music, composed here note by note and played with oscillators.
+// It plans a moment ahead, so it can change mood on the very next beat.
+import { mixer } from './sound.ts';
+
+export type Mood = 'silent' | 'creepy' | 'peril';
+
+/** Notes are MIDI numbers (69 is the A above middle C); 0 is a rest. */
+interface Tune {
+  /** Seconds per step. */
+  step: number;
+  /** Steps in one time round. */
+  length: number;
+  play: (step: number, at: number) => void;
+}
+
+// A slow, lopsided music-box waltz in D minor: one row per bar of six steps.
+const BOX = [
+  74, 0, 77, 0, 81, 0, 80, 0, 0, 77, 0, 0,
+  74, 0, 77, 0, 82, 0, 81, 0, 0, 0, 0, 0,
+  79, 0, 76, 0, 73, 0, 74, 0, 0, 70, 0, 0,
+  69, 0, 73, 0, 76, 0, 74, 0, 0, 0, 0, 0,
+];
+const BOX_BASS = [38, 38, 34, 38, 43, 34, 33, 38];
+
+// The chase: a galloping bass that climbs, with stabs on top.
+const RUN = [
+  38, 38, 45, 38, 41, 38, 44, 45, 38, 38, 45, 38, 41, 38, 48, 45,
+  39, 39, 46, 39, 42, 39, 45, 46, 37, 37, 45, 37, 40, 43, 45, 49,
+];
+const STABS = [62, 0, 0, 65, 0, 0, 68, 0, 0, 0, 69, 0, 68, 0, 65, 0, 63, 0, 0, 66, 0, 0, 70, 0, 69, 0, 73, 0, 76, 0, 79, 81];
+
+const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12);
+
+let output: GainNode | null = null;
+let noise: AudioBuffer | null = null;
+
+function note(midi: number, at: number, length: number, type: OscillatorType, volume: number, attack = 0.005, cutoff = 4000): void {
+  const { audio } = mixer();
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  const filter = audio.createBiquadFilter();
+  osc.type = type;
+  osc.frequency.value = hertz(midi);
+  osc.detune.value = (Math.random() - 0.5) * 9; // nobody has tuned it lately
+  filter.type = 'lowpass';
+  filter.frequency.value = cutoff;
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(volume, at + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  osc.connect(filter).connect(gain).connect(output!);
+  osc.start(at);
+  osc.stop(at + length + 0.02);
+}
+
+/** A puff of filtered noise: a drum, a ticking clock, or the wind. */
+function puff(at: number, length: number, cutoff: number, volume: number, attack = 0.002): void {
+  const { audio } = mixer();
+  if (!noise) {
+    noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  source.buffer = noise;
+  source.loop = true;
+  filter.type = 'bandpass';
+  filter.frequency.value = cutoff;
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(volume, at + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  source.connect(filter).connect(gain).connect(output!);
+  source.start(at);
+  source.stop(at + length + 0.02);
+}
+
+const TUNES: Record<Exclude<Mood, 'silent'>, Tune> = {
+  creepy: {
+    step: 0.31,
+    length: BOX.length * 2,
+    play(step, at) {
+      const i = step % BOX.length;
+      const second = step >= BOX.length;
+      const tune = BOX[i]!;
+      // Second time round the music box is an octave lower, with a sour echo.
+      if (tune) {
+        note(second ? tune - 12 : tune, at, 1.5, 'sine', 0.075);
+        note((second ? tune - 12 : tune) + 12, at, 0.7, 'sine', 0.02);
+        if (second) note(tune - 11, at + 0.31, 0.9, 'sine', 0.018);
+      }
+      if (i % 6 === 0) {
+        const bass = BOX_BASS[i / 6]!;
+        note(bass, at, 1.9, 'triangle', 0.13, 0.05, 420);
+        note(bass + 12, at, 1.9, 'sawtooth', 0.022, 0.7, 500);
+        note(bass + 18, at, 1.8, 'sawtooth', 0.012, 0.9, 600);
+      }
+      if (i % 6 === 2 || i % 6 === 4) note(BOX_BASS[Math.floor(i / 6)]! + 24, at, 0.3, 'triangle', 0.035, 0.005, 900);
+      // A clock ticking somewhere, and now and then the wind.
+      if (i % 3 === 0) puff(at, 0.03, i % 6 ? 2600 : 3300, 0.035);
+      if (step % 32 === 10) puff(at, 5, 420, 0.05, 2.2);
+    },
+  },
+  peril: {
+    step: 60 / 172 / 2,
+    length: RUN.length * 2,
+    play(step, at) {
+      const i = step % RUN.length;
+      const up = step >= RUN.length ? 12 : 0;
+      note(RUN[i]!, at, 0.16, 'sawtooth', 0.1, 0.004, 750);
+      const stab = STABS[i]!;
+      if (stab) {
+        note(stab + up, at, 0.2, 'square', 0.035, 0.004, 2600);
+        note(stab + up - 6, at, 0.2, 'square', 0.022, 0.004, 2200);
+      }
+      if (i % 4 === 0) note(26, at, 0.14, 'sine', 0.3, 0.003);
+      if (i % 4 === 2) puff(at, 0.09, 1700, 0.13);
+      puff(at, 0.025, 6500, i % 2 ? 0.03 : 0.05);
+    },
+  },
+};
+
+let mood: Mood = 'silent';
+let step = 0;
+let nextAt = 0;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+const AHEAD = 0.12;
+
+function plan(): void {
+  const { audio } = mixer();
+  if (mood === 'silent' || audio.state !== 'running') return;
+  // After a pause or a hidden tab, carry on from now and don't rush to catch up.
+  if (nextAt < audio.currentTime) nextAt = audio.currentTime + 0.03;
+  const tune = TUNES[mood];
+  while (nextAt < audio.currentTime + AHEAD) {
+    tune.play(step, nextAt);
+    step = (step + 1) % tune.length;
+    nextAt += tune.step;
+  }
+}
+
+/** Changes the music. Asking for the mood already playing does nothing. */
+export function setMood(next: Mood): void {
+  if (next === mood) return;
+  mood = next;
+  step = 0;
+  const { audio, master } = mixer();
+  // Let the old tune's long notes go quickly, so the change is sharp.
+  if (output) {
+    output.gain.setTargetAtTime(0, audio.currentTime, next === 'peril' ? 0.04 : 0.35);
+  }
+  output = audio.createGain();
+  output.connect(master);
+  nextAt = audio.currentTime + (next === 'creepy' ? 0.5 : 0.03);
+  timer ??= setInterval(plan, 40);
+}
+
+export const currentMood = (): Mood => mood;

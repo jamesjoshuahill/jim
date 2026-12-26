@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Vec, dist, edge } from '../src/sim/geometry.ts';
 import { workhouse } from '../src/sim/levels/workhouse.ts';
+import { FOOD_FILLS } from '../src/sim/hunger.ts';
 import { PROPS } from '../src/sim/props.ts';
 import { objective, rankFor } from '../src/sim/story.ts';
 import { NO_INPUT, World } from '../src/sim/world.ts';
@@ -29,6 +30,7 @@ test('the player can get to every hiding place, supper, friend and door', () => 
   for (const f of workhouse.food) reach(f.name, f, (end) => dist(end, f) < 1.2);
   for (const k of workhouse.kids) for (const p of k.route) reach(k.name, p, (end) => dist(end, p) < 1.2);
   for (const s of workhouse.signs.slice(0, -1)) reach(s.text, { x: s.x, y: s.y + 0.5 }, (end) => dist(end, { x: s.x, y: s.y + 0.5 }) < 0.3);
+  for (const s of w.spots) reach(s.job.title, s.prop, (end) => edge(s.prop.shape, end).d < 0.6);
   reach('exit', w.place.middleOf('exit'), (end) => dist(end, w.place.middleOf('exit')) < 0.3);
 });
 
@@ -106,6 +108,11 @@ test('marching straight for the exit usually gets you caught', (t) => {
   const runs = DELAYS.map((d) => play(false, d, 120));
   t.diagnostic(report(runs));
   assert.ok(runs.filter((w) => w.timesCaught > 0).length > DELAYS.length / 2, report(runs));
+});
+
+test('everything edible fills you up by a known amount', () => {
+  const bread = workhouse.kids.flatMap((k) => (k.role.friend && k.role.favour.kind === 'food' ? [k.role.favour.food] : []));
+  for (const name of [...workhouse.food.map((f) => f.name), ...workhouse.jobs.map((j) => j.pay), workhouse.allJobsPay, ...bread]) assert.ok(FOOD_FILLS[name], name);
 });
 
 test('every ending has a title', () => {

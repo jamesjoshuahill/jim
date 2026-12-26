@@ -17,7 +17,7 @@ export function objective(world: World): Objective {
   }
   if (!place.gateOpen) return { text: 'Cross the yard and unlock the gate', at: place.middleOf('gate') };
   if (!world.outside) return { text: 'Out of the gate, quick!', at: world.level.outsideStart };
-  return { text: 'Slip past the constable to the alley', at: place.middleOf('exit') };
+  return { text: 'Slip past the constable to the end of the street', at: place.middleOf('exit') };
 }
 
 /** A cheeky title for the end screen. */

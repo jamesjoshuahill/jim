@@ -1,5 +1,6 @@
 import { type Vec, angleDiff, dist, edge } from './geometry.ts';
-import type { Cone, GuardDef, KidDef, LevelDef } from './level.ts';
+import { FOOD_FILLS, pace } from './hunger.ts';
+import type { Cone, GuardDef, JobDef, KidDef, LevelDef } from './level.ts';
 import { Place, type Prop, type Walker, followPath, turnTo, turnTowards } from './place.ts';
 import { PROPS } from './props.ts';
 
@@ -31,7 +32,17 @@ export const TUNING = {
   muffled: 0.6,
   searchTime: 3,
   munchTime: 5,
-  caughtTime: 3,
+  caughtTime: 5,
+  /** How full the player is, out of 100, and how fast it goes. */
+  energyAtStart: 60,
+  hungerPerSecond: 0.2,
+  hungerRunning: 0.9,
+  peckish: 25,
+  caneCosts: 30,
+  /** Nobody is ever sent to bed more worn out than this. */
+  energyAfterCane: 20,
+  /** The constable shares his sandwich with a hungry child: there is no food in the street. */
+  energyAfterSandwich: 50,
   graceTime: 1.5,
   kidSpeed: 1.2,
   /** The bully outpaces a tiptoeing child, but not a running one. */
@@ -47,14 +58,17 @@ export interface Input {
   dx: number;
   dy: number;
   run: boolean;
-  /** These three are true only on the step the key went down. */
+  /** These are true only on the step the key went down. */
   interact: boolean;
   throwFood: boolean;
   raspberry: boolean;
+  eat: boolean;
+  /** True for as long as the use key is held down: this is how work gets done. */
+  hold: boolean;
 }
 
 export const NO_INPUT: Input = {
-  dx: 0, dy: 0, run: false, interact: false, throwFood: false, raspberry: false,
+  dx: 0, dy: 0, run: false, interact: false, throwFood: false, raspberry: false, eat: false, hold: false,
 };
 
 export type GuardMode = 'patrol' | 'asleep' | 'investigate' | 'search' | 'munch' | 'chase';
@@ -95,6 +109,25 @@ export interface Player {
   hiddenIn: Prop | null;
   hasKey: boolean;
   food: string[];
+  /** 0 is famished and slow, 100 is full and quick. */
+  energy: number;
+  /** Something being fetched for a job. */
+  carrying: string | null;
+}
+
+/** One place to work, and how far along the work is. */
+export interface JobSpot {
+  readonly job: JobDef;
+  readonly prop: Prop;
+  progress: number;
+  done: boolean;
+}
+
+/** What being caught by the staff cost. */
+export interface Punishment {
+  lostKey: boolean;
+  /** A supper that has been locked away. */
+  lockedAway: { name: string; at: Vec } | null;
 }
 
 export interface DroppedFood {
@@ -104,14 +137,19 @@ export interface DroppedFood {
 }
 
 export type GameEvent =
-  | { type: 'noticed' | 'spotted' | 'lostYou' | 'heard' | 'wokeUp' | 'dozedOff' | 'munching'; guard: Guard }
-  | { type: 'hid' | 'unhid' | 'gotKey' | 'gateLocked' | 'gateOpened' | 'emptyPockets' | 'raspberry' | 'respawned' | 'won' }
+  | { type: 'noticed' | 'spotted' | 'lostYou' | 'heard' | 'wokeUp' | 'dozedOff' | 'munching' | 'approves'; guard: Guard }
+  | { type: 'hid' | 'unhid' | 'gotKey' | 'gateLocked' | 'gateOpened' | 'emptyPockets' | 'raspberry' | 'respawned' | 'won' | 'full' | 'hungry' }
+  | { type: 'ate'; name: string }
+  | { type: 'fetched'; what: string }
+  | { type: 'spotDone'; spot: JobSpot }
+  | { type: 'jobDone'; job: JobDef; pay: string }
+  | { type: 'allJobsDone'; pay: string }
   | { type: 'gotFood'; name: string; from: Vec }
   | { type: 'threw'; food: DroppedFood; from: Vec }
   | { type: 'bell'; at: Vec }
   | { type: 'kidSays'; kid: Kid; line: string }
   | { type: 'racket' | 'warned' | 'bullySaw' | 'bullyTold' | 'bribed'; kid: Kid }
-  | { type: 'caught'; guard: Guard; line: string };
+  | { type: 'caught'; guard: Guard; line: string; punishment: Punishment | null };
 
 export type Interaction =
   | { kind: 'hide'; prop: Prop; text: string; at: Vec }
@@ -119,6 +157,8 @@ export type Interaction =
   | { kind: 'food'; name: string; at: Vec }
   | { kind: 'dropped'; food: DroppedFood; at: Vec }
   | { kind: 'talk' | 'bribe'; kid: Kid; at: Vec }
+  | { kind: 'work'; spot: JobSpot; at: Vec }
+  | { kind: 'fetch'; job: JobDef; at: Vec }
   | { kind: 'leave'; at: Vec };
 
 export type Phase = 'playing' | 'caught' | 'won';
@@ -130,10 +170,13 @@ export class World {
   readonly guards: Guard[];
   readonly kids: Kid[];
   readonly dropped: DroppedFood[] = [];
+  readonly spots: JobSpot[];
+  /** The spot being worked at this instant. */
+  working: JobSpot | null = null;
   phase: Phase = 'playing';
   time = 0;
   timesCaught = 0;
-  /** True once the player has set foot in the street. */
+  /** True once the player is out in the street, until the staff drag them back. */
   outside = false;
   bellCooldown = 0;
 
@@ -146,6 +189,11 @@ export class World {
   /** Someone was watching when the player climbed into the hiding place. */
   private seenHiding = false;
   private nextFoodId = 1;
+  /** Arrow keys only crawl out from under a loom once they have been let go. */
+  private letGo = false;
+  /** Spots somebody has already nodded at. */
+  private readonly approved = new Set<JobSpot>();
+  private punishedInside = false;
 
   constructor(level: LevelDef) {
     this.level = level;
@@ -159,7 +207,11 @@ export class World {
       hiddenIn: null,
       hasKey: false,
       food: [],
+      energy: TUNING.energyAtStart,
+      carrying: null,
     };
+    this.spots = level.jobs.flatMap((job) =>
+      this.place.props.filter((p) => p.kind === job.at).map((prop) => ({ job, prop, progress: 0, done: false })));
     this.guards = level.guards.map((def) => ({
       def,
       pos: { x: 0, y: 0 },
@@ -208,6 +260,9 @@ export class World {
     if (input.interact) this.interact();
     if (input.throwFood) this.throwFood();
     if (input.raspberry) this.blowRaspberry();
+    if (input.eat) this.eat();
+    this.work(input, dt);
+    this.getHungrier(dt);
     this.movePlayer(input, dt);
 
     for (const kid of this.kids) this.updateKid(kid, dt);
@@ -231,7 +286,10 @@ export class World {
   /** What the use key would do right now, if anything. */
   interaction(): Interaction | null {
     const { pos, hiddenIn, hasKey, food } = this.player;
-    if (hiddenIn) return { kind: 'leave', at: hiddenIn };
+    if (hiddenIn) {
+      const spot = this.spots.find((s) => s.prop === hiddenIn && !s.done);
+      return spot ? { kind: 'work', spot, at: hiddenIn } : { kind: 'leave', at: hiddenIn };
+    }
 
     let best: Interaction | null = null;
     let bestScore = 1;
@@ -247,6 +305,18 @@ export class World {
       if (hide) offer(edge(prop.shape, pos).d / touch, { kind: 'hide', prop, text: hide, at: prop });
       else if (prop.kind === 'bell' && this.bellCooldown === 0) offer(dist(pos, prop) / reach, { kind: 'bell', at: prop });
       else if (prop.kind === 'keyhook' && !hasKey) offer(dist(pos, prop) / reach, { kind: 'key', at: prop });
+    }
+    for (const spot of this.spots) {
+      const { job, prop } = spot;
+      if (spot.done) continue;
+      const { fetch } = job;
+      // Looms are worked on from underneath, so there you hide first.
+      if (!PROPS[prop.kind].hide && (!fetch || this.player.carrying === fetch.what)) {
+        offer(PROPS[prop.kind].solid ? edge(prop.shape, pos).d / touch : dist(pos, prop) / 1.1, { kind: 'work', spot, at: prop });
+      }
+      if (fetch && !this.player.carrying) {
+        for (const p of this.place.props) if (p.kind === fetch.from) offer(edge(p.shape, pos).d / touch, { kind: 'fetch', job, at: p });
+      }
     }
     for (const kid of this.kids) {
       // The bully can be bought while he is awake to offers.
@@ -266,6 +336,8 @@ export class World {
   /** Whether this person can see the player this instant. */
   sees(guard: Guard): boolean {
     if (this.player.hiddenIn || guard.mode === 'asleep' || this.grace > 0) return false;
+    // A child hard at work is just what the staff like to see.
+    if (this.working && guard.def.staff && guard.mode !== 'chase') return false;
     const { pos } = this.player;
     if (dist(guard.pos, pos) < TUNING.bumpDistance && this.place.clearView(guard.pos, pos)) return true;
     // Nobody keeps a lookout with a mouthful of pie.
@@ -297,6 +369,7 @@ export class World {
       case 'hide':
         this.seenHiding = this.guards.some((g) => g.mode === 'chase' && this.sees(g));
         player.hiddenIn = action.prop;
+        this.letGo = false;
         this.events.push({ type: 'hid' });
         break;
       case 'key':
@@ -326,6 +399,12 @@ export class World {
           this.lure(guard, { x: action.at.x + 1 + (i % 2) * 0.9, y: action.at.y + (i >> 1) * 0.9 });
         });
         break;
+      case 'fetch':
+        player.carrying = action.job.fetch!.what;
+        this.events.push({ type: 'fetched', what: player.carrying });
+        break;
+      case 'work':
+        break; // done by holding the key: see work()
       case 'talk':
         this.talkTo(action.kid);
         break;
@@ -334,6 +413,60 @@ export class World {
         this.bribe(action.kid);
         break;
     }
+  }
+
+  /** Eats whatever is on top of the pocket, the same thing Q would throw. */
+  private eat(): void {
+    const { player } = this;
+    const name = player.food.at(-1);
+    if (!name) {
+      this.events.push({ type: 'emptyPockets' });
+    } else if (player.energy > 95) {
+      this.events.push({ type: 'full' });
+    } else {
+      player.food.pop();
+      player.energy = Math.min(100, player.energy + (FOOD_FILLS[name] ?? 20));
+      this.events.push({ type: 'ate', name });
+    }
+  }
+
+  private getHungrier(dt: number): void {
+    const { player } = this;
+    const before = player.energy;
+    player.energy = Math.max(0, before - (player.running ? TUNING.hungerRunning : TUNING.hungerPerSecond) * dt);
+    if (before >= TUNING.peckish && player.energy < TUNING.peckish) this.events.push({ type: 'hungry' });
+  }
+
+  private work(input: Input, dt: number): void {
+    const { player } = this;
+    this.working = null;
+    const action = this.interaction();
+    if (action?.kind !== 'work') return;
+    const still = input.dx === 0 && input.dy === 0;
+    if (still) this.letGo = true;
+    if (player.hiddenIn && !still && this.letGo) {
+      player.hiddenIn = null;
+      this.seenHiding = false;
+      this.events.push({ type: 'unhid' });
+      return;
+    }
+    if (!input.hold || (!still && !player.hiddenIn)) return;
+
+    const { spot } = action;
+    this.working = spot;
+    player.facing = Math.atan2(spot.prop.y - player.pos.y, spot.prop.x - player.pos.x);
+    spot.progress += (dt * pace(player.energy)) / spot.job.seconds;
+    if (spot.progress < 1) return;
+    spot.progress = 1;
+    spot.done = true;
+    if (spot.job.fetch) player.carrying = null;
+    this.events.push({ type: 'spotDone', spot });
+    if (this.spots.some((s) => s.job === spot.job && !s.done)) return;
+    player.food.push(spot.job.pay);
+    this.events.push({ type: 'jobDone', job: spot.job, pay: spot.job.pay });
+    if (this.spots.some((s) => !s.done)) return;
+    player.food.push(this.level.allJobsPay);
+    this.events.push({ type: 'allJobsDone', pay: this.level.allJobsPay });
   }
 
   private throwFood(): void {
@@ -368,12 +501,12 @@ export class World {
   private movePlayer(input: Input, dt: number): void {
     const { player } = this;
     const length = Math.hypot(input.dx, input.dy);
-    player.moving = length > 0 && !player.hiddenIn;
+    player.moving = length > 0 && !player.hiddenIn && !this.working;
     player.running = player.moving && input.run;
     if (!player.moving) return;
 
     player.facing = Math.atan2(input.dy, input.dx);
-    const stride = (player.running ? TUNING.runSpeed : TUNING.walkSpeed) * dt;
+    const stride = (player.running ? TUNING.runSpeed : TUNING.walkSpeed) * pace(player.energy) * dt;
     player.pos = this.place.slide(player.pos, (input.dx / length) * stride, (input.dy / length) * stride, TUNING.playerRadius);
 
     if (player.running) {
@@ -417,6 +550,10 @@ export class World {
       return;
     }
 
+    if (this.working && guard.def.staff && !this.player.hiddenIn && !this.approved.has(this.working) && this.inView(guard, guard.def.cone)) {
+      this.approved.add(this.working);
+      this.events.push({ type: 'approves', guard });
+    }
     const before = guard.suspicion;
     if (sees) {
       const near = Math.min(1, dist(guard.pos, this.player.pos) / guard.def.cone.range);
@@ -609,7 +746,7 @@ export class World {
       return;
     }
     // He knows you're about, but he hasn't anything new to tell yet.
-    if (kid.rest === 0 && !this.player.hiddenIn && this.grace === 0 && this.inView(kid, cone)) {
+    if (kid.rest === 0 && !this.player.hiddenIn && !this.working && this.grace === 0 && this.inView(kid, cone)) {
       kid.suspicion += dt / TUNING.noticeFar;
       turnTowards(kid, this.player.pos, dt);
       if (kid.suspicion >= 1) {
@@ -662,12 +799,28 @@ export class World {
     this.phase = 'caught';
     this.caughtTimer = TUNING.caughtTime;
     this.player.moving = false;
-    this.events.push({ type: 'caught', guard, line });
+    this.working = null;
+    this.player.carrying = null;
+    this.punishedInside = guard.def.staff;
+    if (!guard.def.staff) this.player.energy = Math.max(this.player.energy, TUNING.energyAfterSandwich);
+    this.events.push({ type: 'caught', guard, line, punishment: guard.def.staff ? this.punish() : null });
   }
 
-  /** Back to bed (or back to the gate). Pockets and progress are kept. */
+  /** The staff take the key back, tire you out with the cane and lock up a supper. */
+  private punish(): Punishment {
+    const { player } = this;
+    const lostKey = player.hasKey;
+    player.hasKey = false;
+    this.place.gateOpen = false;
+    this.outside = false;
+    player.energy = Math.max(Math.min(player.energy, TUNING.energyAfterCane), player.energy - TUNING.caneCosts);
+    const gone = this.foodLeft.shift();
+    return { lostKey, lockedAway: gone ? { name: gone.name, at: gone } : null };
+  }
+
+  /** The staff send you to bed; the constable only as far as the gate. Pockets and chores are kept. */
   private respawn(): void {
-    const spot = this.outside ? this.level.outsideStart : this.level.start;
+    const spot = this.outside && !this.punishedInside ? this.level.outsideStart : this.level.start;
     this.player.pos = { ...spot };
     this.player.facing = Math.PI / 2;
     this.player.hiddenIn = null;

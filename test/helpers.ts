@@ -32,6 +32,8 @@ export const level = (map: string[], over: Partial<LevelDef> = {}): LevelDef => 
   props: [],
   guards: [],
   kids: [],
+  jobs: [],
+  allJobsPay: 'pudding',
   food: [],
   signs: [],
   ...over,
@@ -41,7 +43,7 @@ export const level = (map: string[], over: Partial<LevelDef> = {}): LevelDef => 
 export function run(world: World, seconds: number, input: Partial<Input> = {}): GameEvent[] {
   const events: GameEvent[] = [];
   for (let i = 0; i < Math.round(seconds / DT); i++) {
-    const oneShot = i === 0 ? {} : { interact: false, throwFood: false, raspberry: false };
+    const oneShot = i === 0 ? {} : { interact: false, throwFood: false, raspberry: false, eat: false };
     events.push(...world.step({ ...NO_INPUT, ...input, ...oneShot }, DT));
   }
   return events;

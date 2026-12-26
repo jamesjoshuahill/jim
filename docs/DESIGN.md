@@ -13,17 +13,20 @@
 - **Keyboard, 2D, browser.** Phaser, TypeScript and Vite.
 - **Everything is original.** Characters, names, art and story are inspired by Sneaky Sasquatch and Oliver Twist, never copied from them.
 - **Cheeky and suitable for children.** Being caught is funny or tense, never violent. Grown-ups are pompous rather than cruel.
-- **Being caught costs time, not progress.** You go back to bed, or back to the gate once you have reached the street. You keep the key, the open gate and your food.
+- **Being caught hurts, but never traps you.** The user asked for real punishments after playing the first versions, which had none. The staff put you back to bed, take the key (and lock the gate), cane you, which costs energy, and lock away one supper. The constable only marches you back to the gate, and shares his sandwich if you are hungry, because there is no food in the street. You keep your pockets and finished chores.
+- **The cane is heard about, never shown.** It is one line of text and its cost is tiredness.
 - **Rules are separate from drawing.** `src/sim` has all the game rules and never imports Phaser, so they are tested with `node --test`. Scenes draw the `World` and turn its events into sounds and speech bubbles.
 - **No asset files.** Art is drawn in code (`src/art`) and sounds come from oscillators (`src/sound.ts`), so there is nothing to license.
 - **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, food and signs. The legend is in `src/sim/place.ts`.
 - **Objects are not on a grid.** The user found the first version toy-like and its grid of objects restrictive. Props (`src/sim/props.ts`) are circles and boxes with real sizes, standing anywhere at any angle, and walking, seeing and path-finding all use those shapes.
 - **The look is hand-painted, not cartoon.** The user wants it real, like Sneaky Sasquatch: natural proportions, muted colours, shading instead of outlines, lamplight at night. Every prop is painted as a solid thing seen from above and in front.
-- **Space is the use key** in every hint. E also works.
+- **Space is the use key**, held down to work. E eats.
+- **No headings or speech in all capitals.**
+- **Music is composed in code** (`src/music.ts`): a slow, creepy music box while you sneak, and a fast chase tune the moment anyone gives chase.
 
 ## Phase 1: the workhouse escape (built)
 
-The route: dormitory, pinch the key from the Master's office, dining hall or laundry, yard, gate, street, alley.
+The route: dormitory, pinch the key from the Master's office, dining hall or mill, yard, gate, street. The whole far end of the street is the way out.
 
 | Who | Where | Habit |
 | --- | --- | --- |
@@ -31,7 +34,7 @@ The route: dormitory, pinch the key from the Master's office, dining hall or lau
 | Mrs Dripping | Kitchen | Mostly watches her stove |
 | Mr Grubbins | Office | Asleep beside the key until a noise wakes him |
 | Old Clankett | Yard | Does the rounds with a lantern |
-| Constable Plumley | Street | Walks the beat between the gate and the alley |
+| Constable Plumley | Street | Walks the beat along the street |
 
 The other children:
 
@@ -41,7 +44,7 @@ The other children:
 | Dot | Dormitory | Gives tips |
 | Tuck | Dining hall | Saved you some bread |
 | Florrie | Dining hall | Scrubs the floor, gives tips |
-| Nell | Laundry | Makes a racket to draw the staff to her |
+| Nell | Mill | Makes a racket to draw the staff to her |
 | Wick | Yard | Makes a racket to draw Old Clankett to him |
 | Snitchley | Dining hall and corridor | The bully: if he sees you he runs to tell the nearest grown-up, who comes to where you were |
 
@@ -55,6 +58,10 @@ How sneaking works:
 - Running is noisy. So are the raspberry (free) and thrown food, and whoever comes for the food stops to eat it and notices nothing but you bumping into them.
 - The dinner bell brings all the staff to the dining hall, but not the constable.
 - Staff never go through the gate, even when it is open.
+
+Hunger: a tummy bar drains slowly, and faster when running. It sets how fast you walk, run and work (`src/sim/hunger.ts`).
+
+Chores are optional and pay in food, with a plum pudding for finishing them all: mend three looms by crawling under them, scrub three floors, stir the gruel, and carry firewood from the yard to the kitchen. Staff and Snitchley ignore a child who is hard at work, unless they are already chasing.
 
 All the numbers are in `TUNING` in `src/sim/world.ts`. `test/workhouse.test.ts` plays the whole level with a careful and a careless player: the first must always get out, the second must usually be caught. It also checks that everything can be reached, so props can be moved about safely. Run it after changing the map, the patrols or the numbers.
 
