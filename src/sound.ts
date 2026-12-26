@@ -77,5 +77,6 @@ export const sound = {
   coin: () => play({ freq: 1319, length: 0.07, type: 'square', volume: 0.05 }, { freq: 1760, at: 0.07, length: 0.22, type: 'square', volume: 0.05 }),
   woof: () => play({ freq: 420, to: 210, length: 0.09, type: 'sawtooth', volume: 0.09 }, { freq: 460, to: 220, at: 0.17, length: 0.1, type: 'sawtooth', volume: 0.09 }),
   thump: () => play({ freq: 120, to: 55, length: 0.12, volume: 0.22 }, { freq: 700, to: 300, length: 0.04, type: 'sawtooth', volume: 0.03 }),
+  trickle: () => play(...[0, 0.08, 0.17, 0.27, 0.38].map((at, i): Note => ({ freq: 2100 - i * 180, to: 1500 - i * 120, at, length: 0.05, volume: 0.025 }))),
   win: () => play(...[523, 659, 784, 1047, 784, 1047].map((freq, i): Note => ({ freq, at: i * 0.13, length: 0.24 }))),
 };

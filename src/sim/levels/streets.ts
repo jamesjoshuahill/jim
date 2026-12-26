@@ -58,7 +58,7 @@ const props: PropDef[] = [
   { kind: 'doorstep', x: 3.5, y: 4.2 },
   { kind: 'doorstep', x: 19.5, y: 4.2 },
   { kind: 'doorstep', x: 27.5, y: 4.2 },
-  { kind: 'doorstep', x: 36.5, y: 4.2 },
+  { kind: 'doorstep', x: 36.5, y: 4.2, id: 'red-door' },
   { kind: 'cart', x: 14.8, y: 5.7, angle: -0.04 },
   { kind: 'barrel', x: 22.7, y: 4.5 },
   { kind: 'cart', x: 30, y: 7.3, angle: 0.05 },
@@ -260,9 +260,11 @@ const jobs: StreetJobDef[] = [
     goal: 'Polish the boots at the boot box',
   },
   {
-    kind: 'later', id: 'chimney', title: 'Sweep a chimney', giver: 'flue', pay: 0,
-    offer: 'I have a chimney just your size, but it is still hot. Come back another day!',
-    reminder: '', thanks: '', goal: '',
+    kind: 'climb', id: 'chimney', title: 'Sweep a chimney', giver: 'flue', pay: 3, door: 'red-door',
+    offer: 'That chimney is far too thin for me, and just right for you. In at the red door, and up!',
+    reminder: 'The red door, over the road. Brush every patch, and mind what falls on you!',
+    thanks: 'I saw you pop out of the top! Three coins. Do not touch anything white.',
+    goal: 'Go in at the red door and sweep the chimney',
   },
 ];
 
@@ -338,6 +340,7 @@ const kids: KidDef[] = [
           parcel: 'Miss Buttons has a shop on Tanner Street, up at the top. She is always losing things.',
           carpets: 'Mrs Brisket is in the washing yard, up the alley on the left. Mind her beater!',
           boots: 'There is a gentleman on the Green with the muddiest boots in London.',
+          chimney: 'Mr Flue is a sweep, up on Tanner Street. He is as black as his brush, so look twice.',
         },
         help: {
           dog: 'A little brown dog? I heard yapping in the blind alley, past the Green. Go right.',
@@ -345,8 +348,9 @@ const kids: KidDef[] = [
           parcel: 'A wooden leg? You hear him before you see him. Tap, tap, over on the right of our road.',
           carpets: 'Stand right beside a carpet and hold Space. Shut your mouth, or you will eat dust!',
           boots: 'The boot box is right next to him. Hold Space, and do not breathe in.',
+          chimney: 'If dust trickles down, move! Soot comes next. Or keep under a ledge.',
         },
-        otherwise: ['You did every job? Get back to the den. The others will never believe it!'],
+        otherwise: ['You did every job? Get back to the den. There is going to be supper!'],
       },
     },
     lines: ['Welcome to London! It is mostly fog.'],

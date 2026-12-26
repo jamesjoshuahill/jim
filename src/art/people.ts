@@ -3,7 +3,7 @@ import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded
 
 export type Look = GuardLook | KidLook | FolkLook | 'child';
 export type Facing = 'down' | 'up' | 'side';
-export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash' | 'mend' | 'beat';
+export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash' | 'mend' | 'beat' | 'climb' | 'brush';
 
 export const PERSON = { width: 104, height: 150, feetY: 138 } as const;
 export const FACINGS: readonly Facing[] = ['down', 'up', 'side'];
@@ -98,11 +98,13 @@ export function drawPerson(c: Ctx, look: Look, facing: Facing, frame: number, po
   const s = STYLES[look];
   c.save();
   c.translate(PERSON.width / 2, PERSON.feetY);
-  if (pose !== 'asleep') softShadow(c, 3, 0, s.waist + 14, 9, 0.6);
+  const climbs = pose === 'climb' || pose === 'brush';
+  if (pose !== 'asleep' && !climbs) softShadow(c, 3, 0, s.waist + 14, 9, 0.6);
   const chore = pose === 'stand' ? 0 : (SWING[frame] ?? 0);
   const swing = pose === 'stand' ? (SWING[frame] ?? 0) : 0;
   if (pose === 'scrub') scrubbing(c, s, chore);
   else if (pose === 'mend') mending(c, s, chore);
+  else if (climbs) climbing(c, s, chore, pose === 'brush');
   else figure(c, s, facing, swing, pose, chore);
   if (look === 'porter' && pose === 'stand') lantern(c, s, facing, swing);
   if (s.holds && pose === 'stand') holding(c, s, s.holds, facing, swing);
@@ -275,6 +277,8 @@ function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
   if (s.long) {
     // Hair down the back.
     blob(c, side ? [[-r, -r * 0.6], [-r * 0.2, -r], [r * 0.2, 0], [-r * 0.2, r * 1.5], [-r * 1.1, r * 1.4]] : [[-r * 1.08, -r * 0.5], [0, -r * 1.15], [r * 1.08, -r * 0.5], [r * 1.1, r * 1.1], [r * 0.4, r * 1.45], [-r * 0.4, r * 1.45], [-r * 1.1, r * 1.1]], tone(s.hair, -0.2));
+    // The neck in front of it, or it looks like a beard.
+    if (facing === 'down') box(c, -r * 0.5, r * 0.6, r, r * 0.95, 2, tone(s.skin, -0.28));
   }
   if (facing === 'up') {
     oval(c, 0, 0, r * 0.95, r * 1.1, s.skin);
@@ -557,6 +561,35 @@ function scrubbing(c: Ctx, s: Style, chore: number): void {
   c.rotate(0.35);
   head(c, s, 'side', false);
   c.restore();
+}
+
+/** Wedged in a chimney, seen from behind, with a sweep's brush in one hand when there is soot to shift. */
+function climbing(c: Ctx, s: Style, chore: number, brush: boolean): void {
+  const shoulder = s.tall - s.head * 2.3;
+  const hip = s.tall * 0.47;
+  const step = brush ? 0 : chore;
+  for (const k of [-1, 1]) {
+    const lift = Math.max(0, k * step) * 9;
+    line(c, [k * 4, -hip, k * 17, -hip * 0.72 - lift, k * 12, -7 - lift], tone(s.legs, k > 0 ? -0.25 : 0.05), 8);
+    boot(c, k * 13, -2 - lift, false);
+  }
+  for (const k of [-1, 1]) {
+    const lift = Math.max(0, -k * step) * 9;
+    const hand: Point = brush && k > 0 ? [13 + chore * 5, -shoulder - 17] : [k * 12, -shoulder - 21 - lift];
+    curve(c, [k * (s.shoulders - 2), -shoulder + 6], [k * 19, -shoulder - 2], hand, tone(s.coat, k > 0 ? -0.2 : 0.06), 5.5);
+    oval(c, hand[0], hand[1] - 1.5, 3, 3.4, tone(s.skin, -0.06));
+    if (!brush || k < 0) continue;
+    const tip: Point = [hand[0] + chore * 9, hand[1] - 13];
+    line(c, [hand[0], hand[1] + 6, ...tip], '#8a6b4a', 2.6);
+    for (let i = 0; i < 16; i++) line(c, [...tip, tip[0] + Math.cos(i * 0.4) * 9, tip[1] + Math.sin(i * 0.4) * 8], i % 2 ? '#2a2428' : '#4d4448', 1.6);
+  }
+  torso(c, s, 'up', shoulder, hip, step * 0.6, false);
+  c.save();
+  c.translate(0, -shoulder - s.head * 1.12);
+  head(c, s, 'up', false);
+  c.restore();
+  // Pulled up round the neck against the soot.
+  if (s.scarf) blob(c, [[-9, -shoulder - 7], [0, -shoulder - 9], [9, -shoulder - 7], [9, -shoulder + 3], [0, -shoulder + 5], [-9, -shoulder + 3]], fade(c, -9, 0, 9, 0, tone(s.scarf, 0.1), tone(s.scarf, -0.35)));
 }
 
 /** Crouched on one knee, reaching into the works, facing right. */

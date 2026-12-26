@@ -5,17 +5,21 @@ import { SCENERY } from '../art/scenery.ts';
 import { DETAIL, TILE } from '../art/shapes.ts';
 import { type Vec, dist } from '../sim/geometry.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
+import { pace } from '../sim/hunger.ts';
 import type { Walker } from '../sim/place.ts';
 import type { Folk } from '../sim/street.ts';
 import { type GameEvent, type Guard, type Input, type Kid, TUNING, World } from '../sim/world.ts';
 import { currentMood, setMood } from '../music.ts';
 import { openLevel } from '../save.ts';
 import { sound, toggleMute } from '../sound.ts';
+import type { ChimneyStart } from './ChimneyScene.ts';
 import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, personKey, propKey } from './pictures.ts';
 import { DARK, label } from './ui.ts';
 
 const STEP = 1 / 60;
 const NOTHING_PRESSED = { interact: false, throwFood: false, raspberry: false, eat: false };
+/** Colours Oliver in after the chimney. */
+const SOOTY = 0x968c8c;
 const FEET = PERSON.feetY / PERSON.height;
 
 const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
@@ -380,6 +384,8 @@ export class PlayScene extends Phaser.Scene {
       case 'jobPaid':
         sound.done();
         this.popCoins(event.streetJob.pay);
+        // It does not come off, either.
+        if (event.streetJob.kind === 'climb') this.child.setTint(SOOTY);
         break;
       case 'soldPaper':
         sound.coin();
@@ -405,7 +411,30 @@ export class PlayScene extends Phaser.Scene {
         sound.woof();
         this.say('Hello, dog! Somebody must be missing you.', child, 2.6);
         break;
+      case 'upChimney':
+        this.goUpChimney();
+        break;
+      case 'notNow':
+        this.say('Not with a constable on my heels!', child, 2);
+        break;
     }
+  }
+
+  /** The street stands still while Oliver is up the chimney. */
+  private goUpChimney(): void {
+    this.scene.sleep('hud');
+    this.scene.launch('chimney', {
+      pace: pace(this.world.player.energy),
+      done: (seconds) => {
+        this.world.street!.chimneySwept(seconds);
+        this.input.keyboard!.resetKeys();
+        Object.assign(this.pressed, NOTHING_PRESSED);
+        this.scene.wake('hud');
+        this.scene.resume();
+        this.cameras.main.fadeIn(350);
+      },
+    } satisfies ChimneyStart);
+    this.scene.pause();
   }
 
   /** Coins jump out over Oliver's head. */
@@ -591,7 +620,7 @@ export class PlayScene extends Phaser.Scene {
     if (!action || action.kind === 'leave' || this.world.working || this.world.street?.pinching) return;
     // A small bobbing pointer over whatever Space would use.
     const { x, y } = px(action.at);
-    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, fetch: 74, talk: 92, bribe: 104, ask: 122, sell: 122, handOver: 122, pinch: 122, buy: 82, dog: 50 }[action.kind];
+    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, fetch: 74, talk: 92, bribe: 104, ask: 122, sell: 122, handOver: 122, pinch: 122, buy: 82, dog: 50, climb: 96 }[action.kind];
     const top = y - tall - (action.kind === 'hide' && action.prop.kind === 'cupboard' ? 52 : 0) - Math.sin(this.time.now / 180) * 3;
     this.marks.fillStyle(0x15110f, 0.7).fillTriangle(x - 10, top - 14, x + 10, top - 14, x, top + 2);
     this.marks.fillStyle(0xe8c878, 1).fillTriangle(x - 7, top - 12, x + 7, top - 12, x, top - 1);

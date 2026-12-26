@@ -1,6 +1,6 @@
 # Level 2: the streets of London
 
-**Stage 1 is built. Stage 2 is not.** What changed while building stage 1 is at the end.
+**Both stages are built.** What changed while building them is at the end.
 
 ## Context
 
@@ -100,3 +100,16 @@ Record these decisions in `docs/DESIGN.md` in the same commit as the work, and u
 | – | Constables ignore running feet unless they are after you | Otherwise an honest child who runs is followed about |
 | – | Faint pale cones show what people near you can see | You cannot creep up on someone without knowing where they look |
 | The end is in the den | Stage 1 ends there with a short "A good day's work!" screen | It is replaced by the feast in stage 2. `Street.required` already leaves out a job of kind `later`, so making the chimney real makes it count |
+
+## What changed while building stage 2
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| – | You go in at the red door over the road from Mr Flue, with the arrow pointing to it | A chimney needs a house, and there was already a door there |
+| Soot falls | It falls where you are, and from nearly halfway up a second lump falls beside it | Standing still is never safe, and there is a wrong way to dodge |
+| – | Brick ledges stick out of the walls | They make a route to find, and somewhere to shelter |
+| – | You cannot go up the chimney while a constable is chasing you | The street stands still meanwhile, so it would freeze the chase and drop you back into it |
+| Hunger was not mentioned | It slows climbing and brushing, as it does every other job | One rule everywhere |
+| `PlayScene` marks the job done | It tells `Street.chimneySwept()`, and the street pays at its next step | Events are only heard from inside a step |
+| A `later` kind of job and `Street.required` | Removed | Every job is real now |
+| The feast, the letter and the end screen | The first two are `src/scenes/SupperScene.ts`. The words of the letter are in `src/sim/story.ts`, and its last line depends on whether you stole | The end screen stays in the HUD with the workhouse one |

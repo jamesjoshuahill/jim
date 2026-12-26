@@ -142,8 +142,8 @@ export type StreetJobDef = StreetJob & (
   | { kind: 'deliver'; what: string; to: string }
   /** Done by holding Space, at the spots of the chore with the same id in `jobs`. */
   | { kind: 'work' }
-  /** Not ready yet: the giver only says to come back. */
-  | { kind: 'later' }
+  /** Up the chimney of the house behind the prop with this id. See chimney.ts. */
+  | { kind: 'climb'; door: string }
 );
 
 export interface StreetDef {

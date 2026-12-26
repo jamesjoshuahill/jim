@@ -51,7 +51,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - Space is the use key in every hint.
 - The whole end of the street is the way out, because a corner was not obvious enough.
 
-**The streets of London (stage 1 built; the chimney and the ending are not)**
+**The streets of London**
 
 - The next level is the streets. Oliver asks people for jobs that pay small coins, and finishing all six ends the level: find something lost, sell things, deliver, beat carpets, polish boots, sweep a chimney.
 - Anyone can be asked. Some who are hiring give clues in how they look.
@@ -134,9 +134,9 @@ Staff and Snitchley ignore you while you are beside an unfinished chore, while y
 
 All the numbers are in `TUNING` in `src/sim/world.ts`. The tests also check that everything can be reached, so props can be moved about safely.
 
-## Phase 2: the streets of London (stage 1 built)
+## Phase 2: the streets of London (built)
 
-Oliver starts at the foggy end of Grimstone Road. He asks people for work, does five jobs in any order, and goes back to the den. The plan, and how the building of it differed, is in [STREETS.md](STREETS.md).
+Oliver starts at the foggy end of Grimstone Road. He asks people for work, does six jobs in any order, and goes back to the den for supper and a letter. The plan, and how the building of it differed, is in [STREETS.md](STREETS.md).
 
 | Job | Who asks, and where | Pay |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ Oliver starts at the foggy end of Grimstone Road. He asks people for work, does 
 | Deliver the parcel | Miss Buttons, Tanner Street, for Captain Barnacle | 2 |
 | Beat the carpets | Mrs Brisket, the washing yard | 3 |
 | Polish the boots | Sir Percy Puddleby, the Green | 2 |
-| Sweep a chimney (stage 2) | Mr Flue, Tanner Street, says to come back another day | |
+| Sweep a chimney | Mr Flue, Tanner Street, for the house with the red door | 3 |
 
 | Who else | What they do |
 | --- | --- |
@@ -167,11 +167,20 @@ How it works (`src/sim/street.ts`, owned by `World` when a level has a `street`)
 - **The arrow helps only when Oliver knows the way.** Otherwise you use the descriptions and the kids' tips.
 - **Nobody gets stuck.** Every job can be done while famished, and a street kid shares one crust with someone very hungry.
 
+The chimney (`src/sim/chimney.ts`, drawn by `src/scenes/ChimneyScene.ts`) runs on its own while the street stands still:
+
+- Climb, and hold Space to brush eight sooty patches. You cannot get out until all are done. A gauge at the side shows which are left.
+- Dust trickles for about a second before soot falls. A hit slides you down a little, never below the hearth, so it cannot be failed.
+- Ledges block the way up, and keep soot off anyone under them.
+- It takes a careful player about a minute. The numbers are in `FLUE`, and `test/chimney.test.ts` sweeps it with careful and careless climbers.
+
+The ending (`src/scenes/SupperScene.ts`) is supper with Jem, Mags, Sprat and Biscuit the dog, then a letter from Mr Starch, the butler of Larkspur House, offering a place as a servant. Those names, and the letter, are the agent's choices. Its last line depends on whether Oliver stole anything.
+
 `src/save.ts` remembers only which levels are open. The title then offers either.
 
 ## Later phases (not built)
 
-1. **Getting on in the world.** Stage 2 of the streets comes first: the chimney, the feast and the letter, in [STREETS.md](STREETS.md). Then better jobs such as servant in a posh house. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
+1. **Getting on in the world.** Better jobs, starting with servant at Larkspur House, which the letter at the end of the streets offers. Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
 2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:

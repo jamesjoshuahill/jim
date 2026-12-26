@@ -27,7 +27,7 @@ export interface Dog extends Walker {
 export type StreetAction =
   | { kind: 'ask' | 'sell' | 'handOver' | 'pinch'; folk: Folk; at: Vec }
   | { kind: 'buy'; folk: Folk; stall: StallDef; at: Vec }
-  | { kind: 'dog'; at: Vec };
+  | { kind: 'dog' | 'climb'; at: Vec };
 
 export type StreetEvent =
   | { type: 'folkSays' | 'shouts'; folk: Folk; line: string }
@@ -37,6 +37,8 @@ export type StreetEvent =
   | { type: 'bought'; name: string; price: number }
   | { type: 'tooPoor'; price: number }
   | { type: 'dogFound' | 'dogWaits' }
+  /** Up the chimney he goes, or not while someone is chasing him. */
+  | { type: 'upChimney' | 'notNow' }
   | { type: 'forgotYou'; guard: World['guards'][number] };
 
 const SHOUTS = ['Stop, thief!', 'Oi! My pocket!', 'Help! Police! A tiny robber!'];
@@ -63,6 +65,8 @@ export class Street {
   home = false;
   /** Whose pocket a hand is in, and how far along that is. */
   pinching: { folk: Folk; progress: number } | null = null;
+  /** The chimney has been swept, and he is back in the street to be paid. */
+  private swept = false;
   private crustShared = false;
   private readonly world: World;
 
@@ -81,13 +85,8 @@ export class Street {
     this.dog = lost ? { pos: { ...lost.at }, facing: Math.PI, moving: false, path: [], mode: 'lost', rethink: 0 } : null;
   }
 
-  /** The jobs that have to be done. One that isn't ready yet doesn't count. */
-  get required(): StreetJobDef[] {
-    return this.def.jobs.filter((j) => j.kind !== 'later');
-  }
-
   get finished(): boolean {
-    return this.required.every((j) => this.done.has(j.id));
+    return this.def.jobs.every((j) => this.done.has(j.id));
   }
 
   get coins(): number {
@@ -110,11 +109,13 @@ export class Street {
     const { pos } = player;
     const reach = TUNING.reach + 0.1;
     if (this.dog?.mode === 'lost') offer(dist(pos, this.dog.pos) / reach, { kind: 'dog', at: this.dog.pos });
+    const door = this.chimneyDoor();
+    if (door) offer(dist(pos, door) / reach, { kind: 'climb', at: door });
     const next = this.expecting();
     for (const folk of this.folk) {
       const { stall } = folk;
       if (stall) {
-        const counter = this.counter(stall);
+        const counter = this.propCalled(stall.id);
         if (pos.y > counter.y) offer(edge(counter.shape, pos).d / TUNING.touch, { kind: 'buy', folk, stall, at: counter });
       }
       const d = dist(pos, folk.pos);
@@ -125,9 +126,14 @@ export class Street {
     }
   }
 
-  private counter(stall: StallDef): Prop {
-    const prop = this.world.place.props.find((p) => p.id === stall.id);
-    if (!prop) throw new Error(`No counter for the ${stall.id} stall`);
+  /** The way to the chimney, while that is the job in hand. */
+  chimneyDoor(): Prop | null {
+    return this.active?.kind === 'climb' && !this.swept ? this.propCalled(this.active.door) : null;
+  }
+
+  private propCalled(id: string): Prop {
+    const prop = this.world.place.props.find((p) => p.id === id);
+    if (!prop) throw new Error(`Nothing here is called ${id}`);
     return prop;
   }
 
@@ -194,6 +200,9 @@ export class Street {
         this.world.emit({ type: looking ? 'dogFound' : 'dogWaits' });
         break;
       }
+      case 'climb':
+        this.world.emit({ type: this.world.guards.some((g) => g.mode === 'chase') ? 'notNow' : 'upChimney' });
+        break;
     }
   }
 
@@ -223,7 +232,6 @@ export class Street {
     this.known.add(job.id);
     if (this.done.has(job.id)) this.says(folk, job.thanks);
     else if (job === this.active) this.says(folk, job.reminder);
-    else if (job.kind === 'later') this.says(folk, job.offer);
     else if (this.active) this.says(folk, 'I do have a job. Finish the one you have first!');
     else {
       this.active = job;
@@ -233,7 +241,13 @@ export class Street {
     }
   }
 
-  /** Every spot of the active job has been worked at. */
+  /** Back from the chimney, which ran on its own clock. The street carries on, and pays, at its next step. */
+  chimneySwept(seconds: number): void {
+    this.swept = true;
+    this.world.time += seconds;
+  }
+
+  /** The active job is finished on the spot: every place worked at, or the chimney swept. */
   workDone(): void {
     const job = this.active;
     if (!job) return;
@@ -263,7 +277,7 @@ export class Street {
     if (!role.friend || role.favour.kind !== 'tips') return null;
     const { find, help, otherwise } = role.favour;
     const { active } = this;
-    const about = active ? [help[active.id]] : this.required.filter((j) => !this.done.has(j.id)).map((j) => find[j.id]);
+    const about = active ? [help[active.id]] : this.def.jobs.filter((j) => !this.done.has(j.id)).map((j) => find[j.id]);
     const lines = about.filter((line) => line !== undefined);
     const say = lines.length ? lines : otherwise;
     return say[kid.linesSaid++ % say.length]!;
@@ -323,6 +337,7 @@ export class Street {
       if (folk.chatting > 0) turnTowards(folk, player.pos, dt);
       else this.world.stroll(folk, dt);
     }
+    if (this.swept && this.active?.kind === 'climb') this.workDone();
     this.updatePinch(input, dt);
     this.updateDog(dt);
     const inDen = player.hiddenIn?.kind === 'den';

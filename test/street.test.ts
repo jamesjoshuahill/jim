@@ -211,9 +211,30 @@ test('a street kid shares a crust, once, with someone very hungry', () => {
 });
 
 test('the den ends the level only when every job is done', () => {
-  const w = street({ jobs: [papers, { ...papers, id: 'chimney', kind: 'later' } as StreetJobDef] }, { props: [{ kind: 'den', x: 4, y: 1.5 }], start: { x: 4, y: 2.5 } });
+  const w = street({ jobs: [papers] }, { props: [{ kind: 'den', x: 4, y: 1.5 }], start: { x: 4, y: 2.5 } });
   run(w, 1, { interact: true });
   assert.equal(w.phase, 'playing');
   w.street!.done.add('papers');
   assert.ok(after(w, {}, 0.1).includes('won'));
+});
+
+test('the chimney job is done by climbing, never mid-chase, and is paid once back in the street', () => {
+  const climb: StreetJobDef = { ...words, kind: 'climb', id: 'chimney', giver: 'g', pay: 3, door: 'red' };
+  const w = street({ folk: [folkDef({ id: 'g', route: [{ x: 13, y: 4 }] })], jobs: [climb] },
+    { props: [{ kind: 'doorstep', x: 4, y: 1.5, id: 'red' }], guards: [constable(RIGHT)], start: { x: 4, y: 2 } });
+  assert.equal(w.interaction(), null, 'nothing to climb until somebody asks');
+  w.street!.active = climb;
+  assert.equal(w.interaction()?.kind, 'climb');
+  assert.equal(objective(w).at?.x, 4);
+  w.guards[0]!.mode = 'chase';
+  assert.ok(after(w, { interact: true }, DT).includes('notNow'));
+  w.guards[0]!.mode = 'patrol';
+  assert.deepEqual(after(w, { interact: true }, DT), ['upChimney']);
+  assert.equal(w.street!.earned, 0);
+  const { time } = w;
+  w.street!.chimneySwept(60);
+  assert.ok(after(w, {}, DT).includes('jobPaid'));
+  assert.equal(w.street!.earned, 3);
+  assert.ok(w.time > time + 60, 'the climb counts towards the time taken');
+  assert.equal(w.interaction(), null);
 });

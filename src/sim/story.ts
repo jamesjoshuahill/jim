@@ -24,16 +24,16 @@ export function objective(world: World): Objective {
 
 /** The arrow helps only when Oliver knows where to go: the rest is asking about. */
 function streetObjective(street: Street, world: World): Objective {
-  const { active, required, done } = street;
+  const { active, done, def } = street;
   const next = street.expecting();
   if (!active) {
-    if (street.finished) return { text: 'All done! Back to the den to show the others', at: world.place.props.find((p) => p.kind === 'den') ?? null };
-    return { text: `Ask people for work   (${done.size} of ${required.length} jobs done)`, at: null };
+    if (street.finished) return { text: 'All done! Back to the den for supper', at: world.place.props.find((p) => p.kind === 'den') ?? null };
+    return { text: `Ask people for work   (${done.size} of ${def.jobs.length} jobs done)`, at: null };
   }
   if (active.kind === 'find' && next) return { text: active.back, at: next.pos };
   if (active.kind === 'sell') return next ? { text: active.back, at: next.pos } : { text: `${active.goal}   (${street.sold} of ${active.count} sold)`, at: null };
   if (active.kind === 'work') return { text: active.goal, at: world.spots.find((s) => s.job.id === active.id && !s.done)?.prop ?? null };
-  return { text: active.goal, at: null };
+  return { text: active.goal, at: street.chimneyDoor() };
 }
 
 /** The same for a day on the streets. */
@@ -49,4 +49,18 @@ export function rankFor(timesCaught: number, foodPinched: number): string {
   if (timesCaught <= 2) return foodPinched >= 3 ? 'Pie-Pocketing Rascal' : 'Slippery Little Eel';
   if (timesCaught <= 5) return 'Promising Scallywag';
   return 'Loudest Sneak in London';
+}
+
+/** The letter that ends the streets. The postscript shows that word gets about. */
+export function offer(timesPinched: number): { greeting: string; body: readonly string[]; signed: readonly string[]; postscript: string } {
+  return {
+    greeting: 'To the small sooty person in the den,',
+    body: [
+      'You have swept a chimney, sold the news, found a dog, and polished the boots of Sir Percy Puddleby. He has talked about nothing else for hours.',
+      'We need a servant at Larkspur House. The work is hard, the stairs are many, and the soup is excellent. You will have your own bed, and a hat.',
+      'Come on Monday, to the back door. Kindly wash first. Then wash again.',
+    ],
+    signed: ['Yours faithfully,', 'Mr Starch, Butler'],
+    postscript: timesPinched === 0 ? 'P.S. They tell me you are honest. How very unusual.' : 'P.S. I hear you have quick fingers. We count the spoons.',
+  };
 }

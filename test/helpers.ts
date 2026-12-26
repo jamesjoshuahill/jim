@@ -1,3 +1,4 @@
+import { type Chimney, type ChimneyInput, FLUE } from '../src/sim/chimney.ts';
 import type { GuardDef, KidDef, LevelDef } from '../src/sim/level.ts';
 import { type GameEvent, type Input, NO_INPUT, World } from '../src/sim/world.ts';
 
@@ -51,3 +52,27 @@ export function run(world: World, seconds: number, input: Partial<Input> = {}): 
 }
 
 export const types = (events: GameEvent[]): string[] => events.map((e) => e.type);
+
+/** Somebody who can sweep a chimney: brushes the lowest patch left, going round the ledges. */
+export function climber(c: Chimney, dodges = true): () => ChimneyInput {
+  return () => {
+    const { pos } = c;
+    const danger = dodges ? c.soot.filter((s) => s.y > pos.y && Math.abs(s.x - pos.x) < FLUE.half + FLUE.sootRadius + 0.15) : [];
+    if (danger.length > 0) {
+      // To the nearest place with nothing coming down it.
+      const safe = Array.from({ length: 22 }, (_, i) => FLUE.half + (i * (FLUE.width - 2 * FLUE.half)) / 21)
+        .filter((x) => c.soot.every((s) => s.y < pos.y || Math.abs(s.x - x) > FLUE.half + FLUE.sootRadius + 0.15));
+      const to = safe.sort((a, b) => Math.abs(a - pos.x) - Math.abs(b - pos.x))[0] ?? pos.x;
+      return { dx: Math.sign(to - pos.x), up: 0, hold: false };
+    }
+    if (c.inReach()) return { dx: 0, up: 0, hold: true };
+    const patch = c.patches.filter((p) => !p.done).sort((a, b) => a.y - b.y)[0];
+    const goal = patch ? patch.y - FLUE.tall / 2 : FLUE.height;
+    const up = Math.sign(goal - pos.y) || 1;
+    // The next ledge in the way, if there is one before the goal.
+    const ledge = c.ledges.find((l) => (up > 0 ? l.y > pos.y - 0.4 && l.y < goal + FLUE.tall : l.y < pos.y && l.y > goal));
+    const x = ledge ? (ledge.side === 'left' ? (ledge.out + FLUE.width) / 2 : (FLUE.width - ledge.out) / 2) : (patch?.x ?? pos.x);
+    const dx = Math.abs(x - pos.x) > 0.1 ? Math.sign(x - pos.x) : 0;
+    return { dx, up, hold: false };
+  };
+}

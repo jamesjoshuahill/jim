@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Chimney } from '../src/sim/chimney.ts';
 import { type Vec, dist, edge } from '../src/sim/geometry.ts';
-import { FOOD_FILLS } from '../src/sim/hunger.ts';
+import { FOOD_FILLS, pace } from '../src/sim/hunger.ts';
 import { streets } from '../src/sim/levels/streets.ts';
 import { PROPS } from '../src/sim/props.ts';
 import { objective, streetRankFor } from '../src/sim/story.ts';
 import type { Folk } from '../src/sim/street.ts';
 import { type Input, NO_INPUT, World } from '../src/sim/world.ts';
-import { DT, run } from './helpers.ts';
+import { DT, climber, run } from './helpers.ts';
 
 const { street } = streets;
 assert.ok(street);
@@ -37,6 +38,8 @@ test('the player can get to every person, stall, hiding place and job', () => {
     const counter = w.place.props.find((p) => p.id === s.id)!;
     reach(`the front of ${s.id}`, { x: counter.x, y: counter.y + 0.9 }, (end) => dist(end, { x: counter.x, y: counter.y + 0.9 }) < 0.3);
   }
+  const door = w.place.props.find((p) => p.id === 'red-door')!;
+  reach('the red door', door, (end) => dist(end, door) < 0.6);
   for (const j of street.jobs) if (j.kind === 'find') reach(j.title, j.at, (end) => dist(end, j.at) < 0.3);
 });
 
@@ -53,14 +56,14 @@ test('everyone on a route gets all the way round it', () => {
 
 test('every job, tip, stall and food is properly joined up', () => {
   const folk = new Set(street.folk.map((f) => f.id));
-  const real = street.jobs.filter((j) => j.kind !== 'later');
   for (const j of street.jobs) {
     assert.ok(folk.has(j.giver), j.id);
     if (j.kind === 'deliver') assert.ok(folk.has(j.to), j.to);
+    if (j.kind === 'climb') assert.ok(streets.props.some((p) => p.id === j.door), j.door);
     if (j.kind === 'work') assert.ok(new World(streets).spots.some((s) => s.job.id === j.id), j.id);
   }
   const tips = streets.kids.flatMap((k) => (k.role.friend && k.role.favour.kind === 'tips' ? [k.role.favour] : []));
-  for (const j of real) assert.ok(tips.some((t) => t.find[j.id] && t.help[j.id]), `a tip about ${j.id}`);
+  for (const j of street.jobs) assert.ok(tips.some((t) => t.find[j.id] && t.help[j.id]), `a tip about ${j.id}`);
   for (const f of street.folk) {
     assert.ok(f.lines.length > 0 || street.jobs.some((j) => j.giver === f.id), `${f.id} has something to say`);
     if (f.stall) assert.ok(street.stalls.some((s) => s.id === f.stall));
@@ -113,6 +116,15 @@ class Player {
 
 const inFront = (f: Folk, d: number): Vec => ({ x: f.pos.x + Math.cos(f.facing) * d, y: f.pos.y + Math.sin(f.facing) * d });
 
+/** Sweeps the chimney, as ChimneyScene does while the street waits. Returns how long it took. */
+function sweep(energy: number): number {
+  const c = new Chimney(pace(energy));
+  const next = climber(c);
+  while (!c.out && c.time < 400) c.step(next(), DT);
+  assert.ok(c.out);
+  return c.time;
+}
+
 /** Does every job honestly, asking each person from the front. \`famished\` never eats. */
 function honest(delay: number, famished = false, limit = 900): World {
   const p = new Player();
@@ -134,7 +146,7 @@ function honest(delay: number, famished = false, limit = 900): World {
     const next = s.expecting();
     if (next) visit(next);
     else if (!active) {
-      const job = s.required.find((j) => !s.done.has(j.id));
+      const job = s.def.jobs.find((j) => !s.done.has(j.id));
       if (job) visit(s.folk.find((f) => f.def.id === job.giver)!);
       else {
         const now = w.interaction();
@@ -144,7 +156,11 @@ function honest(delay: number, famished = false, limit = 900): World {
       const { pos } = w.player;
       visit(s.folk.filter((f) => !f.offeredPaper && !f.stall && f.def.id !== active.giver).reduce((a, b) => (dist(a.pos, pos) < dist(b.pos, pos) ? a : b)));
     } else if (active.kind === 'find') p.step(s.dog!.pos, { interact: w.interaction()?.kind === 'dog' });
-    else {
+    else if (active.kind === 'climb') {
+      const ready = w.interaction()?.kind === 'climb';
+      p.step(goal, { interact: ready });
+      if (ready) s.chimneySwept(sweep(w.player.energy));
+    } else {
       const working = w.interaction()?.kind === 'work';
       p.step(working ? null : goal, { hold: working });
     }
@@ -159,7 +175,7 @@ test('an honest player always finishes, and is never chased', (t) => {
   const runs = DELAYS.map((d) => honest(d));
   t.diagnostic(report(runs));
   assert.ok(runs.every((w) => w.phase === 'won' && w.timesCaught === 0 && w.street!.timesPinched === 0), report(runs));
-  assert.ok(runs.every((w) => w.street!.earned === 13), 'and is paid for all of it');
+  assert.ok(runs.every((w) => w.street!.earned === 16), 'and is paid for all of it');
 });
 
 test('even a famished player who never eats can finish every job', (t) => {

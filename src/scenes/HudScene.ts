@@ -5,6 +5,7 @@ import { objective, rankFor, streetRankFor } from '../sim/story.ts';
 import type { Street } from '../sim/street.ts';
 import type { GameEvent, Interaction, Punishment, Smack } from '../sim/world.ts';
 import type { PlayScene } from './PlayScene.ts';
+import type { SupperStart } from './SupperScene.ts';
 import { bustKey } from './pictures.ts';
 import { CREAM, DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
@@ -54,7 +55,7 @@ export class HudScene extends Phaser.Scene {
       this.add.image(VIEW.width - 326, 134, 'coin').setScale(0.75 / 3);
       this.purse = label(this, VIEW.width - 306, 124, '', 17);
     }
-    const jobs = street ? street.required : level.jobs;
+    const jobs = street ? street.def.jobs : level.jobs;
     this.chores = jobs.map((_, i) => label(this, 34, 101 + i * 23, '', 16));
     this.choreList = this.add.container(0, 0, [
       panel(this, 16, 68, 262, 40 + jobs.length * 23, 0.7),
@@ -121,7 +122,7 @@ export class HudScene extends Phaser.Scene {
     this.choreList.setVisible(!this.play.world.outside);
     if (street) {
       this.purse?.setText(`Coins:  ${street.coins}${street.stolen ? `   (${street.stolen} pinched)` : ''}`);
-      street.required.forEach((job, i) => {
+      street.def.jobs.forEach((job, i) => {
         const done = street.done.has(job.id);
         const mine = spots.filter((s) => s.job.id === job.id);
         const count = job !== street.active ? '' : job.kind === 'sell' ? `  ${street.sold} of ${job.count}` : mine.length > 1 ? `  ${mine.filter((s) => s.done).length} of ${mine.length}` : '';
@@ -146,7 +147,9 @@ export class HudScene extends Phaser.Scene {
     } else if (event.type === 'respawned') {
       this.clearOverlay();
     } else if (event.type === 'won') {
-      this.showWin();
+      const { street } = this.play.world;
+      if (street) this.haveSupper(street);
+      else this.showWin();
     }
   }
 
@@ -172,6 +175,16 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: note, alpha: 0, delay: 600, duration: 400, onComplete: () => note.destroy() });
   }
 
+  /** A feast and a letter come before the end screen of the streets. */
+  private haveSupper(street: Street): void {
+    this.scene.pause('play');
+    this.scene.launch('supper', {
+      timesPinched: street.timesPinched,
+      // Wait for the key press that put the letter down to pass.
+      done: () => this.time.delayedCall(50, () => this.showWin()),
+    } satisfies SupperStart);
+  }
+
   private showWin(): void {
     const { time, timesCaught, player, street } = this.play.world;
     const minutes = Math.floor(time / 60);
@@ -179,8 +192,8 @@ export class HudScene extends Phaser.Scene {
     const caught = timesCaught === 0 ? 'Never caught' : `Caught ${timesCaught} time${timesCaught === 1 ? '' : 's'}`;
     if (street) {
       const day = street.timesPinched === 0 ? 'Nothing pinched' : `Pinched ${street.timesPinched} time${street.timesPinched === 1 ? '' : 's'}`;
-      this.showOverlay('A good day’s work!',
-        `All five jobs done! The gang budge up and make room for you by the fire, and Sprat gives you the good blanket.\n\n${caught}   •   ${day}   •   Coins: ${street.coins}   •   ${minutes}:${seconds}\n\nThey'll call you: ${streetRankFor(timesCaught, street.timesPinched)}\n\nThat is all of London for now. Mr Flue's chimney is still too hot to sweep.`,
+      this.showOverlay('A place at last!',
+        `Six jobs done, one enormous supper, and a place in a posh house. Not bad for somebody who had only fluff in their pockets.\n\n${caught}   •   ${day}   •   Coins: ${street.coins}   •   ${minutes}:${seconds}\n\nThey'll call you: ${streetRankFor(timesCaught, street.timesPinched)}\n\nLarkspur House is a story for another day.`,
         'Press Enter for another day in London, or T for the title');
       this.whenPressed({ ENTER: () => this.scene.start('play', { level: 'streets' }), T: () => this.scene.start('title') });
       return;
@@ -243,6 +256,7 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
     case 'handOver': return street?.active?.kind === 'deliver' ? `Space:  Give ${action.folk.def.name} the parcel` : `Space:  Tell ${action.folk.def.name} the good news`;
     case 'pinch': return action.folk.stall ? `Hold Space:  Pinch a ${action.folk.stall.sells}` : `Hold Space:  Pick ${pocketOf(action.folk.def.name)}`;
     case 'buy': return `Space:  Buy a ${action.stall.sells} for ${action.stall.price} coin${action.stall.price === 1 ? '' : 's'}`;
+    case 'climb': return 'Space:  Climb up the chimney';
     case 'dog': return 'Space:  Call the little dog';
     case 'work': return `Hold Space:  ${action.spot.job.verb}`;
     case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up some ${action.job.fetch!.what}`;

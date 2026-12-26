@@ -39,7 +39,9 @@ Talk to the other children: most are friends and will help. Snitchley tells the 
 
 Escaping leads straight on to the streets. The browser remembers, so the title then offers either level: choose with the left and right arrows.
 
-Ask people for work, from in front. Five jobs pay in coins, one job at a time, and coins buy food at the market stalls. Look for people who seem to need a hand, and ask Mags for tips. When all five are done, go back to the den, up the alley on the left.
+Ask people for work, from in front. Six jobs pay in coins, one job at a time, and coins buy food at the market stalls. Look for people who seem to need a hand, and ask Mags for tips. When all six are done, go back to the den, up the alley on the left, for supper.
+
+One job is up a chimney. Climb with the arrows and hold Space to brush off every sooty patch, then climb out at the top. When dust trickles down, soot is about to follow: move aside, or shelter under a ledge. A hit only slides you down a bit.
 
 Or creep up behind someone and hold Space to pinch what they have. If they notice they shout, and if a constable sees he gives chase. Then hide, or lie low in the den until his cone is no longer orange. If he catches you he takes the stolen coins and some food, but never what you earned.
 
