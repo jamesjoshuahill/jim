@@ -156,6 +156,12 @@ const props: PropDef[] = [
   { kind: 'barrel', x: 31, y: 34.4 },
 ];
 
+/** Mrs Dripping, to anyone who has just been useful near her pies. */
+const HANDS_OFF = {
+  guard: 'cook',
+  lines: ['Now keep your hands off the food until meal time!', 'Ta. And no nibbling before meal time!', 'I have counted those pies. Hands off until meal time!'],
+};
+
 const guards: GuardDef[] = [
   {
     id: 'matron',
@@ -214,6 +220,26 @@ const guards: GuardDef[] = [
     ],
   },
   {
+    id: 'overseer',
+    name: 'Mr Threadgold',
+    look: 'overseer',
+    cone: { range: 5, halfAngle: 0.5 },
+    staff: true,
+    route: [
+      { x: 34.2, y: 16.4, wait: 1.5, face: UP },
+      { x: 28, y: 16.3 },
+      { x: 27.6, y: 14, wait: 1.5, face: DOWN },
+      { x: 27.4, y: 16.4 },
+      { x: 22.2, y: 16.6, wait: 2, face: UP },
+      { x: 27.3, y: 18.2, wait: 1, face: RIGHT },
+    ],
+    caughtLines: [
+      'Time is thread, child, and you are wasting both!',
+      'Caught you! Neat as a stitch!',
+      'Not on my mill floor, you little bobbin!',
+    ],
+  },
+  {
     id: 'porter',
     name: 'Old Clankett',
     look: 'porter',
@@ -237,7 +263,7 @@ const guards: GuardDef[] = [
     id: 'constable',
     name: 'Constable Plumley',
     look: 'constable',
-    cone: { range: 6.5, halfAngle: 0.45 },
+    cone: { range: 7.5, halfAngle: 0.5 },
     staff: false,
     route: [
       { x: 20.5, y: 30.2, wait: 1, face: DOWN },
@@ -346,6 +372,7 @@ const kids: KidDef[] = [
     ],
     role: { friend: false, cone: { range: 4, halfAngle: 0.45 } },
     lines: ['Got any grub? No? Then watch your step.', "Matron gives me toffee for telling, you know."],
+    sneers: ['Aww, look at the little donkey.', 'Mind you do not trip. Oh, please trip.', 'Missed a bit. Ha!', 'Fetch, fetch, good doggy!', 'I would help, but I do not want to.'],
   },
 ];
 
@@ -362,11 +389,11 @@ export const workhouse: LevelDef = {
     { id: 'floors', title: 'Scrub the floors', verb: 'scrub the floor', at: 'stain', seconds: 3.5, pose: 'scrub', pay: 'heel of bread' },
     { id: 'gruel', title: 'Stir the gruel', verb: 'stir the gruel', at: 'cauldron', seconds: 6, pose: 'wash', pay: 'bowl of cold gruel' },
     {
-      id: 'wood', title: 'Firewood for the kitchen', verb: 'stoke the fire', at: 'range', seconds: 2, pose: 'wash', pay: 'baked potato',
+      id: 'wood', title: 'Firewood for the kitchen', verb: 'stoke the fire', at: 'range', seconds: 2, pose: 'wash', pay: 'baked potato', afterwards: HANDS_OFF,
       fetch: { from: 'woodpile', what: 'firewood', hint: 'This goes to the kitchen range.' },
     },
     {
-      id: 'water', title: 'Water from the well', verb: 'fill the sink', at: 'sink', seconds: 2, pose: 'wash', pay: 'rosy apple',
+      id: 'water', title: 'Water from the well', verb: 'fill the sink', at: 'sink', seconds: 2, pose: 'wash', pay: 'rosy apple', afterwards: HANDS_OFF,
       fetch: { from: 'well', what: 'pail of water', hint: 'This goes to the kitchen sink. Heavy!' },
     },
   ],

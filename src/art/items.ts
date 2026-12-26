@@ -105,6 +105,22 @@ export const ITEMS: Record<string, (c: Ctx) => void> = {
   },
 };
 
+/** The key back where it belongs, for the caught dialogue. */
+export function drawKeyOnHook(c: Ctx, w: number, h: number): void {
+  box(c, 0, 0, w, h, 4, fade(c, 0, 0, w, h, '#7a5940', '#4b3527'));
+  for (let i = 1; i < 4; i++) line(c, [6, (h * i) / 4, w - 6, (h * i) / 4 + 1], 'rgba(20,10,6,0.35)', 1.2);
+  oval(c, w / 2, 19, 7, 7, '#a98d4a');
+  oval(c, w / 2 + 2, 78, 14, 34, 'rgba(12,6,6,0.3)');
+  c.save();
+  c.translate(w / 2, 18);
+  c.rotate(Math.PI / 2 + 0.06);
+  c.scale(2.5, 2.5);
+  c.translate(-7, -20);
+  ITEMS.key!(c);
+  c.restore();
+  curve(c, [w / 2, 17], [w / 2 + 1, 31], [w / 2 + 9, 24], '#d8bd74', 4);
+}
+
 /** The street gate, two tiles wide: wrought iron between brick piers. */
 export function drawGate(c: Ctx, open: boolean): void {
   const w = TILE * 2;

@@ -10,7 +10,7 @@ export const FACINGS: readonly Facing[] = ['down', 'up', 'side'];
 /** Standing still, then four steps of a walk (or of a chore). */
 export const FRAMES = 5;
 
-type Hat = 'cap' | 'bigcap' | 'bonnet' | 'mob' | 'cook' | 'topper' | 'helmet' | 'none';
+type Hat = 'cap' | 'bigcap' | 'bonnet' | 'mob' | 'cook' | 'topper' | 'helmet' | 'bowler' | 'none';
 
 interface Style {
   /** Height without a hat. */
@@ -53,6 +53,7 @@ const STYLES: Record<Look, Style> = {
   matron: { tall: 106, shoulders: 12.5, waist: 10.5, head: 9.8, skirt: true, hem: 0.03, coat: '#343847', legs: '#25232a', apron: '#cfc8b8', skin: '#dcae92', hair: '#77747a', hat: 'bonnet' },
   cook: { tall: 98, shoulders: 16.5, waist: 18, head: 10.6, skirt: true, hem: 0.05, coat: '#714b52', legs: '#2c2527', apron: '#d8d0bd', skin: '#a8714e', hair: '#2b201e', hat: 'cook' },
   master: { tall: 104, shoulders: 17, waist: 20.5, head: 11, coat: '#432e38', hem: 0.62, legs: '#37343a', waistcoat: '#7d6a3c', buttons: '#cdb068', skin: '#dea189', hair: '#b7b1a6', beard: 'whiskers', hat: 'topper' },
+  overseer: { tall: 107, shoulders: 13, waist: 11.5, head: 9.8, coat: '#5a5a4e', hem: 0.72, legs: '#2f2c30', waistcoat: '#6d3b36', buttons: '#cdb068', skin: '#e0b79c', hair: '#6b3f22', beard: 'moustache', hat: 'bowler' },
   porter: { tall: 100, shoulders: 14, waist: 13, head: 10, coat: '#4f4c36', hem: 0.5, legs: '#39312d', scarf: '#6b3a30', skin: '#c99a7b', hair: '#98938a', beard: 'beard', hat: 'cap', hatColour: '#3b352f' },
   constable: { tall: 110, shoulders: 15.5, waist: 13.5, head: 10, coat: '#24304a', hem: 0.56, legs: '#1c2233', buttons: '#c5ccd8', skin: '#7b5038', hair: '#1c1718', beard: 'moustache', hat: 'helmet' },
 };
@@ -327,6 +328,15 @@ function hat(c: Ctx, s: Style, facing: Facing): void {
       c.fillStyle = '#4d2a2a';
       c.fillRect(-r * 0.9, -r * 1.2, r * 1.8, r * 0.3);
       break;
+    case 'bowler':
+      c.beginPath();
+      c.ellipse(0, -r * 0.78, r * 0.98, r * 1.05, 0, Math.PI, 0);
+      c.closePath();
+      c.fillStyle = fade(c, -r, 0, r, 0, '#2b2522', '#544a44', '#241f1d', '#141110');
+      c.fill();
+      oval(c, side ? r * 0.08 : 0, -r * 0.76, r * 1.42, r * 0.28, '#1d1917');
+      line(c, [-r * 0.94, -r * 0.94, r * 0.94, -r * 0.94], '#6d3b36', 2.4);
+      break;
     case 'helmet':
       c.beginPath();
       c.moveTo(-r * 1.08, -r * 0.62);
@@ -398,5 +408,28 @@ function mending(c: Ctx, s: Style, chore: number): void {
   c.translate(6, -57);
   c.rotate(0.12);
   head(c, s, 'side', false);
+  c.restore();
+}
+
+/** A framed portrait, head and shoulders, for the moment of doom. */
+export function drawBust(c: Ctx, look: Look, w: number, h: number): void {
+  const s = STYLES[look];
+  box(c, 0, 0, w, h, 4, fade(c, 0, 0, w, h, '#8a6a3c', '#5c4424', '#9c7a46'));
+  box(c, 7, 7, w - 14, h - 14, 2, '#241a15');
+  c.save();
+  c.beginPath();
+  c.rect(10, 10, w - 20, h - 20);
+  c.clip();
+  const g = c.createRadialGradient(w / 2, h * 0.42, 8, w / 2, h * 0.42, h * 0.75);
+  g.addColorStop(0, '#8b7a58');
+  g.addColorStop(1, '#2c231d');
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  // Tall hats need more headroom.
+  const zoom = 3.3;
+  const crown = s.tall + s.head * (s.hat === 'topper' || s.hat === 'cook' || s.hat === 'helmet' ? 1.25 : 0.5);
+  c.scale(zoom, zoom);
+  c.translate(w / 2 / zoom - PERSON.width / 2, 17 / zoom - PERSON.feetY + crown);
+  drawPerson(c, look, 'down', 0);
   c.restore();
 }

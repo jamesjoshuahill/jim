@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { paintGround, paintLight } from '../art/ground.ts';
-import { ITEMS, drawGate } from '../art/items.ts';
-import { FACINGS, FRAMES, LOOKS, PERSON, type Pose, drawPerson } from '../art/people.ts';
+import { ITEMS, drawGate, drawKeyOnHook } from '../art/items.ts';
+import { FACINGS, FRAMES, LOOKS, PERSON, type Pose, drawBust, drawPerson } from '../art/people.ts';
 import { paintMended, paintProp, propBounds } from '../art/props.ts';
 import { type Ctx, DETAIL, TILE } from '../art/shapes.ts';
 import { workhouse } from '../sim/levels/workhouse.ts';
@@ -9,6 +9,8 @@ import { Place } from '../sim/place.ts';
 
 export const personKey = (look: string, facing: string, frame: number, pose: Pose = 'stand'): string =>
   `${look}-${pose === 'stand' ? facing : pose}-${frame}`;
+export const bustKey = (look: string): string => `bust-${look}`;
+export const BUST = { width: 160, height: 190 } as const;
 export const mapKey = (levelId: string): string => `map-${levelId}`;
 export const lightKey = (levelId: string): string => `light-${levelId}`;
 export const propKey = (levelId: string, index: number): string => `prop-${levelId}-${index}`;
@@ -33,6 +35,8 @@ export class BootScene extends Phaser.Scene {
     for (const kid of workhouse.kids) {
       if (kid.pose) this.drawFrames(kid.look, kid.pose === 'wash' ? 'up' : 'down', kid.pose);
     }
+    for (const { look } of workhouse.guards) this.draw(bustKey(look), BUST.width, BUST.height, 2, (c) => drawBust(c, look, BUST.width, BUST.height));
+    this.draw('key-on-hook', 96, 128, 2, (c) => drawKeyOnHook(c, 96, 128));
     this.draw('child-big', PERSON.width * 3.6, PERSON.height * 3.6, DETAIL, (c) => {
       c.scale(3.6, 3.6);
       drawPerson(c, 'child', 'down', 0);

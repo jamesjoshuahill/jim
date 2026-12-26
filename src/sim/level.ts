@@ -1,7 +1,7 @@
 import type { Vec } from './geometry.ts';
 import type { PropDef, PropKind } from './props.ts';
 
-export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable';
+export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable' | 'overseer';
 export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully';
 
 export interface Cone {
@@ -51,6 +51,8 @@ export interface KidDef {
   role: { friend: true; favour: Favour } | { friend: false; cone: Cone };
   /** What they say, in turn. */
   lines: readonly string[];
+  /** Said to anyone passing by with their arms full. */
+  sneers?: readonly string[];
   /** Whispers a warning when this guard comes near. */
   warnsAbout?: string;
 }
@@ -71,6 +73,8 @@ export interface JobDef {
   fetch?: { from: PropKind; what: string; hint: string };
   pose: 'scrub' | 'wash' | 'mend';
   pay: string;
+  /** Someone with something to say when it is done, if they are about. */
+  afterwards?: { guard: string; lines: readonly string[] };
 }
 
 export interface FoodDef extends Vec {

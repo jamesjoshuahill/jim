@@ -37,8 +37,11 @@ const KEYS = {
 
 type Keys = Record<keyof typeof KEYS, Phaser.Input.Keyboard.Key>;
 
-const HURRY = ['Hurry up!', 'Faster, child!', 'Put your back into it!', 'My granny works quicker!', 'Work harder!', 'Chop chop!', 'Is that all you have done?'];
-const IDLE = ['That will not do itself!', 'Did I say you could stop?', 'Get on with it!', 'No dawdling!'];
+const NAGS = {
+  work: ['Hurry up!', 'Faster, child!', 'Put your back into it!', 'My granny works quicker!', 'Work harder!', 'Chop chop!', 'Is that all you have done?'],
+  idle: ['That will not do itself!', 'Did I say you could stop?', 'Get on with it!', 'No dawdling!'],
+  running: ['No running!', 'Walk, child, walk!', 'This is not a racecourse!'],
+} as const;
 
 interface Bubble {
   text: Phaser.GameObjects.Text;
@@ -63,6 +66,7 @@ export class PlayScene extends Phaser.Scene {
   private foodPics!: Map<string, Phaser.GameObjects.Image>;
   private droppedPics!: Map<number, Phaser.GameObjects.Image>;
   private bubbles: Bubble[] = [];
+  private busy!: Phaser.GameObjects.Text;
   private propPics!: Phaser.GameObjects.Image[];
   private bundle!: Phaser.GameObjects.Image;
   private calm = 0;
@@ -107,6 +111,8 @@ export class PlayScene extends Phaser.Scene {
     this.bundle = this.add.image(0, 0, 'firewood').setScale(1 / 3).setVisible(false);
     this.eyes = this.add.image(0, 0, 'eyes').setScale(0.9 / 3).setVisible(false).setDepth(80_000);
     this.people = new Map([...this.world.guards, ...this.world.kids].map((p) => [p, this.personPic(p.def.look)]));
+    this.busy = label(this, 0, 0, 'Hard at work', 14, { color: '#e4ecc9', backgroundColor: '#3f5230', padding: { x: 7, y: 3 } })
+      .setOrigin(0.5, 0).setDepth(90_001);
     this.lanterns = new Map(this.world.guards.filter((g) => g.def.look === 'porter' || g.def.look === 'constable')
       .map((g) => [g, this.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6).setDepth(50_002)]));
 
@@ -202,15 +208,15 @@ export class PlayScene extends Phaser.Scene {
     this.game.events.emit('sim', event);
     const child = (): Vec => this.world.player.pos;
     if ('guard' in event && event.type !== 'caught') {
-      const lines = event.type === 'nags' ? (event.idle ? IDLE : HURRY) : SAYINGS[event.type];
-      if (lines) this.say(Phaser.Utils.Array.GetRandom([...lines]), () => event.guard.pos, 1.7);
+      const lines = event.type === 'nags' ? NAGS[event.about] : event.type === 'remarks' ? [event.line] : SAYINGS[event.type];
+      if (lines) this.say(Phaser.Utils.Array.GetRandom([...lines]), () => event.guard.pos, event.type === 'remarks' ? 3.2 : 1.7);
     }
     if ('kid' in event) {
       const { kid } = event;
       const { role } = kid.def;
       const shout = role.friend && role.favour.kind === 'racket' ? role.favour.shout : '';
-      const line = event.type === 'kidSays' ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...SAYINGS[event.type] ?? ['...']]);
-      this.say(line, () => kid.pos, event.type === 'kidSays' ? 1.6 + line.length * 0.045 : 2);
+      const line = 'line' in event ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...SAYINGS[event.type] ?? ['...']]);
+      this.say(line, () => kid.pos, 'line' in event ? 1.6 + line.length * 0.045 : 2);
     }
     switch (event.type) {
       case 'kidSays':
@@ -224,6 +230,7 @@ export class PlayScene extends Phaser.Scene {
         sound.clatter();
         this.ring(event.kid.pos, TUNING.racketNoise);
         break;
+      case 'sneers':
       case 'bullySaw':
         sound.taunt();
         break;
@@ -233,6 +240,7 @@ export class PlayScene extends Phaser.Scene {
       case 'noticed':
       case 'heard':
       case 'nags':
+      case 'remarks':
       case 'missesKey':
         sound.huh();
         break;
@@ -357,6 +365,7 @@ export class PlayScene extends Phaser.Scene {
 
   private updateBubbles(delta: number): void {
     const view = this.cameras.main.worldView;
+    const placed: Phaser.GameObjects.Text[] = [];
     this.bubbles = this.bubbles.filter((b) => {
       b.left -= delta;
       if (b.left <= 0) {
@@ -367,8 +376,20 @@ export class PlayScene extends Phaser.Scene {
       const half = b.text.width / 2 + 8;
       const onScreen = view.contains(x, y);
       b.text.setPosition(onScreen ? Phaser.Math.Clamp(x, view.left + half, view.right - half) : x, y - 122);
+      this.makeRoom(b.text, placed, view.top + 70);
+      placed.push(b.text);
       return true;
     });
+  }
+
+  /** Moves a bubble clear of the others: above them, or below if that would run under the HUD. */
+  private makeRoom(text: Phaser.GameObjects.Text, others: readonly Phaser.GameObjects.Text[], top: number): void {
+    for (const other of others) {
+      const apart = Math.abs(text.x - other.x) >= (text.width + other.width) / 2 || Math.abs(text.y - other.y) >= text.height;
+      if (apart) continue;
+      const above = other.y - other.height - 3;
+      text.y = above - text.height > top ? above : other.y + text.height + 3;
+    }
   }
 
   // --- drawing ------------------------------------------------------------
@@ -446,7 +467,16 @@ export class PlayScene extends Phaser.Scene {
       if (kid.suspicion > 0) doubt(kid, kid.suspicion);
     }
     this.drawProgress();
+    this.showSafety();
     this.markInteraction();
+  }
+
+  /** A tag at the player's feet while nobody minds them, fading as that wears off. */
+  private showSafety(): void {
+    const { world, busy } = this;
+    const { x, y } = px(world.player.pos);
+    busy.setPosition(x, y + 20).setAlpha(Math.min(1, world.safeness))
+      .setVisible(world.safe && !world.outside && world.phase === 'playing' && !world.guards.some((g) => g.mode === 'chase'));
   }
 
   /** How far along the chore is, just over the player's head. */

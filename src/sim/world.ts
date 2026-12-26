@@ -43,6 +43,8 @@ export const TUNING = {
   /** How long Mr Grubbins yawns and blinks after the key goes, seeing nothing. */
   wakingTime: 3,
   nagEvery: 5,
+  sneerEvery: 9,
+  sneerDistance: 3.2,
   caneCosts: 30,
   /** Nobody is ever sent to bed more worn out than this. */
   energyAfterCane: 20,
@@ -105,6 +107,7 @@ export interface Kid extends Walker {
   /** Seconds until they will do their trick again. */
   rest: number;
   linesSaid: number;
+  sneerIn: number;
   favourDone: boolean;
   /** Where the bully saw you. */
   sawAt: Vec | null;
@@ -147,7 +150,8 @@ export interface DroppedFood {
 
 export type GameEvent =
   | { type: 'noticed' | 'spotted' | 'lostYou' | 'heard' | 'wokeUp' | 'dozedOff' | 'munching' | 'thief' | 'missesKey'; guard: Guard }
-  | { type: 'nags'; guard: Guard; idle: boolean }
+  | { type: 'nags'; guard: Guard; about: 'work' | 'idle' | 'running' }
+  | { type: 'remarks'; guard: Guard; line: string }
   | { type: 'hid' | 'unhid' | 'gotKey' | 'gateLocked' | 'gateOpened' | 'emptyPockets' | 'raspberry' | 'respawned' | 'won' | 'full' | 'hungry' }
   | { type: 'ate'; name: string }
   | { type: 'fetched'; job: JobDef }
@@ -158,6 +162,7 @@ export type GameEvent =
   | { type: 'threw'; food: DroppedFood; from: Vec }
   | { type: 'bell'; at: Vec }
   | { type: 'kidSays'; kid: Kid; line: string }
+  | { type: 'sneers'; kid: Kid; line: string }
   | { type: 'racket' | 'warned' | 'bullySaw' | 'bullyTold' | 'bribed'; kid: Kid }
   | { type: 'caught'; guard: Guard; line: string; punishment: Punishment | null };
 
@@ -185,6 +190,8 @@ export class World {
   working: JobSpot | null = null;
   /** Hard at work, as far as the staff and the bully can tell. No help once a chase is on. */
   safe = false;
+  /** 1 while hard at work, fading to 0 in the moments after a chore is done. */
+  safeness = 0;
   private safeFor = 0;
   phase: Phase = 'playing';
   time = 0;
@@ -247,6 +254,7 @@ export class World {
       timer: 0,
       rest: 0,
       linesSaid: 0,
+      sneerIn: 0,
       favourDone: false,
       sawAt: null,
     }));
@@ -274,7 +282,8 @@ export class World {
     if (input.eat) this.eat();
     this.safeFor = Math.max(0, this.safeFor - dt);
     this.work(input, dt);
-    this.safe = this.looksBusy();
+    this.safeness = this.looksBusy() ? 1 : this.safeFor / TUNING.safeAfterChore;
+    this.safe = this.safeness > 0;
     this.getHungrier(dt);
     this.movePlayer(input, dt);
 
@@ -451,7 +460,7 @@ export class World {
   /** At a chore, just finished one, or fetching something for one. */
   private looksBusy(): boolean {
     const { pos, carrying } = this.player;
-    if (this.safeFor > 0 || this.interaction()?.kind === 'work') return true;
+    if (this.interaction()?.kind === 'work') return true;
     return carrying !== null
       && !this.level.offLimits.some((r) => pos.x >= r.x && pos.x < r.x + r.w && pos.y >= r.y && pos.y < r.y + r.h);
   }
@@ -474,12 +483,21 @@ export class World {
     this.safeFor = TUNING.safeAfterChore;
     if (spot.job.fetch) player.carrying = null;
     this.events.push({ type: 'spotDone', spot });
+    this.hearAbout(spot.job);
     if (this.spots.some((s) => s.job === spot.job && !s.done)) return;
     player.food.push(spot.job.pay);
     this.events.push({ type: 'jobDone', job: spot.job, pay: spot.job.pay });
     if (this.spots.some((s) => !s.done)) return;
     player.food.push(this.level.allJobsPay);
     this.events.push({ type: 'allJobsDone', pay: this.level.allJobsPay });
+  }
+
+  private hearAbout({ afterwards }: JobDef): void {
+    const guard = this.guards.find((g) => g.def.id === afterwards?.guard);
+    if (!guard || !afterwards || dist(guard.pos, this.player.pos) > 14 || ['asleep', 'chase', 'munch'].includes(guard.mode)) return;
+    guard.nagIn = TUNING.nagEvery;
+    const done = this.spots.filter((s) => s.done && s.job.afterwards).length;
+    this.events.push({ type: 'remarks', guard, line: afterwards.lines[(done - 1) % afterwards.lines.length]! });
   }
 
   private throwFood(): void {
@@ -526,18 +544,27 @@ export class World {
       this.stepNoise -= dt;
       if (this.stepNoise <= 0) {
         this.stepNoise = TUNING.runNoiseEvery;
-        this.makeNoise(player.pos, TUNING.runNoise);
+        this.makeNoise(player.pos, TUNING.runNoise, true);
       }
     }
   }
 
   // --- the grown-ups ----------------------------------------------------
 
-  private makeNoise(at: Vec, radius: number): void {
+  private makeNoise(at: Vec, radius: number, footsteps = false): void {
     for (const guard of this.guards) {
       const reach = this.place.clearView(guard.pos, at) ? radius : radius * TUNING.muffled;
-      if (dist(guard.pos, at) <= reach) this.lure(guard, at);
+      if (dist(guard.pos, at) > reach) continue;
+      // Someone hurrying about their chores gets told off, not followed.
+      if (footsteps && this.safe && guard.def.staff && guard.mode !== 'asleep') this.tellOff(guard);
+      else this.lure(guard, at);
     }
+  }
+
+  private tellOff(guard: Guard): void {
+    if (guard.nagIn > 0 || guard.mode === 'chase' || guard.mode === 'munch' || guard.mode === 'waking') return;
+    guard.nagIn = TUNING.nagEvery;
+    this.events.push({ type: 'nags', guard, about: 'running' });
   }
 
   private lure(guard: Guard, at: Vec): void {
@@ -615,7 +642,7 @@ export class World {
     if (guard.nagIn > 0 || !guard.def.staff || guard.mode === 'munch' || guard.mode === 'waking') return;
     if (!this.safe || (!busy && this.interaction()?.kind !== 'work') || !this.inView(guard, guard.def.cone)) return;
     guard.nagIn = TUNING.nagEvery;
-    this.events.push({ type: 'nags', guard, idle: !busy });
+    this.events.push({ type: 'nags', guard, about: busy ? 'work' : 'idle' });
   }
 
   /** Any of the staff who sees something being pinched gives chase, chores or no chores. */
@@ -803,6 +830,7 @@ export class World {
       }
       return;
     }
+    this.sneer(kid, dt);
     // He knows you're about, but he hasn't anything new to tell yet.
     if (kid.rest === 0 && !this.player.hiddenIn && !this.safe && this.grace === 0 && this.inView(kid, cone)) {
       kid.suspicion += dt / TUNING.noticeFar;
@@ -818,6 +846,15 @@ export class World {
     }
     kid.suspicion = Math.max(0, kid.suspicion - TUNING.calmPerSecond * dt);
     this.stroll(kid, dt);
+  }
+
+  private sneer(kid: Kid, dt: number): void {
+    kid.sneerIn = Math.max(0, kid.sneerIn - dt);
+    const { sneers } = kid.def;
+    const { pos, carrying } = this.player;
+    if (!sneers || !carrying || kid.sneerIn > 0 || dist(kid.pos, pos) > TUNING.sneerDistance || !this.place.clearView(kid.pos, pos)) return;
+    kid.sneerIn = TUNING.sneerEvery;
+    this.events.push({ type: 'sneers', kid, line: sneers[kid.linesSaid++ % sneers.length]! });
   }
 
   private goBackToLoafing(kid: Kid): void {
@@ -859,6 +896,7 @@ export class World {
     this.player.moving = false;
     this.working = null;
     this.safe = false;
+    this.safeness = 0;
     this.safeFor = 0;
     this.player.carrying = null;
     this.punishedInside = guard.def.staff;

@@ -3,6 +3,7 @@ import { TILE } from '../art/shapes.ts';
 import { hungerWord } from '../sim/hunger.ts';
 import { objective, rankFor } from '../sim/story.ts';
 import type { GameEvent, Interaction, Punishment } from '../sim/world.ts';
+import { bustKey } from './BootScene.ts';
 import type { PlayScene } from './PlayScene.ts';
 import { DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
@@ -16,7 +17,6 @@ export class HudScene extends Phaser.Scene {
   private pocketNote!: Phaser.GameObjects.Text;
   private pocketsShown = '';
   private chores: Phaser.GameObjects.Text[] = [];
-  private busy!: Phaser.GameObjects.Text;
   private choreList!: Phaser.GameObjects.Container;
   private tummy!: Phaser.GameObjects.Text;
   private bars!: Phaser.GameObjects.Graphics;
@@ -52,8 +52,6 @@ export class HudScene extends Phaser.Scene {
       label(this, 34, 78, 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
       ...this.chores,
     ]);
-    this.busy = label(this, VIEW.width / 2 + 110, 78, 'Hard at work: nobody minds you', 17,
-      { color: '#e4ecc9', backgroundColor: '#3f5230', padding: { x: 10, y: 5 } }).setOrigin(0.5, 0);
     this.prompt = label(this, VIEW.width / 2, VIEW.height - 74, '', 25,
       { color: DARK, backgroundColor: GOLD, padding: { x: 16, y: 8 }, fontStyle: 'bold' }).setOrigin(0.5);
     this.arrow = this.add.triangle(0, 0, 0, 0, 0, 16, 17, 8, 0xdcb765, 0.9).setStrokeStyle(1.5, 0x241c1c);
@@ -78,8 +76,6 @@ export class HudScene extends Phaser.Scene {
     const action = world.phase === 'playing' ? world.interaction() : null;
     this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey, player.food.at(-1)) : '');
 
-    const chased = world.guards.some((g) => g.mode === 'chase');
-    this.busy.setVisible(world.safe && !chased && !world.outside && !this.overlay);
     this.showBars();
 
     // An arrow orbiting the player, pointing at the goal.
@@ -106,9 +102,9 @@ export class HudScene extends Phaser.Scene {
     const { bars } = this;
     this.tummy.setText(`Tummy:  ${hungerWord(player.energy)}`);
     const colour = player.energy < 25 ? 0xb8452f : player.energy < 50 ? 0xd08a34 : 0x7f9a4c;
-    const x = VIEW.width - 176;
-    bars.clear().fillStyle(0x3a302a, 1).fillRoundedRect(x, 81, 144, 14, 4);
-    bars.fillStyle(colour, 1).fillRoundedRect(x, 81, Math.max(8, player.energy * 1.44), 14, 4);
+    const x = VIEW.width - 150;
+    bars.clear().fillStyle(0x3a302a, 1).fillRoundedRect(x, 81, 118, 14, 4);
+    bars.fillStyle(colour, 1).fillRoundedRect(x, 81, Math.max(8, player.energy * 1.18), 14, 4);
 
     this.choreList.setVisible(!this.play.world.outside);
     level.jobs.forEach((job, i) => {
@@ -122,7 +118,8 @@ export class HudScene extends Phaser.Scene {
   private onSim(event: GameEvent): void {
     if (event.type === 'caught') {
       this.showOverlay('Caught!', `“${event.line}”\n${event.guard.def.name}\n\n${consequences(event.punishment)}`,
-        event.punishment ? 'Marched back to bed...' : 'Marched back to the gate...');
+        event.punishment ? 'Marched back to bed...' : 'Marched back to the gate...',
+        { bust: event.guard.def.look, key: event.punishment?.lostKey ?? false });
     } else if (event.type === 'respawned') {
       this.clearOverlay();
     } else if (event.type === 'won') {
@@ -166,20 +163,29 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  private showOverlay(title: string, body: string, foot: string): void {
+  /** `caught` adds a portrait of whoever did it, and the key if they took it back. */
+  private showOverlay(title: string, body: string, foot: string, caught?: { bust: string; key: boolean }): void {
     this.clearOverlay();
     const cx = VIEW.width / 2;
     const cy = VIEW.height / 2;
-    const text = label(this, cx, cy - 60, body, 25, { align: 'center', wordWrap: { width: 760 }, lineSpacing: 6 }).setOrigin(0.5, 0);
-    const h = text.height + 240;
+    const left = cx - 410 + (caught ? 205 : 0);
+    const right = cx + 410 - (caught?.key ? 135 : 0);
+    const middle = (left + right) / 2;
+    const text = label(this, middle, cy - 60, body, caught ? 22 : 25, { align: 'center', wordWrap: { width: right - left - 40 }, lineSpacing: 6 }).setOrigin(0.5, 0);
+    const h = Math.max(text.height + 200, caught ? 330 : 0);
     const top = cy - 170;
     this.overlay = this.add.container(0, 0, [
       this.add.rectangle(cx, cy, VIEW.width, VIEW.height, 0x0d0a14, 0.6),
       panel(this, cx - 410, top, 820, h, 0.96),
-      label(this, cx, top + 60, title, 62, { color: GOLD, fontStyle: 'bold italic' }).setOrigin(0.5),
+      label(this, middle, top + 60, title, 62, { color: GOLD, fontStyle: 'bold italic' }).setOrigin(0.5),
       text,
-      label(this, cx, top + h - 40, foot, 23, { color: GOLD }).setOrigin(0.5),
+      label(this, middle, top + h - 36, foot, 23, { color: GOLD }).setOrigin(0.5),
     ]);
+    if (!caught) return;
+    this.overlay.add(this.add.image(cx - 298, top + h / 2, bustKey(caught.bust)).setScale(1 / 2));
+    if (!caught.key) return;
+    const key = this.add.image(cx + 338, top + h / 2 - 64, 'key-on-hook').setOrigin(0.5, 0).setScale(1 / 2);
+    this.overlay.add(key);
   }
 
   private clearOverlay(): void {

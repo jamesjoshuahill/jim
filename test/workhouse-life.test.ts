@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { pace } from '../src/sim/hunger.ts';
 import type { JobDef } from '../src/sim/level.ts';
 import { type GameEvent, TUNING, World } from '../src/sim/world.ts';
-import { DT, guardDef, level, run, types } from './helpers.ts';
+import { DT, guardDef, kidDef, level, run, types } from './helpers.ts';
 
 const hall = ['############', '#..........#', '#..........#', '#..........#', '#####GG#####', '#----------#', '############'];
 const watcher = (staff: boolean) => guardDef({ staff, route: [{ x: 1.5, y: 1.5, wait: 1e9, face: 0 }] });
@@ -110,8 +110,8 @@ test('taking the key wakes its keeper, who then paces about until it is back', (
 test('grown-ups tell a working child to hurry up, again and again', () => {
   const w = new World(level(hall, { start: { x: 5, y: 1.5 }, props: [{ kind: 'stain', x: 5.5, y: 1.5 }], jobs: [{ ...scrub, seconds: 60 }], guards: [watcher(true)] }));
   const nags = run(w, 12, { hold: true }).filter((e) => e.type === 'nags');
-  assert.ok(nags.length >= 2 && nags.every((e) => !e.idle));
-  assert.ok(run(w, 6).some((e) => e.type === 'nags' && e.idle), 'and louder when they stop');
+  assert.ok(nags.length >= 2 && nags.every((e) => e.about === 'work'));
+  assert.ok(run(w, 6).some((e) => e.type === 'nags' && e.about === 'idle'), 'and louder when they stop');
 });
 
 test('firewood has to be fetched before the fire can be stoked', () => {
@@ -140,4 +140,46 @@ test('a chore does not save anyone who is already being chased', () => {
   while (w.guards[0]!.mode !== 'chase') run(w, DT);
   w.player.pos = { x: 7, y: 2.6 };
   assert.ok(types(run(w, 5, { hold: true })).includes('caught'));
+});
+
+test('running with firewood gets you told off, not followed about', () => {
+  const w = new World(level(hall, { start: { x: 6, y: 2.5 }, guards: [guardDef({ route: [{ x: 3, y: 1.5, wait: 1e9, face: 0 }] })] }));
+  w.player.carrying = 'firewood';
+  const events = [...run(w, 1, { dx: 1, run: true }), ...run(w, 0.8, { dx: -1, run: true })];
+  assert.ok(!types(events).includes('heard'), 'nobody comes after a child who is hard at work');
+  assert.ok(events.some((e) => e.type === 'nags' && e.about === 'running'));
+});
+
+test('noises made on purpose still bring people, chores or not', () => {
+  const w = new World(level(hall, { start: { x: 6, y: 2.5 }, guards: [guardDef({ route: [{ x: 3, y: 1.5, wait: 1e9, face: Math.PI }] })] }));
+  w.player.carrying = 'firewood';
+  assert.ok(types(run(w, DT, { raspberry: true })).includes('heard'));
+});
+
+test('safety fades over the few seconds after a chore', () => {
+  const w = new World(level(hall, { start: { x: 5, y: 1.5 }, props: [{ kind: 'stain', x: 5.5, y: 1.5 }], jobs: [scrub] }));
+  while (!w.spots[0]!.done) run(w, DT, { hold: true });
+  const early = w.safeness;
+  run(w, TUNING.safeAfterChore / 2);
+  assert.ok(early > 0.9 && w.safeness > 0.4 && w.safeness < 0.6);
+  run(w, TUNING.safeAfterChore / 2 + 0.1);
+  assert.equal(w.safe, false);
+});
+
+test('the bully sneers at anyone carrying something, but does not tell', () => {
+  const bully = kidDef({ look: 'bully', route: [{ x: 7, y: 1.5, face: Math.PI }], role: { friend: false, cone: { range: 4, halfAngle: 0.5 } }, sneers: ['Ha!'] });
+  const w = new World(level(hall, { start: { x: 5, y: 1.5 }, kids: [bully] }));
+  assert.ok(!types(run(w, 0.2)).includes('sneers'));
+  w.player.carrying = 'pail of water';
+  const seen = types(run(w, 4));
+  assert.equal(seen.filter((t) => t === 'sneers').length, 1);
+  assert.ok(!seen.includes('bullySaw'));
+});
+
+test('the cook has something to say when a chore for her kitchen is done', () => {
+  const stoke: JobDef = { ...scrub, at: 'range', fetch: { from: 'woodpile', what: 'firewood', hint: '' }, afterwards: { guard: 'cook', lines: ['Hands off!'] } };
+  const cook = guardDef({ id: 'cook', route: [{ x: 9, y: 1.5, wait: 1e9, face: 0 }] });
+  const w = new World(level(hall, { start: { x: 3, y: 2.2 }, props: [{ kind: 'range', x: 3, y: 1.4 }], jobs: [stoke], guards: [cook] }));
+  w.player.carrying = 'firewood';
+  assert.ok(run(w, 3, { hold: true }).some((e) => e.type === 'remarks' && e.line === 'Hands off!'));
 });
