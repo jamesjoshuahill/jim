@@ -305,7 +305,7 @@ const jobs: JobDef[] = [
   { id: 'brass', title: 'Polish the brass', verb: 'polish the brass', at: 'brass', seconds: 4, pose: 'wash' },
   {
     id: 'table', title: 'Set the table', verb: 'set the table', at: 'banquet', seconds: 1, pose: 'wash',
-    game: { places: 2, drawing: { fork: 'left', knife: 'right', spoon: 'above', glass: 'corner' } },
+    game: { places: 2, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } },
   },
 ];
 

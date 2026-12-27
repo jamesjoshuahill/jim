@@ -11,7 +11,7 @@ export const SPOTS: Readonly<Record<Spot, Vec>> = {
   farLeft: { x: -1.6, y: 0 },
   left: { x: -1.05, y: 0 },
   above: { x: 0, y: -1.05 },
-  corner: { x: 1.1, y: -0.95 },
+  corner: { x: 1.6, y: -1.05 },
   right: { x: 1.05, y: 0.1 },
   farRight: { x: 1.6, y: 0.1 },
 };

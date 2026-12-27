@@ -5,7 +5,7 @@ import { house } from '../src/sim/levels/house.ts';
 import { PIECES, SPOTS, TABLE, Table, type TableDef } from '../src/sim/table.ts';
 import { DT, setTable } from './helpers.ts';
 
-const def: TableDef = { places: 2, drawing: { fork: 'left', knife: 'right', spoon: 'above', glass: 'corner' } };
+const def: TableDef = { places: 2, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } };
 const still = { dx: 0, dy: 0, drop: false };
 
 test('the right thing in the right place stays there', () => {

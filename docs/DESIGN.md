@@ -69,6 +69,7 @@ These came from the user, mostly after playing. Ask before changing one.
 
 - The next level is the posh house. Oliver starts as milk boy at the back door and works four days, with a verdict from the butler each bedtime.
 - A good day means promotion, with better jobs and more pay. A bad day means going down a rank.
+- At table the fork goes on the left, and the spoon on the right between the plate and the knife.
 - Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.

@@ -236,7 +236,7 @@ test('the rival tells only the butler, and only about rooms that are not allowed
 test('a small game is played instead of holding Space, and finishes the job when it is won', () => {
   const l = larder();
   const [scrub] = l.jobs;
-  const w = new World({ ...l, jobs: [{ ...scrub!, game: { places: 1, drawing: { fork: 'left', knife: 'right', spoon: 'above', glass: 'corner' } } }] });
+  const w = new World({ ...l, jobs: [{ ...scrub!, game: { places: 1, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } } }] });
   w.player.pos = { x: 5, y: 2.9 };
   const events = run(w, 2, { interact: true, hold: true });
   assert.deepEqual(types(events), ['playGame']);

@@ -87,8 +87,10 @@ function banquet(c: Ctx, b: Block, seed: number, set: boolean): void {
         oval(c, x, y, 13, 8, '#fbf8f0');
         oval(c, x, y, 9, 5.4, '#e2dccd');
         line(c, [x - 18, y - 5, x - 18, y + 6], '#a9a9b2', 1.8);
-        line(c, [x + 18, y - 5, x + 18, y + 6], '#a9a9b2', 1.8);
-        oval(c, x + 15, y - 9, 3, 3, 'rgba(170,200,215,0.9)');
+        line(c, [x + 17, y - 3, x + 17, y + 6], '#a9a9b2', 1.4);
+        oval(c, x + 17, y - 4, 1.8, 2.6, '#a9a9b2');
+        line(c, [x + 22, y - 5, x + 22, y + 6], '#a9a9b2', 1.8);
+        oval(c, x + 22, y - 10, 3, 3, 'rgba(170,200,215,0.9)');
       }
     }
   });
