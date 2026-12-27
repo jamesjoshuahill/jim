@@ -1,8 +1,9 @@
 import type { Vec } from './geometry.ts';
 import type { PropDef, PropKind } from './props.ts';
+import type { TableDef } from './table.ts';
 
-export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable' | 'overseer' | 'beanpole';
-export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully' | 'mags' | 'jem' | 'sprat';
+export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable' | 'overseer' | 'beanpole' | 'butler' | 'housekeeper' | 'housecook';
+export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully' | 'mags' | 'jem' | 'sprat' | 'dilly' | 'bert' | 'sneed';
 export type FolkLook =
   | 'loveday' | 'inkpen' | 'buttons' | 'brisket' | 'puddleby' | 'flue' | 'barnacle'
   | 'quill' | 'tansy' | 'fipps' | 'plume' | 'posy' | 'wheeze' | 'crumb' | 'spud' | 'pippin';
@@ -63,6 +64,10 @@ export interface KidDef {
   sneers?: readonly string[];
   /** Whispers a warning when this guard comes near. */
   warnsAbout?: string;
+  /** The guard a teller of tales always runs to. Otherwise it is whichever of the staff is nearest. */
+  tells?: string;
+  /** What a teller of tales shouts when he sees you, when he has told, and when he is bought off. */
+  tales?: { saw: readonly string[]; told: readonly string[]; bribed: readonly string[] };
 }
 
 /**
@@ -82,6 +87,8 @@ export interface JobDef {
   pose: 'scrub' | 'wash' | 'mend' | 'beat';
   /** Food. Left out on the streets, where jobs pay in coins. */
   pay?: string;
+  /** A small game, played in its own scene, instead of holding Space. */
+  game?: TableDef;
   /** Someone with something to say when it is done, if they are about. */
   afterwards?: { guard: string; lines: readonly string[] };
 }
@@ -154,6 +161,43 @@ export interface StreetDef {
   crust: string;
 }
 
+// --- Larkspur House -----------------------------------------------------------
+
+export interface Rect extends Vec {
+  w: number;
+  h: number;
+}
+
+export interface RoomDef extends Rect {
+  id: string;
+  /** As the butler writes it in his book: "the library". */
+  name: string;
+}
+
+/** What a servant of one rank does all day. */
+export interface DayDef {
+  /** Ids of the chores in `jobs`. They are done wherever the rank is allowed. */
+  jobs: readonly string[];
+  /** Ids of the rooms this rank may be in. Stairs and doorways are always allowed. */
+  rooms: readonly string[];
+  /** Coins for a good day. */
+  pay: number;
+  /** Oliver's first words of the day. */
+  hello: string;
+}
+
+export interface HouseDef {
+  /** From the bottom up. There may be ranks that have no day built yet. */
+  ranks: readonly string[];
+  /** One for each rank, from the bottom up. */
+  days: readonly DayDef[];
+  rooms: readonly RoomDef[];
+  /** Beside Oliver's bed, where every day but the first begins. */
+  wakeAt: Vec;
+  /** Where he is marched to when he is caught. */
+  sentTo: Vec;
+}
+
 /** Everything that makes one place playable. Later phases add more of these. */
 export interface LevelDef {
   id: string;
@@ -170,9 +214,11 @@ export interface LevelDef {
   /** Extra pay for finishing every job. */
   allJobsPay?: string;
   /** Where carrying something for a job is no excuse for being there. */
-  offLimits: readonly { x: number; y: number; w: number; h: number }[];
+  offLimits: readonly Rect[];
   food: readonly FoodDef[];
   signs: readonly RoomSign[];
   /** Townsfolk, stalls and paid jobs, for a level out in the streets. */
   street?: StreetDef;
+  /** Ranks, rooms and working days, for a level in service. */
+  house?: HouseDef;
 }

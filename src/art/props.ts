@@ -1,5 +1,6 @@
 import type { Prop } from '../sim/place.ts';
 import type { PropKind } from '../sim/props.ts';
+import { HOUSE_PAINT, HOUSE_TALL, SEEN_TO } from './furniture.ts';
 import { ITEMS } from './items.ts';
 import {
   type Block, type Ctx, type Point, TILE as T, blob, block, box, chance, curve, drum, fade, grain, line, oval, poly, rounded, softShadow, tone,
@@ -12,6 +13,7 @@ const IRON = '#3b3a40';
 /** How far each thing sticks up above its footprint, for sizing its picture. */
 const TALL: Partial<Record<PropKind, number>> = {
   tree: 270, loom: 110, sink: 90, wheel: 80, signpost: 120, lamp: 190, clock: 130, shelf: 120, dresser: 120, cupboard: 125, sheet: 100, bell: 100, well: 100, cart: 90, range: 100, armchair: 80, keyhook: 60, carpet: 100, den: 110, organ: 90, stall: 90,
+  ...HOUSE_TALL,
 };
 
 /** Things that lie flat, under everybody's feet. */
@@ -26,13 +28,13 @@ export function propBounds(p: Prop): { left: number; up: number; width: number; 
 }
 
 /** Paints one prop with the middle of its footprint at the origin. */
-export function paintProp(c: Ctx, p: Prop): void {
+export function paintProp(c: Ctx, p: Prop, painter: Painter = PAINT[p.kind]): void {
   const seed = p.x * 13 + p.y * 7;
   const s = p.shape;
   const r = s.kind === 'circle' ? s.r * T : 0;
   const b: Block = s.kind === 'box' ? { w: s.w * T, h: s.h * T, angle: s.angle, tall: 0 } : { w: r * 2, h: r * 2, angle: 0, tall: 0 };
   if (!FLAT.has(p.kind)) softShadow(c, 5, 5, (s.kind === 'circle' ? r : b.w / 2) + 20, (s.kind === 'circle' ? r * 0.8 : b.h / 2) + 14);
-  PAINT[p.kind](c, b, seed, r);
+  painter(c, b, seed, r);
   if (p.goods) setOut(c, b, p.goods);
 }
 
@@ -166,15 +168,17 @@ function loom(c: Ctx, b: Block, seed: number, mended: boolean): void {
   c.restore();
 }
 
-/** How a loom looks once it has been mended. */
-export function paintMended(c: Ctx, p: Prop): void {
-  if (p.shape.kind !== 'box') return;
-  const { w, h, angle } = p.shape;
-  softShadow(c, 5, 5, (w * T) / 2 + 20, (h * T) / 2 + 14);
-  loom(c, { w: w * T, h: h * T, angle, tall: 0 }, p.x * 13 + p.y * 7, true);
+/** Things that look different once the work on them is done. */
+const DONE: Partial<Record<PropKind, Painter>> = { ...SEEN_TO, loom: (c, b, seed) => loom(c, b, seed, true) };
+export const CHANGES = new Set(Object.keys(DONE)) as ReadonlySet<string>;
+
+/** How one of those looks afterwards. */
+export function paintDone(c: Ctx, p: Prop): void {
+  paintProp(c, p, DONE[p.kind]);
 }
 
 const PAINT: Record<PropKind, Painter> = {
+  ...HOUSE_PAINT,
   bed: (c, b, seed) => bed(c, b, seed, false),
   sleeper: (c, b, seed) => bed(c, b, seed, true),
 

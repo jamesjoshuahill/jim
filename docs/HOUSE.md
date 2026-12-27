@@ -1,10 +1,10 @@
 # Level 3: Larkspur House
 
-**Not built yet.** This is the plan.
+**Stage 1 is built:** days 1 and 2, promotion and demotion. Stages 2 and 3 are still the plan. How the built part works is in [DESIGN.md](DESIGN.md), under Phase 3.
 
 ## Context
 
-The streets end with a letter offering Oliver a place as a servant at Larkspur House. This level is that place: he starts as milk boy, works four days, is promoted for good work, and finds out why the mysterious gentleman of the house takes an interest in him. It ends with a kidnap that sets up the circus. It also adds the first progress that lasts beyond one visit (rank, wages, belongings), which `docs/DESIGN.md` says is still missing.
+The streets end with a letter offering Oliver a place as a servant at Larkspur House. This level is that place: he starts as milk boy, works four days, is promoted for good work, and finds out why the mysterious gentleman of the house takes an interest in him. It ends with a kidnap that sets up the circus. It also adds the first progress that lasts beyond one visit (rank, wages, belongings).
 
 ## What the user decided
 
@@ -53,7 +53,9 @@ The names, numbers and details from here on are the agent's choices, not the use
 
 Work on a new branch, `house-level`, not `main`. Three stages, each playable.
 
-### Stage 1: the house, days 1 and 2, promotion
+### Stage 1: the house, days 1 and 2, promotion (built)
+
+Left for stage 2, because nothing uses them yet: timed bells, clues and goods for sale in the level data, silver spoons, the cook selling food and the pedlar. So wages have nothing to buy yet. `belongings` and `clues` are already in the saved state. A new day needs an entry in `days` in `src/sim/levels/house.ts`; until then, whoever is promoted past the last built day works that day again.
 
 1. **Progress.** Extend `src/save.ts` with the house's saved state: rank, coins, belongings, clues, and times pinched. Save at bedtime, and keep working if storage is blocked. Each day is a fresh `World`, built from the level and that state.
 2. **Level data.** Add an optional `house` part to `LevelDef` in `src/sim/level.ts`: a list of days (jobs, rooms allowed, pay, timed bells), rooms as rectangles, things to pinch, clues, and goods for sale.

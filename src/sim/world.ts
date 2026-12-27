@@ -3,6 +3,7 @@ import { FOOD_FILLS, pace } from './hunger.ts';
 import type { Cone, GuardDef, JobDef, KidDef, LevelDef, Waypoint } from './level.ts';
 import { Place, type Prop, type Walker, followPath, turnTo, turnTowards } from './place.ts';
 import { PROPS } from './props.ts';
+import { House, type HouseAction, type HouseEvent, NEW_SERVANT, type HouseState, type Scolding } from './house.ts';
 import { type Folk, Street, type StreetAction, type StreetEvent } from './street.ts';
 
 /** Every number worth tuning. Distances are in tiles, times in seconds. */
@@ -193,8 +194,11 @@ export type GameEvent =
   | { type: 'kidSays'; kid: Kid; line: string }
   | { type: 'sneers'; kid: Kid; line: string }
   | { type: 'racket' | 'warned' | 'bullySaw' | 'bullyTold' | 'bribed'; kid: Kid }
-  | { type: 'caught'; guard: Guard; line: string; punishment: Punishment | null; smack: Smack | null }
-  | StreetEvent;
+  | { type: 'caught'; guard: Guard; line: string; punishment: Punishment | null; smack: Smack | null; scolding: Scolding | null }
+  /** A job with a small game of its own, which runs while everyone here stands still. */
+  | { type: 'playGame'; spot: JobSpot }
+  | StreetEvent
+  | HouseEvent;
 
 export type Interaction =
   | { kind: 'hide'; prop: Prop; text: string; at: Vec }
@@ -202,12 +206,14 @@ export type Interaction =
   | { kind: 'food'; name: string; at: Vec }
   | { kind: 'dropped'; food: DroppedFood; at: Vec }
   | { kind: 'talk' | 'bribe'; kid: Kid; at: Vec }
-  | { kind: 'work'; spot: JobSpot; at: Vec }
+  | { kind: 'work' | 'game'; spot: JobSpot; at: Vec }
   | { kind: 'fetch'; job: JobDef; at: Vec }
   | { kind: 'leave'; at: Vec }
-  | StreetAction;
+  | StreetAction
+  | HouseAction;
 
-export type Phase = 'playing' | 'caught' | 'won';
+/** `bed` is the end of a day in service. */
+export type Phase = 'playing' | 'caught' | 'won' | 'bed';
 
 export class World {
   readonly level: LevelDef;
@@ -219,6 +225,10 @@ export class World {
   readonly spots: JobSpot[];
   /** Townsfolk, coins and jobs, on a level that has them. */
   readonly street: Street | null;
+  /** Rank, rooms and black marks, on a level that has them. */
+  readonly house: House | null;
+  /** The chores to be done here, which in service depend on the day. */
+  readonly jobs: readonly JobDef[];
   /** The spot being worked at this instant. */
   working: JobSpot | null = null;
   /** Hard at work, as far as the staff and the bully can tell. No help once a chase is on. */
@@ -243,8 +253,11 @@ export class World {
   private seenHiding = false;
   private nextFoodId = 1;
   private punishedInside = false;
+  /** A small game that has just been won. */
+  private gameWon: JobSpot | null = null;
 
-  constructor(level: LevelDef) {
+  /** `service` is how far Oliver has got at the house, for a level in service. */
+  constructor(level: LevelDef, service: HouseState = NEW_SERVANT) {
     this.level = level;
     this.place = new Place(level.map, level.props);
     this.foodLeft = level.food.map((f) => ({ ...f }));
@@ -259,8 +272,11 @@ export class World {
       energy: TUNING.energyAtStart,
       carrying: null,
     };
-    this.spots = level.jobs.flatMap((job) =>
-      this.place.props.filter((p) => p.kind === job.at).map((prop) => ({ job, prop, progress: 0, done: false })));
+    this.house = level.house ? new House(this, level.house, service) : null;
+    if (this.house) this.player.pos = { ...this.house.startsAt };
+    this.jobs = level.jobs.filter((job) => !this.house || this.house.today.jobs.includes(job.id));
+    this.spots = this.jobs.flatMap((job) =>
+      this.place.props.filter((p) => p.kind === job.at && (!this.house || this.house.hasWorkAt(job, p))).map((prop) => ({ job, prop, progress: 0, done: false })));
     this.guards = level.guards.map((def) => ({
       def,
       pos: { x: 0, y: 0 },
@@ -299,7 +315,7 @@ export class World {
   /** Advance the game and report what happened, for sounds and speech bubbles. */
   step(input: Input, dt: number): GameEvent[] {
     this.events = [];
-    if (this.phase === 'won') return this.events;
+    if (this.phase === 'won' || this.phase === 'bed') return this.events;
     if (this.phase === 'caught') {
       this.caughtTimer -= dt;
       if (this.caughtTimer <= 0) this.respawn();
@@ -311,7 +327,13 @@ export class World {
     this.bellCooldown = Math.max(0, this.bellCooldown - dt);
     this.raspberryCooldown = Math.max(0, this.raspberryCooldown - dt);
 
+    if (this.gameWon) {
+      const spot = this.gameWon;
+      this.gameWon = null;
+      this.finishSpot(spot);
+    }
     if (input.interact) this.interact();
+    if (this.wentToBed()) return this.events;
     if (input.throwFood) this.throwFood();
     if (input.raspberry) this.blowRaspberry();
     if (input.eat) this.eat();
@@ -324,6 +346,7 @@ export class World {
 
     for (const kid of this.kids) this.updateKid(kid, dt);
     this.street?.update(input, dt);
+    this.house?.update(dt);
     for (const guard of this.guards) {
       this.updateGuard(guard, dt);
       if (this.isCaughtBy(guard)) {
@@ -339,6 +362,22 @@ export class World {
       this.events.push({ type: 'won' });
     }
     return this.events;
+  }
+
+  /** Asked this way because `interact` can change the phase, which TypeScript does not expect. */
+  private wentToBed(): boolean {
+    return this.phase === 'bed';
+  }
+
+  /** Back from a small game, which ran on its own clock. The house carries on at its next step. */
+  wonGame(spot: JobSpot, seconds: number): void {
+    this.gameWon = spot;
+    this.time += seconds;
+  }
+
+  /** Whether the staff would object to Oliver as he is. In service that depends on the room, elsewhere on looking busy. */
+  private get minded(): boolean {
+    return this.house ? !this.house.allowed : !this.safe;
   }
 
   /** For rules that live elsewhere to report what happened. */
@@ -373,7 +412,7 @@ export class World {
       if (!fetch || this.player.carrying === fetch.what) {
         const score = PROPS[prop.kind].solid ? edge(prop.shape, pos).d / touch : dist(pos, prop) / 1.1;
         // In the street whoever gave you the job is often standing beside it, but the job is what you came for.
-        if (score < 1) offer(this.street ? score / 3 : score, { kind: 'work', spot, at: prop });
+        if (score < 1) offer(this.street ? score / 3 : score, { kind: job.game ? 'game' : 'work', spot, at: prop });
       }
       if (fetch && !this.player.carrying) {
         for (const p of this.place.props) if (p.kind === fetch.from) offer(edge(p.shape, pos).d / touch, { kind: 'fetch', job, at: p });
@@ -388,6 +427,7 @@ export class World {
     for (const f of this.foodLeft) offer(dist(pos, f) / reach, { kind: 'food', name: f.name, at: f });
     for (const f of this.dropped) offer(dist(pos, f.pos) / reach, { kind: 'dropped', food: f, at: f.pos });
     this.street?.offers(offer);
+    this.house?.offers(offer);
     if (!this.place.gateOpen && this.place.has('gate')) {
       const at = this.place.middleOf('gate');
       offer(dist(pos, at) / 1.7, { kind: 'gate', at });
@@ -400,8 +440,10 @@ export class World {
     if (this.player.hiddenIn || guard.mode === 'asleep' || guard.mode === 'waking' || this.grace > 0) return false;
     // On the streets nobody minds a child, except a constable who is after a thief.
     if (this.street && guard.wary <= 0 && guard.mode !== 'chase') return false;
+    // A servant is minded only where he should not be, and there no chore is an excuse.
+    if (this.house?.allowed && guard.mode !== 'chase') return false;
     // A child hard at work is just what grown-ups like to see.
-    if (this.safe && (guard.def.staff || this.street) && guard.mode !== 'chase') return false;
+    if (this.safe && !this.house && (guard.def.staff || this.street) && guard.mode !== 'chase') return false;
     const { pos } = this.player;
     if (dist(guard.pos, pos) < TUNING.bumpDistance && this.place.clearView(guard.pos, pos)) return true;
     // Nobody keeps a lookout with a mouthful of pie.
@@ -448,6 +490,7 @@ export class World {
       case 'food':
         this.foodLeft.splice(this.foodLeft.findIndex((f) => f === action.at), 1);
         player.food.push(action.name);
+        this.house?.took(action.name);
         this.events.push({ type: 'gotFood', name: action.name, from: action.at });
         this.cryThief();
         break;
@@ -477,6 +520,13 @@ export class World {
       case 'bribe':
         player.food.pop();
         this.bribe(action.kid);
+        break;
+      case 'game':
+        // The house would stand still with him in it, and drop him straight back into the chase.
+        this.events.push(this.guards.some((g) => g.mode === 'chase') ? { type: 'notNow' } : { type: 'playGame', spot: action.spot });
+        break;
+      case 'sleep':
+        this.house?.act(action);
         break;
       default:
         this.street?.act(action);
@@ -508,7 +558,8 @@ export class World {
   /** At a chore, just finished one, or fetching something for one. */
   private looksBusy(): boolean {
     const { pos, carrying } = this.player;
-    if (this.interaction()?.kind === 'work') return true;
+    if (this.house && !this.house.allowed) return false;
+    if (['work', 'game'].includes(this.interaction()?.kind ?? '')) return true;
     // A parcel is no excuse for a thief.
     if (this.street) return false;
     return carrying !== null
@@ -527,13 +578,18 @@ export class World {
     this.working = spot;
     player.facing = Math.atan2(spot.prop.y - player.pos.y, spot.prop.x - player.pos.x);
     spot.progress += (dt * pace(player.energy)) / spot.job.seconds;
-    if (spot.progress < 1) return;
+    if (spot.progress >= 1) this.finishSpot(spot);
+  }
+
+  private finishSpot(spot: JobSpot): void {
+    const { player } = this;
     spot.progress = 1;
     spot.done = true;
     this.safeFor = TUNING.safeAfterChore;
     if (spot.job.fetch) player.carrying = null;
     this.events.push({ type: 'spotDone', spot });
     this.hearAbout(spot.job);
+    this.house?.workDone(spot);
     if (this.spots.some((s) => s.job === spot.job && !s.done)) return;
     if (this.street) {
       this.street.workDone();
@@ -626,7 +682,7 @@ export class World {
       // Children run about the streets all day.
       if (footsteps && this.street && guard.wary <= 0) continue;
       // Someone hurrying about their chores gets told off, not followed.
-      if (footsteps && this.safe && guard.def.staff && guard.mode !== 'asleep') this.tellOff(guard);
+        if (footsteps && !this.minded && guard.def.staff && guard.mode !== 'asleep') this.tellOff(guard);
       else this.lure(guard, at);
     }
   }
@@ -886,7 +942,7 @@ export class World {
       return;
     }
     if (kid.mode === 'telling') {
-      const staff = this.guards.filter((g) => g.def.staff && g.mode !== 'asleep');
+      const staff = this.guards.filter((g) => (kid.def.tells ? g.def.id === kid.def.tells : g.def.staff) && g.mode !== 'asleep');
       const nearest = staff.reduce<Guard | null>((a, b) => (a && dist(a.pos, kid.pos) <= dist(b.pos, kid.pos) ? a : b), null);
       if (!nearest || !kid.sawAt) {
         this.goBackToLoafing(kid);
@@ -908,7 +964,7 @@ export class World {
     }
     this.sneer(kid, dt);
     // He knows you're about, but he hasn't anything new to tell yet.
-    if (kid.rest === 0 && !this.player.hiddenIn && !this.safe && this.grace === 0 && this.inView(kid, cone)) {
+    if (kid.rest === 0 && !this.player.hiddenIn && this.minded && this.grace === 0 && this.inView(kid, cone)) {
       kid.suspicion += dt / TUNING.noticeFar;
       turnTowards(kid, this.player.pos, dt);
       if (kid.suspicion >= 1) {
@@ -976,13 +1032,17 @@ export class World {
     this.safeness = 0;
     this.safeFor = 0;
     if (this.street) {
-      this.events.push({ type: 'caught', guard, line, punishment: null, smack: this.smack(this.street) });
+      this.events.push({ type: 'caught', guard, line, punishment: null, smack: this.smack(this.street), scolding: null });
       return;
     }
     this.player.carrying = null;
+    if (this.house) {
+      this.events.push({ type: 'caught', guard, line, punishment: null, smack: null, scolding: this.house.scold(guard) });
+      return;
+    }
     this.punishedInside = guard.def.staff;
     if (!guard.def.staff) this.player.energy = Math.max(this.player.energy, TUNING.energyAfterSandwich);
-    this.events.push({ type: 'caught', guard, line, punishment: guard.def.staff ? this.punish() : null, smack: null });
+    this.events.push({ type: 'caught', guard, line, punishment: guard.def.staff ? this.punish() : null, smack: null, scolding: null });
   }
 
   /** The police take back what was stolen and some supper, and leave you weaker. The job in hand is kept. */
@@ -1010,7 +1070,11 @@ export class World {
 
   /** The staff send you to bed; the constable only as far as the gate. Pockets and chores are kept. */
   private respawn(): void {
-    const spot = (this.outside && !this.punishedInside && this.level.outsideStart) || this.level.start;
+    if (this.house?.sentToBed) {
+      this.house.goToBed();
+      return;
+    }
+    const spot = this.house?.def.sentTo ?? ((this.outside && !this.punishedInside && this.level.outsideStart) || this.level.start);
     this.player.pos = { ...spot };
     this.player.facing = Math.PI / 2;
     this.player.hiddenIn = null;

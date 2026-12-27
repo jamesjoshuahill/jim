@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DETAIL } from '../art/shapes.ts';
-import { openLevels } from '../save.ts';
-import type { LevelId } from '../sim/levels/index.ts';
+import { houseState, openLevels } from '../save.ts';
+import { LEVELS, type LevelId } from '../sim/levels/index.ts';
 import { LIGHT_DETAIL, lightKey, mapKey } from './pictures.ts';
 import { CREAM, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
@@ -9,7 +9,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ['Arrows / WASD', 'tiptoe about'],
   ['Shift', 'run (fast, but noisy)'],
   ['Space', 'hide, pinch, talk, open'],
-  ['Hold Space', 'do a chore, or pick a pocket from behind'],
+  ['Hold Space', 'do a chore, or pick a pocket'],
   ['E', 'eat, because hunger makes you slow'],
   ['Q', 'throw food to lure a grown-up'],
   ['F', 'blow a raspberry'],
@@ -26,6 +26,11 @@ const TITLES: Record<LevelId, { name: string; story: string; start: string }> = 
     name: 'The Streets of London',
     story: 'You are out, and you have nothing in your pockets but fluff. Ask people for work: anyone might have some. Or creep up behind them and hold Space, if you do not mind the police.',
     start: 'Press Enter or Space to try your luck in London',
+  },
+  house: {
+    name: 'Larkspur House',
+    story: 'You are the new milk boy in a very posh house. Finish your jobs, keep out of the rooms you may not enter, and go up to bed. A good day gets you promoted. Three black marks do not.',
+    start: 'Press Enter or Space to go to work',
   },
 };
 
@@ -54,18 +59,20 @@ export class TitleScene extends Phaser.Scene {
     });
 
     const levels = openLevels();
-    // Whoever has got as far as the streets most likely wants to go back there.
+    // Whoever has got as far as another level most likely wants to go back there.
     let chosen = levels.length - 1;
     const choosing = levels.length > 1;
     const go = label(this, width / 2, height - (choosing ? 44 : 90), '', 30, { color: CREAM, stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
     this.tweens.add({ targets: go, alpha: 0.4, duration: 800, yoyo: true, repeat: -1 });
-    const options = choosing ? levels.map((id, i) => label(this, width / 2 + (i - (levels.length - 1) / 2) * 400, height - 96, `${i + 1}.  ${TITLES[id].name}`, 23,
+    const options = choosing ? levels.map((id, i) => label(this, width / 2 + (i - (levels.length - 1) / 2) * 390, height - 96, `${i + 1}.  ${TITLES[id].name}`, 23,
       { padding: { x: 14, y: 7 }, backgroundColor: '#15110f' }).setOrigin(0.5).setInteractive({ useHandCursor: true })) : [];
 
     const choose = (i: number): void => {
       chosen = Phaser.Math.Clamp(i, 0, levels.length - 1);
-      const { name: title, story: words, start: prompt } = TITLES[levels[chosen]!];
-      name.setText(title);
+      const id = levels[chosen]!;
+      const { name: title, story: words, start: prompt } = TITLES[id];
+      const { rank, day, coins } = houseState();
+      name.setText(id === 'house' && day > 1 ? `${title}:  ${LEVELS.house.house.ranks[rank]}, day ${day}, ${coins} coin${coins === 1 ? '' : 's'}` : title);
       story.setText(words);
       go.setText(prompt);
       options.forEach((o, k) => o.setColor(k === chosen ? '#241c1c' : CREAM).setBackgroundColor(k === chosen ? GOLD : '#15110f'));
@@ -85,7 +92,7 @@ export class TitleScene extends Phaser.Scene {
     keyboard.on('keydown-RIGHT', () => choose(chosen + 1));
     keyboard.on('keydown-A', () => choose(chosen - 1));
     keyboard.on('keydown-D', () => choose(chosen + 1));
-    ['ONE', 'TWO'].forEach((key, i) => keyboard.on(`keydown-${key}`, () => choose(i)));
+    ['ONE', 'TWO', 'THREE'].slice(0, levels.length).forEach((key, i) => keyboard.on(`keydown-${key}`, () => choose(i)));
     options.forEach((o, i) => o.on('pointerdown', () => {
       choose(i);
       start();

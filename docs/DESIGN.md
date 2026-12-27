@@ -189,13 +189,43 @@ The chimney (`src/sim/chimney.ts`, drawn by `src/scenes/ChimneyScene.ts`) runs o
 
 The ending (`src/scenes/SupperScene.ts`) is supper with Jem, Mags, Sprat and Biscuit the dog, then a letter from Mr Starch, the butler of Larkspur House, offering a place as a servant. Those names, and the letter, are the agent's choices. Its last line depends on whether Oliver stole anything.
 
-`src/save.ts` remembers only which levels are open. The title then offers either.
+`src/save.ts` remembers which levels are open, and the title offers them.
+
+## Phase 3: Larkspur House (days 1 and 2 built)
+
+The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the jobs for his rank in any order, and climbs to the attic to bed. The floors are bands of one map, joined by the back stairs.
+
+| Rank | Pay | Jobs | Newly allowed |
+| --- | --- | --- | --- |
+| Milk boy | 2 | Carry in the milk, scrub the scullery, polish the boots | Kitchen, scullery, servants' hall, attic |
+| Hall boy | 3 | Carry coal and light the fires, polish the brass, set the table | Front hall, dining room |
+
+| Who | Where | Habit |
+| --- | --- | --- |
+| Mr Starch, butler | Servants' hall and hall | Keeps the book of black marks |
+| Mrs Bundle, housekeeper | Upstairs rooms | Does the rounds, dusting |
+| Mrs Suet, cook | Kitchen | Mostly watches her stove |
+| Crispin Sneed, footman | Hall, stairs, library and drawing room | The rival. Tells the butler if he sees Oliver somewhere forbidden. Food keeps him quiet for a while |
+| Dilly, scullery maid | Scullery | A friend: porridge and tips |
+| Bert | Yard | A friend: makes a racket |
+
+How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
+
+- **The jobs go with the rank, not the number of the day.** A demoted Oliver does the lower rank's jobs again, and the days keep counting.
+- **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
+- **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
+- **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
+- **Going to bed with jobs undone** gets one warning first.
+- **Each day is a fresh `World`,** built from the level and the saved state (`HouseState`). It is saved at bedtime, so reloading in the middle starts that day again. Nonsense in storage is ignored, and blocked storage only means it lasts for the visit.
+- **Difficulty is measured** in `test/larkspur.test.ts`: a dutiful player must always be promoted, even while famished, and a reckless one usually has a bad day.
+
+Setting the table (`src/sim/table.ts`, drawn by `src/scenes/TableScene.ts`) is a small game. `PlayScene.playSmallGame()` launches it and the chimney, and will launch the later ones. The house stands still meanwhile. Wrong pieces wobble and come back, so it cannot be failed, and he cannot start it while being chased.
 
 ## Later phases (not built)
 
-1. **Getting on in the world.** Better jobs, starting with servant at Larkspur House, which the letter at the end of the streets offers. That level is planned in [HOUSE.md](HOUSE.md). Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
+1. **The rest of Larkspur House.** Days 3 and 4, the wages and the finale, planned in [HOUSE.md](HOUSE.md). Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
 2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:
 
-- Progress that lasts between levels (money, trust, jobs) and saving it. `World` covers one visit to one level, so this belongs beside it, in `src/save.ts`, not in it.
+- Progress carried from one level to another, such as money and trust. The house saves its own; anything shared belongs in `src/save.ts` too, not in `World`, which covers one visit to one level.

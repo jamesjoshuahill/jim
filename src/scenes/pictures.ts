@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { paintFog, paintGround, paintLight } from '../art/ground.ts';
 import { FACINGS, FRAMES, type Facing, type Look, PERSON, type Pose, drawBust, drawDog, drawPerson } from '../art/people.ts';
-import { paintMended, paintProp, propBounds } from '../art/props.ts';
+import { CHANGES, paintDone, paintProp, propBounds } from '../art/props.ts';
 import { SCENERY } from '../art/scenery.ts';
 import { type Ctx, DETAIL, TILE } from '../art/shapes.ts';
 import type { LevelDef } from '../sim/level.ts';
@@ -63,11 +63,11 @@ export function paintLevel(scene: Phaser.Scene, id: LevelId): void {
   if (scenery.day) draw(scene, fogKey(id), w, h, LIGHT_DETAIL, (c) => paintFog(c, place));
   place.props.forEach((prop, i) => {
     const { left, up, width, height } = propBounds(prop);
-    const paint = (key: string, painter: typeof paintProp): void => draw(scene, key, width, height, DETAIL, (c) => {
+    const paint = (key: string, painter: typeof paintDone): void => draw(scene, key, width, height, DETAIL, (c) => {
       c.translate(left, up);
       painter(c, prop);
     });
-    paint(propKey(id, i), paintProp);
-    if (prop.kind === 'loom') paint(`${propKey(id, i)}-mended`, paintMended);
+    paint(propKey(id, i), (c, p) => paintProp(c, p));
+    if (CHANGES.has(prop.kind)) paint(`${propKey(id, i)}-done`, paintDone);
   });
 }

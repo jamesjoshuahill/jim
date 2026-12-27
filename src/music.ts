@@ -2,7 +2,7 @@
 // It plans a moment ahead, so it can change mood on the very next beat.
 import { mixer } from './sound.ts';
 
-export type Mood = 'silent' | 'creepy' | 'peril' | 'jaunty';
+export type Mood = 'silent' | 'creepy' | 'peril' | 'jaunty' | 'grand';
 
 /** Notes are MIDI numbers (69 is the A above middle C); 0 is a rest. */
 interface Tune {
@@ -39,6 +39,14 @@ const WHISTLE = [
 /** Bass note and the chord above it, one for every four steps. */
 const OOMPAH = [[43, 59, 62], [43, 59, 62], [40, 59, 64], [38, 57, 62], [36, 60, 64], [36, 60, 64], [43, 59, 62], [38, 57, 60],
   [43, 59, 62], [43, 59, 62], [36, 60, 64], [45, 60, 64], [38, 57, 60], [38, 57, 60], [43, 59, 62], [43, 59, 62]] as const;
+
+// Indoors, and minding its manners: a minuet in F for a harpsichord somewhere upstairs.
+const MINUET = [
+  72, 0, 77, 79, 81, 0, 82, 0, 81, 79, 77, 0, 79, 0, 76, 77, 79, 0, 81, 0, 77, 0, 72, 0,
+  74, 0, 82, 0, 81, 79, 77, 0, 81, 0, 77, 0, 76, 77, 79, 0, 76, 0, 77, 0, 0, 0, 0, 0,
+];
+/** The left hand: three notes for each bar of six steps. */
+const LEFT_HAND = [[53, 57, 60], [53, 58, 62], [48, 55, 58], [53, 57, 60], [46, 53, 58], [53, 57, 60], [48, 52, 58], [41, 53, 57]] as const;
 
 const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
@@ -125,6 +133,21 @@ const TUNES: Record<Exclude<Mood, 'silent'>, Tune> = {
       if (i % 4 === 0) note(bass, at, 0.3, 'triangle', 0.12, 0.008, 700);
       if (i % 4 === 2) for (const n of chord) note(n, at, 0.13, 'triangle', 0.035, 0.005, 1800);
       if (i % 4 === 2) puff(at, 0.03, 4200, 0.02);
+    },
+  },
+  grand: {
+    step: 0.24,
+    length: MINUET.length * 2,
+    play(step, at) {
+      const i = step % MINUET.length;
+      const tune = MINUET[i]!;
+      // Second time round there are twiddly bits.
+      if (tune) {
+        note(tune, at, 0.5, 'sawtooth', 0.026, 0.003, 3000);
+        note(tune + 12, at, 0.25, 'triangle', 0.016, 0.003);
+        if (step >= MINUET.length && i % 6 === 0) note(tune + 2, at + 0.08, 0.1, 'sawtooth', 0.014, 0.003, 3000);
+      }
+      if (i % 2 === 0) note(LEFT_HAND[Math.floor(i / 6)]![(i % 6) / 2]!, at, 0.45, 'triangle', i % 6 ? 0.04 : 0.075, 0.004, 1300);
     },
   },
   peril: {

@@ -5,7 +5,8 @@ export type PropKind =
   | 'table' | 'bench' | 'desk' | 'armchair' | 'shelf' | 'dresser' | 'clock' | 'range' | 'sacks' | 'cauldron'
   | 'loom' | 'sink' | 'wheel' | 'stain' | 'signpost' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
   | 'bell' | 'keyhook' | 'rug' | 'bucket'
-  | 'stall' | 'carpet' | 'bootbox' | 'doorstep' | 'den' | 'organ';
+  | 'stall' | 'carpet' | 'bootbox' | 'doorstep' | 'den' | 'organ'
+  | 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter';
 
 /** One object, standing anywhere. `x, y` is the middle of its footprint. */
 export interface PropDef {
@@ -77,6 +78,18 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   doorstep: flat(1.2, 0.4),
   den: box(1.9, 0.9, true, 'Slip into the den'),
   organ: box(0.95, 0.5),
+  cot: box(0.95, 1.95),
+  churn: round(0.35),
+  crock: round(0.3),
+  coalheap: round(0.7),
+  fireplace: box(1.7, 0.5),
+  brass: round(0.24),
+  banquet: box(7, 1.4),
+  curtain: box(1.2, 0.3, false, 'Hide behind the curtain'),
+  sofa: box(2.3, 0.75, false, 'Hide behind the sofa'),
+  piano: box(1.9, 1.1, true),
+  plant: round(0.3),
+  fourposter: box(2, 2.3, false, 'Hide under the bed'),
 };
 
 export function shapeOf(prop: PropDef): Shape {

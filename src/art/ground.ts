@@ -1,9 +1,12 @@
 import type { LevelDef } from '../sim/level.ts';
 import type { Ground, Place } from '../sim/place.ts';
 import type { Scenery } from './scenery.ts';
-import { type Ctx, TILE as T, blob, box, chance, curve, fade, grain, line, oval, tone } from './shapes.ts';
+import { type Ctx, TILE as T, blob, box, chance, curve, fade, grain, line, oval, poly, tone } from './shapes.ts';
 
-const INDOORS: readonly Ground[] = ['floor', 'flags'];
+const INDOORS: readonly Ground[] = ['floor', 'flags', 'carpet', 'marble', 'stairs'];
+/** What the front of a wall is finished with. */
+type Finish = 'brick' | 'distemper' | 'paper';
+const finishOver = (ground: Ground): Finish => (ground === 'carpet' || ground === 'marble' ? 'paper' : INDOORS.includes(ground) ? 'distemper' : 'brick');
 
 /** Paints everything that lies flat, and the walls. */
 export function paintGround(c: Ctx, level: LevelDef, place: Place, scenery: Scenery): void {
@@ -14,8 +17,16 @@ export function paintGround(c: Ctx, level: LevelDef, place: Place, scenery: Scen
 
   within(c, place, ['floor'], () => paintBoards(c, W, H));
   within(c, place, ['flags'], () => paintSlabs(c, W, H, '#78736c', 46, 9));
+  if (place.has('carpet')) within(c, place, ['carpet'], () => paintCarpets(c, scenery));
+  if (place.has('marble')) within(c, place, ['marble'], () => paintMarble(c, W, H));
+  if (place.has('stairs')) within(c, place, ['stairs'], () => paintStairs(c, place));
   const { yard } = scenery;
-  if (yard) within(c, place, ['yard', 'gate'], () => paintYard(c, place, yard));
+  if (yard) within(c, place, ['yard', 'gate'], () => {
+    paintYard(c, place, yard);
+    if (!scenery.bright) return;
+    c.fillStyle = 'rgba(222,214,186,0.2)';
+    c.fillRect(0, yard.top * T, W, yard.rows * T);
+  });
   if (place.has('square')) within(c, place, ['square'], () => paintSetts(c, W, H));
   if (place.has('alley')) within(c, place, ['alley'], () => paintAlleys(c, W, H));
   if (place.has('green')) within(c, place, ['green'], () => paintGrass(c, W, H));
@@ -71,6 +82,92 @@ function paintBoards(c: Ctx, W: number, H: number): void {
   for (let i = 0; i < 60; i++) {
     oval(c, chance(i, 1) * W, (9 + chance(i, 2) * 3) * T, 70 + chance(i, 3) * 90, 16, 'rgba(205,175,135,0.035)');
   }
+}
+
+/** One colour of carpet for each grand room, with a border. */
+function paintCarpets(c: Ctx, scenery: Scenery): void {
+  for (const room of scenery.carpets ?? []) {
+    const [x, y, w, h] = [room.x * T, room.y * T, room.w * T, room.h * T];
+    c.fillStyle = room.colour;
+    c.fillRect(x - T, y, w + 2 * T, h);
+    const dark = tone(room.colour, -0.22);
+    const light = tone(room.colour, 0.13);
+    for (let row = 0; row * 32 < h; row++) {
+      for (let i = 0; i * 44 < w + 2 * T; i++) {
+        const px = x - T + i * 44 + (row % 2) * 22;
+        const py = y + 16 + row * 32;
+        poly(c, [[px, py - 9], [px + 9, py], [px, py + 9], [px - 9, py]], dark);
+        oval(c, px, py, 3, 3, light);
+      }
+    }
+    grain(c, x, y, w, h, room.x + room.y * 3, 1.6);
+    for (const [inset, colour, width] of [[17, '#c9a557', 5], [25, dark, 4]] as const) {
+      c.strokeStyle = colour;
+      c.lineWidth = width;
+      c.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+    }
+  }
+}
+
+/** Black and white squares, laid cornerwise, and polished by someone else. */
+function paintMarble(c: Ctx, W: number, H: number): void {
+  c.fillStyle = '#d9d5cc';
+  c.fillRect(0, 0, W, H);
+  const s = 46;
+  for (let row = 0; row * s < H + s; row++) {
+    for (let i = 0; i * s * 2 < W + s * 2; i++) {
+      const x = i * s * 2 + (row % 2) * s;
+      const y = row * s;
+      poly(c, [[x, y - s], [x + s, y], [x, y + s], [x - s, y]], row % 2 ? '#4b4a52' : `hsl(40 12% ${80 + chance(row, i) * 6}%)`);
+    }
+  }
+  for (let i = 0; i < 500; i++) {
+    const [x, y] = [chance(i, 71) * W, chance(i, 72) * H];
+    curve(c, [x, y], [x + 14, y + (chance(i, 73) - 0.5) * 26], [x + 34, y + (chance(i, 74) - 0.5) * 30], i % 2 ? 'rgba(255,255,255,0.12)' : 'rgba(60,56,66,0.13)', 1.2);
+  }
+}
+
+/** Plain wooden treads with a strip of old carpet down the middle. */
+function paintStairs(c: Ctx, place: Place): void {
+  for (let y = 0; y < place.height; y++) {
+    for (let x = 0; x < place.width; x++) {
+      if (place.at(x, y) !== 'stairs') continue;
+      const middle = place.at(x - 1, y) === 'stairs' && place.at(x + 1, y) === 'stairs';
+      for (let i = 0; i < 4; i++) {
+        const top = y * T + i * 16;
+        c.fillStyle = fade(c, 0, top, 0, top + 16, '#8a674a', '#6b4d37', '#3a281d');
+        c.fillRect(x * T, top, T + 0.5, 16);
+        if (middle) {
+          c.fillStyle = fade(c, 0, top, 0, top + 16, '#6f8570', '#566a58', '#2c382f');
+          c.fillRect(x * T - 8, top, T + 16, 16);
+          for (const e of [x * T - 5, x * T + T + 3]) line(c, [e, top + 1, e, top + 14], '#c9a557', 2);
+        }
+        c.fillStyle = 'rgba(255,240,210,0.16)';
+        c.fillRect(x * T, top, T + 0.5, 1.6);
+      }
+    }
+  }
+}
+
+/** Striped wallpaper over white panelling. */
+function paintPaper(c: Ctx, x: number, top: number, w: number, h: number): void {
+  c.fillStyle = fade(c, 0, top, 0, top + h, '#4d6f72', '#6c8f8d');
+  c.fillRect(x, top, w, h);
+  for (let p = 0; p < w; p += 22) {
+    c.fillStyle = 'rgba(255,250,230,0.1)';
+    c.fillRect(x + p, top, 11, 32);
+    oval(c, x + p + 5.5, top + 9, 2.4, 3.4, 'rgba(226,207,159,0.75)');
+    oval(c, x + p + 16.5, top + 21, 2.4, 3.4, 'rgba(226,207,159,0.55)');
+  }
+  c.fillStyle = fade(c, 0, top + 31, 0, top + h, '#e4dfd2', '#b5aea0');
+  c.fillRect(x, top + 31, w, h - 31);
+  for (let p = 4; p < w - 20; p += 48) {
+    c.strokeStyle = 'rgba(96,86,78,0.45)';
+    c.lineWidth = 1.2;
+    c.strokeRect(x + p, top + 36, 40, h - 44);
+  }
+  c.fillStyle = '#f1ede3';
+  c.fillRect(x, top + 29, w, 3);
 }
 
 function paintSlabs(c: Ctx, W: number, H: number, colour: string, size: number, seed: number): void {
@@ -220,23 +317,25 @@ function paintWalls(c: Ctx, place: Place): void {
       const faces = (tx: number): boolean => place.at(tx, y) === 'wall' && place.at(tx, y + 1) !== 'wall' && tx < place.width;
       if (!faces(x)) continue;
       const start = x;
-      const inside = INDOORS.includes(place.at(x, y + 1));
-      while (faces(x + 1) && INDOORS.includes(place.at(x + 1, y + 1)) === inside) x++;
-      paintFace(c, start * T, y * T, (x + 1 - start) * T, inside);
+      const finish = finishOver(place.at(x, y + 1));
+      while (faces(x + 1) && finishOver(place.at(x + 1, y + 1)) === finish) x++;
+      paintFace(c, start * T, y * T, (x + 1 - start) * T, finish);
     }
   }
 }
 
 const CAP = 10;
 
-function paintFace(c: Ctx, x: number, y: number, w: number, inside: boolean): void {
+function paintFace(c: Ctx, x: number, y: number, w: number, finish: Finish): void {
   const h = T - CAP;
   const top = y + CAP;
   c.save();
   c.beginPath();
   c.rect(x, y, w, T);
   c.clip();
-  if (inside) {
+  if (finish === 'paper') {
+    paintPaper(c, x, top, w, h);
+  } else if (finish === 'distemper') {
     // Institutional distemper: sad green above, sadder brown below.
     c.fillStyle = fade(c, 0, top, 0, top + h, '#5f6455', '#8a8c76', '#777a66');
     c.fillRect(x, top, w, h);
@@ -531,10 +630,13 @@ export function paintLight(c: Ctx, place: Place, scenery: Scenery): void {
     paintDaylight(c, place);
     return;
   }
-  const rooms: [readonly Ground[], string][] = [
+  // Indoors in the daytime there is less darkness for the lamps to make holes in.
+  const rooms: [readonly Ground[], string][] = scenery.bright ? [
+    [INDOORS, 'rgb(214,204,196)'], [['yard', 'gate'], 'rgb(236,236,230)'],
+  ] : [
     [INDOORS, 'rgb(186,170,164)'], [['yard', 'gate'], 'rgb(158,168,200)'], [['pavement', 'road', 'exit'], 'rgb(146,152,186)'],
   ];
-  c.fillStyle = 'rgb(120,116,134)';
+  c.fillStyle = scenery.bright ? 'rgb(198,190,190)' : 'rgb(120,116,134)';
   c.fillRect(0, 0, place.width * T, place.height * T);
   for (const [kinds, colour] of rooms) {
     within(c, place, kinds, () => {
@@ -558,8 +660,10 @@ export function paintLight(c: Ctx, place: Place, scenery: Scenery): void {
     if (p.kind === 'desk') lamp(p.x + 0.8, p.y - 0.2, 3, 'rgba(88,50,16,0.95)');
     if (p.kind === 'table' && (p.w ?? 0) > 5) lamp(p.x, p.y, 3.6, 'rgba(77,44,15,0.9)');
   }
-  const exit = place.middleOf('exit');
-  for (const dy of [-2.2, 0, 2.2]) lamp(exit.x + 0.6, exit.y + dy, 3, 'rgba(110,67,20,1)');
+  if (place.has('exit')) {
+    const exit = place.middleOf('exit');
+    for (const dy of [-2.2, 0, 2.2]) lamp(exit.x + 0.6, exit.y + dy, 3, 'rgba(110,67,20,1)');
+  }
   // Moonlight through the dormitory windows.
   for (const x of scenery.moonlit) {
     c.beginPath();

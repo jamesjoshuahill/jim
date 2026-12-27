@@ -90,6 +90,42 @@ export const ITEMS: Record<string, (c: Ctx) => void> = {
     c.restore();
     curve(c, [10, 16], [20, -6], [30, 16], '#4b4a50', 1.8);
   },
+  'bowl of porridge'(c) {
+    c.save();
+    c.translate(20, 25);
+    drum(c, 11.5, 0.5, 6, '#5b7186', -2);
+    oval(c, 0, -6, 12, 6.6, '#8fa5b8');
+    oval(c, 0, -6, 9.8, 5, '#e4d6b4');
+    oval(c, 1, -6.4, 3.6, 1.8, '#b5743a');
+    c.restore();
+    for (const x of [16, 24]) curve(c, [x, 12], [x - 4, 7], [x + 1, 2], 'rgba(255,255,255,0.4)', 1.6);
+  },
+  'iced cake'(c) {
+    oval(c, 21, 29, 15, 5, 'rgba(15,8,8,0.4)');
+    c.save();
+    c.translate(20, 29);
+    drum(c, 12.5, 0.45, 13, '#e6c0c4');
+    oval(c, 0, -13, 12.5, 5.8, '#f8eeee');
+    for (let i = 0; i < 7; i++) oval(c, -11 + i * 3.7, -10 + Math.sin((i / 6) * Math.PI) * 4.6, 2.3, 3, '#f8eeee');
+    oval(c, 0, -16, 3.2, 3, '#b5282f');
+    c.restore();
+  },
+  'jug of milk'(c) {
+    c.save();
+    c.translate(19, 33);
+    drum(c, 9, 0.45, 19, '#dcd8cf', 3);
+    oval(c, 0, -19, 9, 4.2, '#c4bfb4');
+    oval(c, 0, -18.6, 7.4, 3.2, '#fffdf6');
+    line(c, [-5, -9, 5, -8], '#5b7186', 2);
+    c.restore();
+    curve(c, [28, 17], [38, 20], [28, 29], '#c4bfb4', 3);
+  },
+  'scuttle of coal'(c) {
+    curve(c, [9, 17], [20, -4], [31, 17], '#8d6b2d', 2.4);
+    poly(c, [[6, 15], [34, 17], [29, 34], [11, 34]], fade(c, 6, 0, 34, 0, '#c99a45', '#7a5a26'));
+    for (const [x, y] of [[11, 15], [18, 13], [25, 14], [30, 17], [15, 17], [22, 18]] as const) oval(c, x, y, 5, 4, '#26232a');
+    line(c, [15, 12, 18, 11], 'rgba(220,225,240,0.5)', 1.2);
+  },
   'hot potato'(c) {
     ITEMS['baked potato']!(c);
     for (const x of [15, 21, 27]) curve(c, [x, 12], [x - 4, 7], [x + 1, 2], 'rgba(255,255,255,0.4)', 1.6);

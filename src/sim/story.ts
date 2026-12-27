@@ -1,4 +1,5 @@
-import type { Vec } from './geometry.ts';
+import { type Vec, dist } from './geometry.ts';
+import { type BlackMark, type House, TOO_MANY_MARKS, type Verdict } from './house.ts';
 import type { Street } from './street.ts';
 import type { World } from './world.ts';
 
@@ -12,6 +13,7 @@ export interface Objective {
 export function objective(world: World): Objective {
   const { place, player, street } = world;
   if (street) return streetObjective(street, world);
+  if (world.house) return houseObjective(world.house, world);
   if (!player.hasKey) {
     const hook = place.props.find((p) => p.kind === 'keyhook');
     if (!hook) throw new Error('No key on this map');
@@ -35,6 +37,42 @@ function streetObjective(street: Street, world: World): Objective {
   if (active.kind === 'work') return { text: active.goal, at: world.spots.find((s) => s.job.id === active.id && !s.done)?.prop ?? null };
   return { text: active.goal, at: street.chimneyDoor() };
 }
+
+/** A servant is told what to do and where, so the arrow always helps. */
+function houseObjective(house: House, { spots, place, player }: World): Objective {
+  const nearest = <T extends Vec>(places: readonly T[]): T | null =>
+    places.reduce<T | null>((a, b) => (a && dist(a, player.pos) <= dist(b, player.pos) ? a : b), null);
+  // Whatever is in his hands comes first.
+  const undone = house.undone();
+  const job = undone.find((j) => j.fetch && j.fetch.what === player.carrying) ?? undone[0];
+  if (!job) return { text: 'All done! Up the back stairs to bed', at: house.bed() };
+  if (job.fetch && player.carrying !== job.fetch.what) return { text: `${job.title}: fetch a ${job.fetch.what}`, at: nearest(place.props.filter((p) => p.kind === job.fetch!.from)) };
+  return { text: job.title, at: nearest(spots.filter((s) => s.job === job && !s.done).map((s) => s.prop)) };
+}
+
+/** One black mark, as it stands in the butler's book. */
+export function markLine({ why, where, by }: BlackMark): string {
+  return why === 'pinching' ? `Caught with sticky fingers, by ${by}.` : `Found in ${where}, by ${by}.`;
+}
+
+/** The butler's verdict, read out at bedtime. */
+export function verdictWords({ good, marks, move, jobs, to }: Verdict): string {
+  if (good) {
+    if (move !== 'up') return 'Satisfactory. I do not say that lightly. I do not say anything lightly.';
+    return `${marks.length === 0 ? 'Not one black mark. I checked twice.' : 'I have seen worse. I have seen Sneed.'} From tomorrow you are ${to}.`;
+  }
+  const why = marks.length >= TOO_MANY_MARKS ? 'Three black marks. I nearly ran out of ink.'
+    : `${jobs.filter((j) => !j.done).length === 1 ? 'One job' : 'Jobs'} not done. The house noticed.`;
+  return `${why} ${move === 'down' ? `Tomorrow you are ${to} again.` : 'You cannot go any lower, so you may try again.'}`;
+}
+
+/** Something overheard on the way up to bed. The gentleman of the house is a mystery. */
+export const WHISPERS: readonly string[] = [
+  'The master asked your name today. He has not asked anybody’s name in years.',
+  'There was a light under the study door again, long after midnight.',
+  'Dilly says the master keeps one drawer locked, and will not say why.',
+  'Somebody left an extra blanket on your bed. Nobody will say who.',
+];
 
 /** The same for a day on the streets. */
 export function streetRankFor(timesCaught: number, stolen: number): string {

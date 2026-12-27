@@ -1,5 +1,7 @@
 import { type Chimney, type ChimneyInput, FLUE } from '../src/sim/chimney.ts';
+import { dist } from '../src/sim/geometry.ts';
 import type { GuardDef, KidDef, LevelDef } from '../src/sim/level.ts';
+import type { Table } from '../src/sim/table.ts';
 import { type GameEvent, type Input, NO_INPUT, World } from '../src/sim/world.ts';
 
 export const DT = 1 / 60;
@@ -52,6 +54,19 @@ export function run(world: World, seconds: number, input: Partial<Input> = {}): 
 }
 
 export const types = (events: GameEvent[]): string[] => events.map((e) => e.type);
+
+/** Sets a table straight from the butler's drawing. Returns how long it took. */
+export function setTable(t: Table, limit = 300): number {
+  while (!t.done && t.time < limit) {
+    const { hand } = t;
+    const spot = t.def.drawing[t.holding!];
+    const at = t.plates.map((p) => t.spotAt(p, spot)).filter((s) => !t.laid.some((l) => dist(l.at, s) < 0.01))
+      .reduce((a, b) => (dist(a, hand) <= dist(b, hand) ? a : b));
+    const there = dist(at, hand) < 0.12;
+    t.step(there ? { dx: 0, dy: 0, drop: true } : { dx: at.x - hand.x, dy: at.y - hand.y, drop: false }, DT);
+  }
+  return t.time;
+}
 
 /** Somebody who can sweep a chimney: brushes the lowest patch left, going round the ledges. */
 export function climber(c: Chimney, dodges = true): () => ChimneyInput {

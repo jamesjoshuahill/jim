@@ -6,6 +6,10 @@ type Spot = readonly [x: number, y: number];
 export interface Scenery {
   /** Daylight with fog, and roofs on the buildings. Otherwise it is night, with candles. */
   day: boolean;
+  /** Indoors, but in the daytime. */
+  bright?: boolean;
+  /** The carpet in each grand room, in tiles. */
+  carpets?: readonly { x: number; y: number; w: number; h: number; colour: string }[];
   /** First row and number of rows of each road. */
   roads: readonly { top: number; rows: number }[];
   yard?: {
@@ -32,6 +36,34 @@ export interface Scenery {
 }
 
 export const SCENERY: Record<LevelId, Scenery> = {
+  house: {
+    day: false,
+    bright: true,
+    roads: [],
+    yard: {
+      top: 28,
+      rows: 7,
+      paths: [[[22.5, 28.6], [19, 30.5], [16, 32]], [[33.5, 28.6], [27, 31], [16, 32]]],
+      puddles: [[24, 33.4, 40], [33, 31.4, 46], [5.4, 33.6, 34]],
+    },
+    carpets: [
+      { x: 22, y: 1, w: 8, h: 6, colour: '#46587a' }, { x: 31, y: 1, w: 8, h: 6, colour: '#5a3a3a' },
+      { x: 1, y: 8, w: 16, h: 6, colour: '#3f5f4c' }, { x: 22, y: 8, w: 17, h: 6, colour: '#7a4a5c' },
+      { x: 1, y: 15, w: 16, h: 6, colour: '#7d3a35' },
+    ],
+    candles: [[3.8, 0], [13.6, 0], [19.5, 0], [24.8, 0], [7.4, 7], [14.4, 7], [27.4, 7], [33.4, 7], [5.6, 14], [12.8, 14], [24, 14], [36, 14], [7, 21], [14.6, 21], [22, 21], [33.4, 21]],
+    windows: [
+      [7, 0], [11.6, 0], [27.6, 0], [36.6, 0], [9.9, 7], [25.8, 7], [37, 7], [9.8, 14], [16, 14],
+      [3, 28], [8, 28], [13, 28], [18, 28], [26, 28], [30, 28], [36.6, 28],
+    ],
+    moonlit: [],
+    notices: [
+      { x: 25.8, y: 21, down: 15, lines: ['NO WHISTLING', 'NO HUMMING'] },
+      { x: 10, y: 21, down: 15, lines: ['CAKES ARE', 'COUNTED'] },
+      { x: 35.8, y: 21, down: 15, lines: ['WASH HANDS', 'then feet'] },
+    ],
+    doors: [{ x: 30.6, y: 14, colour: '#2f4f45' }],
+  },
   workhouse: {
     day: false,
     roads: [{ top: 31, rows: 3 }],

@@ -8,11 +8,12 @@ import { LEVELS, type LevelId } from '../sim/levels/index.ts';
 import { pace } from '../sim/hunger.ts';
 import type { Walker } from '../sim/place.ts';
 import type { Folk } from '../sim/street.ts';
-import { type GameEvent, type Guard, type Input, type Kid, TUNING, World } from '../sim/world.ts';
+import { type GameEvent, type Guard, type Input, type JobSpot, type Kid, TUNING, World } from '../sim/world.ts';
 import { currentMood, setMood } from '../music.ts';
-import { openLevel } from '../save.ts';
+import { houseState, openLevel, saveHouse } from '../save.ts';
 import { sound, toggleMute } from '../sound.ts';
 import type { ChimneyStart } from './ChimneyScene.ts';
+import type { TableStart } from './TableScene.ts';
 import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, personKey, propKey } from './pictures.ts';
 import { DARK, label } from './ui.ts';
 
@@ -94,11 +95,11 @@ export class PlayScene extends Phaser.Scene {
 
   create(): void {
     paintLevel(this, this.levelId);
-    this.world = new World(LEVELS[this.levelId]);
+    this.world = new World(LEVELS[this.levelId], houseState());
     this.spare = 0;
     Object.assign(this.pressed, NOTHING_PRESSED);
     this.bubbles = [];
-    const { place, level, street } = this.world;
+    const { place, level, street, house } = this.world;
     const { day } = SCENERY[this.levelId];
 
     this.add.image(0, 0, mapKey(level.id)).setOrigin(0).setScale(1 / DETAIL).setDepth(-10);
@@ -116,6 +117,8 @@ export class PlayScene extends Phaser.Scene {
       return this.add.image(prop.x * TILE, prop.y * TILE, propKey(level.id, i))
         .setOrigin(left / width, up / height).setScale(1 / DETAIL).setDepth(FLAT.has(prop.kind) ? -6 : prop.y * TILE);
     });
+    // Yesterday's scrubbing has lasted, where there is none to do today.
+    if (house) place.props.forEach((prop, i) => prop.kind === 'stain' && !this.world.spots.some((s) => s.prop === prop) && this.propPics[i]!.setVisible(false));
     this.gate = null;
     if (place.has('gate')) {
       const gate = place.middleOf('gate');
@@ -151,7 +154,7 @@ export class PlayScene extends Phaser.Scene {
     this.scene.launch('hud', { play: this });
     this.game.events.on('hidden', this.hush, this);
     this.events.once('shutdown', () => this.game.events.off('hidden', this.hush, this));
-    this.say(street ? 'London! Now, who needs a hand?' : 'Right. Time to go.', () => this.world.player.pos, street ? 3.4 : 2.4);
+    this.say(house ? house.today.hello : street ? 'London! Now, who needs a hand?' : 'Right. Time to go.', () => this.world.player.pos, house || street ? 3.4 : 2.4);
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -190,7 +193,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     this.calm = world.guards.some((g) => g.mode === 'chase') ? 2.5 : this.calm - delta;
-    setMood(this.calm > 0 ? 'peril' : world.street ? 'jaunty' : 'creepy');
+    setMood(this.calm > 0 ? 'peril' : world.house ? 'grand' : world.street ? 'jaunty' : 'creepy');
   }
 
   private makeWorkSounds(delta: number): void {
@@ -223,7 +226,7 @@ export class PlayScene extends Phaser.Scene {
     for (const key of [keys.p, keys.esc]) {
       key.on('down', () => {
         // The end screen has its own keys.
-        if (this.world.phase === 'won') return;
+        if (this.world.phase === 'won' || this.world.phase === 'bed') return;
         this.game.events.emit('paused');
         this.hush();
         this.scene.pause();
@@ -245,7 +248,9 @@ export class PlayScene extends Phaser.Scene {
       const { kid } = event;
       const { role } = kid.def;
       const shout = role.friend && role.favour.kind === 'racket' ? role.favour.shout : '';
-      const line = 'line' in event ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...SAYINGS[event.type] ?? ['...']]);
+      const { tales } = kid.def;
+      const own = tales && { bullySaw: tales.saw, bullyTold: tales.told, bribed: tales.bribed, racket: null, warned: null, kidSays: null, sneers: null }[event.type];
+      const line = 'line' in event ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...own ?? SAYINGS[event.type] ?? ['...']]);
       this.say(line, () => kid.pos, 'line' in event ? 1.6 + line.length * 0.045 : 2);
     }
     switch (event.type) {
@@ -310,7 +315,9 @@ export class PlayScene extends Phaser.Scene {
       case 'spotDone': {
         sound.done();
         const i = this.world.place.props.indexOf(event.spot.prop);
-        if (event.spot.prop.kind === 'loom') this.propPics[i]!.setTexture(`${propKey(this.world.level.id, i)}-mended`);
+        const after = `${propKey(this.world.level.id, i)}-done`;
+        if (this.textures.exists(after)) this.propPics[i]!.setTexture(after);
+        if (event.spot.prop.kind === 'fireplace') this.warm(event.spot.prop);
         if (event.spot.prop.kind === 'stain') this.propPics[i]!.setVisible(false);
         if (event.spot.prop.kind === 'carpet') this.dust(event.spot.prop);
         this.say('That one is done!', child, 1.5);
@@ -369,7 +376,7 @@ export class PlayScene extends Phaser.Scene {
         break;
       case 'won':
         sound.win();
-        if (this.levelId === 'workhouse') openLevel('streets');
+        openLevel(this.levelId === 'workhouse' ? 'streets' : 'house');
         break;
       case 'folkSays':
         sound.rustle();
@@ -415,25 +422,55 @@ export class PlayScene extends Phaser.Scene {
         this.goUpChimney();
         break;
       case 'notNow':
-        this.say('Not with a constable on my heels!', child, 2);
+        this.say(this.world.house ? 'Not while I am being chased!' : 'Not with a constable on my heels!', child, 2);
+        break;
+      case 'playGame':
+        this.setTheTable(event.spot);
+        break;
+      case 'trespass':
+        sound.huh();
+        this.say(`Ooh. I am not allowed in ${event.room.name}.`, child, 2.4);
+        break;
+      case 'houseJobDone':
+        this.say(event.left ? 'Job done! What is next?' : 'Every job done! Bed for me.', child, 2.6);
+        break;
+      case 'notDone': {
+        sound.huh();
+        const bed = this.world.house!.bed();
+        const butler = this.world.guards.find((g) => g.def.id === 'butler');
+        const words = `To bed? You have not finished: ${event.undone.map((j) => j.title.toLowerCase()).join(', ')}.\nPress Space again if you do not care.`;
+        // He has a way of being heard all over the house.
+        this.say(`${butler?.def.name ?? 'The butler'}: ${words}`, () => bed, 5);
+        break;
+      }
+      case 'bedtime':
+        saveHouse(event.verdict.next);
         break;
     }
   }
 
-  /** The street stands still while Oliver is up the chimney. */
   private goUpChimney(): void {
+    this.playSmallGame('chimney', { pace: pace(this.world.player.energy), done: (seconds) => this.world.street!.chimneySwept(seconds) } satisfies ChimneyStart);
+  }
+
+  private setTheTable(spot: JobSpot): void {
+    this.playSmallGame('table', { def: spot.job.game!, pace: pace(this.world.player.energy), done: (seconds) => this.world.wonGame(spot, seconds) } satisfies TableStart);
+  }
+
+  /** Everything here stands still while a small game is played in a scene of its own. */
+  private playSmallGame<Start extends ChimneyStart | TableStart>(scene: string, start: Start): void {
     this.scene.sleep('hud');
-    this.scene.launch('chimney', {
-      pace: pace(this.world.player.energy),
-      done: (seconds) => {
-        this.world.street!.chimneySwept(seconds);
+    this.scene.launch(scene, {
+      ...start,
+      done: (seconds: number) => {
+        start.done(seconds);
         this.input.keyboard!.resetKeys();
         Object.assign(this.pressed, NOTHING_PRESSED);
         this.scene.wake('hud');
         this.scene.resume();
         this.cameras.main.fadeIn(350);
       },
-    } satisfies ChimneyStart);
+    });
     this.scene.pause();
   }
 
@@ -445,6 +482,13 @@ export class PlayScene extends Phaser.Scene {
       this.tweens.add({ targets: pic, y: y - 135, duration: 420, delay: i * 90, ease: 'Quad.out', onStart: () => sound.coin() });
       this.tweens.add({ targets: pic, alpha: 0, duration: 350, delay: 750 + i * 90, onComplete: () => pic.destroy() });
     }
+  }
+
+  /** A fire that has just been lit. */
+  private warm(at: Vec): void {
+    const { x, y } = px(at);
+    const glow = this.add.image(x, y + 6, 'glow').setScale(1.5).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(50_002);
+    this.tweens.add({ targets: glow, alpha: 0.7, duration: 900, onComplete: () => this.tweens.add({ targets: glow, alpha: 0.55, scale: 1.4, duration: 280, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
   }
 
   /** The last of what was in a carpet. */
@@ -471,7 +515,7 @@ export class PlayScene extends Phaser.Scene {
       b.text.destroy();
       return false;
     });
-    const text = label(this, 0, 0, words, 17, { color: DARK, backgroundColor: '#e9dfc6', padding: { x: 9, y: 5 } })
+    const text = label(this, 0, 0, words, 17, { color: DARK, backgroundColor: '#e9dfc6', padding: { x: 9, y: 5 }, wordWrap: { width: 580 } })
       .setOrigin(0.5, 1).setDepth(100_000);
     this.bubbles.push({ text, at, left: seconds });
   }
@@ -488,7 +532,9 @@ export class PlayScene extends Phaser.Scene {
       const { x, y } = px(b.at());
       const half = b.text.width / 2 + 8;
       const onScreen = view.contains(x, y);
-      b.text.setPosition(onScreen ? Phaser.Math.Clamp(x, view.left + half, view.right - half) : x, y - 122);
+      // The house's attic is at the top of the map, where the job list and the black marks would cover the words.
+      const [left, right] = this.world.house && y - 122 - b.text.height < view.top + 200 ? [280, 356] : [0, 0];
+      b.text.setPosition(onScreen ? Phaser.Math.Clamp(x, view.left + left + half, view.right - right - half) : x, y - 122);
       this.makeRoom(b.text, placed, view.top + 70);
       placed.push(b.text);
       return true;
@@ -521,7 +567,7 @@ export class PlayScene extends Phaser.Scene {
       const { kind, shape } = player.hiddenIn;
       const at = px(player.hiddenIn);
       // Peeping out of the lid, the door or the dark under the bed.
-      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : kind === 'den' ? 6 : 24;
+      const lift = kind === 'cupboard' ? 58 : kind === 'bed' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : kind === 'barrel' ? 45 : kind === 'den' ? 6 : kind === 'curtain' ? 62 : kind === 'sofa' ? 58 : kind === 'fourposter' && shape.kind === 'box' ? 9 - (shape.h / 2) * TILE : 24;
       this.eyes.setPosition(at.x + (kind === 'cupboard' ? 14 : kind === 'den' ? 2 : 0) + Math.sin(clock * 1.5) * 2, at.y - lift);
     }
 
@@ -596,10 +642,19 @@ export class PlayScene extends Phaser.Scene {
 
   /** A tag at the player's feet while nobody minds them, fading as that wears off. */
   private showSafety(): void {
-    const { world, busy } = this;
+    const { world } = this;
     const { x, y } = px(world.player.pos);
-    busy.setPosition(x, y + 20).setAlpha(Math.min(1, world.safeness))
+    if (world.house && !world.house.allowed && world.phase === 'playing') {
+      this.tag('Not allowed in here', '#f3d9c9', '#8a2f26').setPosition(x, y + 20).setAlpha(1).setVisible(!world.player.hiddenIn);
+      return;
+    }
+    this.tag('Hard at work', '#e4ecc9', '#3f5230').setPosition(x, y + 20).setAlpha(Math.min(1, world.safeness))
       .setVisible(world.safe && !world.outside && world.phase === 'playing' && !world.guards.some((g) => g.mode === 'chase'));
+  }
+
+  private tag(words: string, colour: string, back: string): Phaser.GameObjects.Text {
+    if (this.busy.text !== words) this.busy.setText(words).setColor(colour).setBackgroundColor(back);
+    return this.busy;
   }
 
   /** How far along the chore is, just over the player's head. */
@@ -620,7 +675,7 @@ export class PlayScene extends Phaser.Scene {
     if (!action || action.kind === 'leave' || this.world.working || this.world.street?.pinching) return;
     // A small bobbing pointer over whatever Space would use.
     const { x, y } = px(action.at);
-    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, fetch: 74, talk: 92, bribe: 104, ask: 122, sell: 122, handOver: 122, pinch: 122, buy: 82, dog: 50, climb: 96 }[action.kind];
+    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, game: 84, sleep: 60, fetch: 74, talk: 92, bribe: 104, ask: 122, sell: 122, handOver: 122, pinch: 122, buy: 82, dog: 50, climb: 96 }[action.kind];
     const top = y - tall - (action.kind === 'hide' && action.prop.kind === 'cupboard' ? 52 : 0) - Math.sin(this.time.now / 180) * 3;
     this.marks.fillStyle(0x15110f, 0.7).fillTriangle(x - 10, top - 14, x + 10, top - 14, x, top + 2);
     this.marks.fillStyle(0xe8c878, 1).fillTriangle(x - 7, top - 12, x + 7, top - 12, x, top - 1);

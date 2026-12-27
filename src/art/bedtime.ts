@@ -1,0 +1,75 @@
+import { PERSON, drawPerson } from './people.ts';
+import { type Ctx, blob, box, chance, curve, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
+
+/** Oliver's attic at night: bed, moon and rafters. The butler's book goes on the right. */
+export function paintAttic(c: Ctx, w: number, h: number): void {
+  box(c, 0, 0, w, h, 0, fade(c, 0, 0, 0, h, '#2b2a3c', '#3c3444'));
+  // Sloping boards.
+  for (let i = 0; i < 18; i++) {
+    const x = i * 80 - 20;
+    poly(c, [[x, 0], [x + 76, 0], [x + 60, 560], [x - 16, 560]], fade(c, x, 0, x + 76, 0, '#453a42', '#383140'));
+    grain(c, x, 0, 60, 560, i, 0.5);
+  }
+  for (const x of [60, 640]) poly(c, [[x, 0], [x + 46, 0], [x - 30, 560], [x - 76, 560]], '#2a2230');
+  // A round window, a moon, and the chimneys of London.
+  oval(c, 380, 190, 104, 104, '#231c28');
+  c.save();
+  c.beginPath();
+  c.arc(380, 190, 90, 0, Math.PI * 2);
+  c.clip();
+  c.fillStyle = fade(c, 0, 100, 0, 280, '#1f2c4c', '#4a5f88');
+  c.fillRect(280, 90, 200, 200);
+  oval(c, 415, 155, 27, 27, '#f3ecd0');
+  oval(c, 406, 149, 5, 4, 'rgba(180,170,140,0.5)');
+  for (let i = 0; i < 16; i++) oval(c, 290 + chance(i, 1) * 180, 100 + chance(i, 2) * 90, 1.4, 1.4, '#e9e6d4');
+  for (let i = 0; i < 7; i++) box(c, 286 + i * 29, 244 - chance(i, 6) * 26, 31, 90, 0, '#141a2c');
+  c.restore();
+  line(c, [380, 100, 380, 280], '#231c28', 7);
+  line(c, [290, 190, 470, 190], '#231c28', 7);
+  poly(c, [[330, 296], [440, 296], [660, 700], [330, 700]], 'rgba(150,175,225,0.09)');
+  // Floor.
+  box(c, 0, 556, w, h - 556, 0, fade(c, 0, 556, 0, h, '#4b3a34', '#291e1f'));
+  for (let i = 0; i < 6; i++) line(c, [0, 580 + i * 42, w, 580 + i * 42], 'rgba(15,8,10,0.5)', 2);
+  grain(c, 0, 556, w, h - 556, 9, 1);
+  bed(c);
+  // A box for a table, with a candle on it.
+  softShadow(c, 562, 690, 74, 16, 0.6);
+  box(c, 508, 588, 108, 98, 2, fade(c, 508, 0, 616, 0, '#74553c', '#4a3427'));
+  for (const y of [620, 652]) line(c, [510, y, 614, y], 'rgba(20,10,8,0.5)', 2);
+  oval(c, 562, 588, 25, 7, '#8b7440');
+  box(c, 555, 550, 14, 38, 3, '#e4dfd0');
+  oval(c, 562, 540, 6, 13, '#ffc864');
+  oval(c, 562, 543, 3, 7, '#fff6d8');
+}
+
+function bed(c: Ctx): void {
+  softShadow(c, 270, 712, 270, 26, 0.7);
+  for (const x of [50, 470]) box(c, x, x === 50 ? 470 : 560, 18, x === 50 ? 236 : 146, 4, '#6f5038');
+  box(c, 60, 626, 418, 44, 4, '#5a4030');
+  box(c, 62, 588, 414, 46, 12, '#cfc8b8');
+  blob(c, [[70, 590], [76, 552], [120, 540], [180, 552], [186, 588], [130, 600]], '#ece6d8');
+  // Somebody small and tired, his cap still on.
+  c.save();
+  c.translate(150, 742);
+  c.scale(2.6, 2.6);
+  c.beginPath();
+  c.rect(-60, -110, 120, 52);
+  c.clip();
+  c.translate(-PERSON.width / 2, -PERSON.feetY);
+  drawPerson(c, 'child', 'down', 0, 'asleep');
+  c.restore();
+  blob(c, [[92, 612], [120, 584], [200, 580], [300, 560], [400, 578], [474, 590], [482, 660], [300, 668], [96, 664]], '#4c6a6b');
+  const patches = ['#8a4038', '#c9a45c', '#4c6a6b', '#7a5f86', '#6d7f45', '#b9b09a'];
+  for (let x = 0; x < 9; x++) for (let y = 0; y < 2; y++) box(c, 112 + x * 40, 592 + y * 36, 38, 34, 3, patches[Math.floor(chance(x, y, 3) * 6)]!);
+  curve(c, [96, 612], [180, 592], [470, 590], 'rgba(255,255,255,0.18)', 5);
+}
+
+/** The butler's book, open at today. */
+export function paintBook(c: Ctx, w: number, h: number): void {
+  softShadow(c, w / 2 + 6, h / 2 + 14, w * 0.62, h * 0.6, 0.6);
+  box(c, 14, 14, w - 28, h - 28, 8, '#4d1f24');
+  box(c, 24, 22, w - 48, h - 44, 3, '#cbbd95');
+  box(c, 22, 20, w - 50, h - 44, 3, fade(c, 22, 0, w - 28, 0, '#d2c39b', '#f1e8d0', '#ece1c3'));
+  for (let y = 104; y < h - 60; y += 34) line(c, [44, y, w - 50, y], 'rgba(90,110,150,0.18)', 1.2);
+  line(c, [74, 24, 74, h - 28], 'rgba(170,60,60,0.35)', 1.6);
+}

@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { TILE } from '../art/shapes.ts';
+import { type House, type Scolding, TOO_MANY_MARKS, type Verdict } from '../sim/house.ts';
 import { hungerWord } from '../sim/hunger.ts';
 import { objective, rankFor, streetRankFor } from '../sim/story.ts';
 import type { Street } from '../sim/street.ts';
 import type { GameEvent, Interaction, Punishment, Smack } from '../sim/world.ts';
 import type { PlayScene } from './PlayScene.ts';
+import type { BedtimeStart } from './BedtimeScene.ts';
 import type { SupperStart } from './SupperScene.ts';
 import { bustKey } from './pictures.ts';
 import { CREAM, DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
@@ -48,18 +50,22 @@ export class HudScene extends Phaser.Scene {
     panel(this, VIEW.width - 356, 68, 340, 40);
     this.tummy = label(this, VIEW.width - 340, 78, '', 17);
     this.bars = this.add.graphics();
-    const { level, street } = this.play.world;
+    const { jobs: chores, street, house } = this.play.world;
     this.purse = null;
-    if (street) {
+    if (house) {
+      panel(this, VIEW.width - 356, 160, 340, 40);
+      label(this, VIEW.width - 340, 170, 'Black marks:', 17);
+    }
+    if (street || house) {
       panel(this, VIEW.width - 356, 114, 340, 40);
       this.add.image(VIEW.width - 326, 134, 'coin').setScale(0.75 / 3);
       this.purse = label(this, VIEW.width - 306, 124, '', 17);
     }
-    const jobs = street ? street.def.jobs : level.jobs;
+    const jobs = street ? street.def.jobs : chores;
     this.chores = jobs.map((_, i) => label(this, 34, 101 + i * 23, '', 16));
     this.choreList = this.add.container(0, 0, [
       panel(this, 16, 68, 262, 40 + jobs.length * 23, 0.7),
-      label(this, 34, 78, street ? 'Jobs (paid in coins)' : 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
+      label(this, 34, 78, house ? `${house.rank}, day ${house.state.day}` : street ? 'Jobs (paid in coins)' : 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
       ...this.chores,
     ]);
     this.prompt = label(this, VIEW.width / 2, VIEW.height - 74, '', 25,
@@ -111,7 +117,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showBars(): void {
-    const { player, spots, level, street } = this.play.world;
+    const { player, spots, jobs, street, house } = this.play.world;
     const { bars } = this;
     this.tummy.setText(`Tummy:  ${hungerWord(player.energy)}`);
     const colour = player.energy < 25 ? 0xb8452f : player.energy < 50 ? 0xd08a34 : 0x7f9a4c;
@@ -119,6 +125,7 @@ export class HudScene extends Phaser.Scene {
     bars.clear().fillStyle(0x3a302a, 1).fillRoundedRect(x, 81, 118, 14, 4);
     bars.fillStyle(colour, 1).fillRoundedRect(x, 81, Math.max(8, player.energy * 1.18), 14, 4);
 
+    if (house) this.showMarks(house);
     this.choreList.setVisible(!this.play.world.outside);
     if (street) {
       this.purse?.setText(`Coins:  ${street.coins}${street.stolen ? `   (${street.stolen} pinched)` : ''}`);
@@ -131,7 +138,7 @@ export class HudScene extends Phaser.Scene {
       });
       return;
     }
-    level.jobs.forEach((job, i) => {
+    jobs.forEach((job, i) => {
       const mine = spots.filter((s) => s.job === job);
       const done = mine.filter((s) => s.done).length;
       const count = mine.length > 1 ? `  ${done} of ${mine.length}` : '';
@@ -139,8 +146,23 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  private showMarks(house: House): void {
+    this.purse?.setText(`Coins:  ${house.state.coins}`);
+    for (let i = 0; i < TOO_MANY_MARKS; i++) {
+      const [x, y] = [VIEW.width - 196 + i * 32, 180];
+      if (i < house.marks.length) this.bars.fillStyle(0xb8452f, 1).fillCircle(x, y, 9).fillStyle(0x0d0a0c, 1).fillCircle(x, y, 7);
+      else this.bars.lineStyle(2, 0xdcb765, 0.75).strokeCircle(x, y, 8);
+    }
+  }
+
   private onSim(event: GameEvent): void {
-    if (event.type === 'caught') {
+    if (event.type === 'caught' && event.scolding) {
+      this.showOverlay('Caught!', `“${event.line}”\n${event.guard.def.name}\n\n${scolded(event.scolding)}`,
+        event.scolding.toBed ? 'Straight to bed...' : 'Marched back below stairs...', { bust: event.guard.def.look, key: false });
+    } else if (event.type === 'bedtime') {
+      this.clearOverlay();
+      this.goToBed(event.verdict);
+    } else if (event.type === 'caught') {
       this.showOverlay('Caught!', `“${event.line}”\n${event.guard.def.name}\n\n${event.smack ? smackCosts(event.smack) : consequences(event.punishment)}`,
         event.smack ? 'Marched back to Grimstone Road...' : event.punishment ? 'Marched back to bed...' : 'Marched back to the gate...',
         { bust: event.guard.def.look, key: event.punishment?.lostKey ?? false });
@@ -175,6 +197,20 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: note, alpha: 0, delay: 600, duration: 400, onComplete: () => note.destroy() });
   }
 
+  /** The butler's verdict, then up again for another day. */
+  private goToBed(verdict: Verdict): void {
+    this.scene.pause('play');
+    const leave = (go: () => void) => (): void => {
+      this.scene.stop('play');
+      go();
+    };
+    this.scene.launch('bedtime', {
+      verdict,
+      morning: leave(() => this.scene.start('play', { level: 'house' })),
+      title: leave(() => this.scene.start('title')),
+    } satisfies BedtimeStart);
+  }
+
   /** A feast and a letter come before the end screen of the streets. */
   private haveSupper(street: Street): void {
     this.scene.pause('play');
@@ -193,9 +229,9 @@ export class HudScene extends Phaser.Scene {
     if (street) {
       const day = street.timesPinched === 0 ? 'Nothing pinched' : `Pinched ${street.timesPinched} time${street.timesPinched === 1 ? '' : 's'}`;
       this.showOverlay('A place at last!',
-        `Six jobs done, one enormous supper, and a place in a posh house. Not bad for somebody who had only fluff in their pockets.\n\n${caught}   •   ${day}   •   Coins: ${street.coins}   •   ${minutes}:${seconds}\n\nThey'll call you: ${streetRankFor(timesCaught, street.timesPinched)}\n\nLarkspur House is a story for another day.`,
-        'Press Enter for another day in London, or T for the title');
-      this.whenPressed({ ENTER: () => this.scene.start('play', { level: 'streets' }), T: () => this.scene.start('title') });
+        `Six jobs done, one enormous supper, and a place in a posh house. Not bad for somebody who had only fluff in their pockets.\n\n${caught}   •   ${day}   •   Coins: ${street.coins}   •   ${minutes}:${seconds}\n\nThey'll call you: ${streetRankFor(timesCaught, street.timesPinched)}`,
+        'Enter: Larkspur House     R: London again     T: title');
+      this.whenPressed({ ENTER: () => this.scene.start('play', { level: 'house' }), R: () => this.scene.start('play', { level: 'streets' }), T: () => this.scene.start('title') });
       return;
     }
     this.showOverlay('You’ve escaped!',
@@ -259,7 +295,9 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
     case 'climb': return 'Space:  Climb up the chimney';
     case 'dog': return 'Space:  Call the little dog';
     case 'work': return `Hold Space:  ${action.spot.job.verb}`;
-    case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up some ${action.job.fetch!.what}`;
+    case 'game': return `Space:  ${action.spot.job.verb}`;
+    case 'sleep': return 'Space:  Go to bed';
+    case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up ${/^(jug|scuttle)/.test(action.job.fetch!.what) ? 'a' : 'some'} ${action.job.fetch!.what}`;
     case 'leave': return 'Space:  Climb out';
     case 'hide': return `Space:  ${action.text}`;
     case 'bell': return 'Space:  Ring the dinner bell';
@@ -273,6 +311,14 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
 }
 
 const pocketOf = (name: string): string => `${name}'s pocket`;
+
+function scolded({ mark, marks, lost, toBed }: Scolding): string {
+  return [
+    `A black mark in Mr Starch’s book, for ${mark.why === 'pinching' ? 'pinching' : `being in ${mark.where}`}.`,
+    ...(lost.length ? [`He takes back the ${lost.join(' and the ')}.`] : []),
+    toBed ? 'That makes three. No more work for you today.' : `${marks === 1 ? 'That is one' : 'That is two'}. Three make a bad day.`,
+  ].join('\n');
+}
 
 function smackCosts({ stolenCoins, food }: Smack): string {
   return [

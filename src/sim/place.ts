@@ -1,12 +1,13 @@
 import { type Shape, type Vec, clamp, dist, edge, rayHit } from './geometry.ts';
 import { PROPS, type PropDef, shapeOf } from './props.ts';
 
-export type Ground = 'wall' | 'floor' | 'flags' | 'yard' | 'pavement' | 'road' | 'gate' | 'exit' | 'square' | 'alley' | 'green' | 'fog';
+export type Ground = 'wall' | 'floor' | 'flags' | 'yard' | 'pavement' | 'road' | 'gate' | 'exit' | 'square' | 'alley' | 'green' | 'fog' | 'carpet' | 'marble' | 'stairs';
 
 const LEGEND: Readonly<Record<string, Ground>> = {
   '#': 'wall', '.': 'floor', ':': 'flags', ',': 'yard', '-': 'pavement', '=': 'road', G: 'gate', E: 'exit',
   // Fog is a street that carries on, but not for the likes of you.
   o: 'square', ';': 'alley', g: 'green', f: 'fog',
+  c: 'carpet', m: 'marble', s: 'stairs',
 };
 
 /** Path-finding squares per tile, and the room a body needs around it. */

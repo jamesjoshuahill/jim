@@ -43,6 +43,8 @@ interface Style {
   muddy?: boolean;
   /** A wooden leg. */
   peg?: boolean;
+  /** White curls over the ears, tied at the back. */
+  wig?: boolean;
 }
 
 const kid = (over: Partial<Style>): Style => ({
@@ -64,6 +66,14 @@ const STYLES: Record<Look, Style> = {
   overseer: { tall: 107, shoulders: 13, waist: 11.5, head: 9.8, coat: '#5a5a4e', hem: 0.72, legs: '#2f2c30', waistcoat: '#6d3b36', buttons: '#cdb068', skin: '#e0b79c', hair: '#6b3f22', beard: 'moustache', hat: 'bowler' },
   porter: { tall: 100, shoulders: 14, waist: 13, head: 10, coat: '#4f4c36', hem: 0.5, legs: '#39312d', scarf: '#6b3a30', skin: '#c99a7b', hair: '#98938a', beard: 'beard', hat: 'cap', hatColour: '#3b352f' },
   constable: { tall: 110, shoulders: 15.5, waist: 13.5, head: 10, coat: '#24304a', hem: 0.56, legs: '#1c2233', buttons: '#c5ccd8', skin: '#7b5038', hair: '#1c1718', beard: 'moustache', hat: 'helmet' },
+
+  // Larkspur House.
+  butler: { tall: 112, shoulders: 13.5, waist: 12, head: 10, coat: '#22212a', hem: 0.5, legs: '#3b3a44', waistcoat: '#c9c2b2', buttons: '#8d8779', skin: '#e2b99c', hair: '#8f8b86', beard: 'whiskers', hat: 'none' },
+  housekeeper: { tall: 101, shoulders: 13, waist: 12.5, head: 10, skirt: true, hem: 0.03, coat: '#3c2f4a', legs: '#25232a', apron: '#efeae0', skin: '#8a5c42', hair: '#5a5455', hat: 'mob', glasses: true },
+  housecook: { tall: 94, shoulders: 17, waist: 19.5, head: 11, skirt: true, hem: 0.05, coat: '#4c6a6b', legs: '#2c2527', apron: '#efeae0', skin: '#e6b79c', hair: '#a4552a', hat: 'cook' },
+  sneed: { tall: 114, shoulders: 13, waist: 10.5, head: 9.6, coat: '#8e2f3a', hem: 0.62, legs: '#efe9da', waistcoat: '#c9a557', buttons: '#ffe9a8', skin: '#ecc9b2', hair: '#eeebe4', hat: 'none', wig: true },
+  dilly: kid({ tall: 74, skirt: true, hem: 0.26, coat: '#5d7690', apron: '#e2dccd', skin: '#7b5038', hair: '#1c1718', long: true, hat: 'mob' }),
+  bert: kid({ tall: 80, shoulders: 11.5, coat: '#7a6236', scarf: '#8a4038', legs: '#4a4038', skin: '#e2b99c', hair: '#a4552a', freckles: true, hat: 'cap', hatColour: '#6b5a44' }),
 
   // The streets.
   beanpole: { tall: 117, shoulders: 11.5, waist: 9.5, head: 9.2, coat: '#24304a', hem: 0.6, legs: '#1c2233', buttons: '#c5ccd8', skin: '#e6bfa4', hair: '#a4552a', beard: 'whiskers', hat: 'helmet' },
@@ -308,6 +318,12 @@ function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
   }
   if (s.freckles && facing !== 'up') {
     for (const [x, y] of side ? [[0.5, 0.3], [0.66, 0.36], [0.38, 0.38]] as const : [[-0.5, 0.26], [-0.36, 0.34], [0.38, 0.28], [0.54, 0.34], [-0.62, 0.36]] as const) oval(c, x * r, y * r, 0.5, 0.5, 'rgba(120,60,30,0.42)');
+  }
+  if (s.wig) {
+    const powder = (x: number, y: number): void => oval(c, x * r, y * r, r * 0.34, r * 0.27, fade(c, x * r - 3, y * r - 3, x * r + 3, y * r + 3, '#fbf9f4', '#bdb7ac'));
+    for (const x of side ? [-0.3] : [-1.02, 1.02]) for (const y of [0.05, 0.5]) powder(x, y);
+    if (facing !== 'down') blob(c, side ? [[-r, r * 0.3], [-r * 0.7, r * 0.5], [-r * 0.9, r * 1.7], [-r * 1.4, r * 1.6]] : [[-r * 0.3, r * 0.6], [r * 0.3, r * 0.6], [r * 0.25, r * 1.8], [-r * 0.25, r * 1.8]], '#dcd7cc');
+    if (facing !== 'down') oval(c, side ? -r * 0.95 : 0, r * 0.75, r * 0.3, r * 0.2, '#22212a');
   }
   if (s.beard && facing !== 'up') beard(c, s, side);
   if (s.glasses && facing !== 'up') {

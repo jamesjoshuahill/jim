@@ -11,6 +11,8 @@ export const FOOD_FILLS: Readonly<Record<string, number>> = {
   'hot potato': 35,
   'heel of bread': 20,
   'bowl of cold gruel': 15,
+  'bowl of porridge': 45,
+  'iced cake': 35,
 };
 
 /** How fast you walk, run and work: 0.7 when famished, 1 at half full, 1.12 when stuffed. */
