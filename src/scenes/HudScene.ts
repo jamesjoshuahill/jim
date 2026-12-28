@@ -9,7 +9,7 @@ import type { PlayScene } from './PlayScene.ts';
 import type { BedtimeStart } from './BedtimeScene.ts';
 import type { SupperStart } from './SupperScene.ts';
 import { bustKey } from './pictures.ts';
-import { CREAM, DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
+import { CREAM, DARK, GOLD, VIEW, dayClock, fitCamera, label, panel } from './ui.ts';
 
 /** Everything pinned to the screen: goal, pockets, prompts and the big messages. */
 export class HudScene extends Phaser.Scene {
@@ -26,6 +26,7 @@ export class HudScene extends Phaser.Scene {
   private markCount!: Phaser.GameObjects.Text;
   /** One ink blot for each black mark there can be. */
   private blots: Phaser.GameObjects.Graphics[] = [];
+  private clock: ReturnType<typeof dayClock> | null = null;
   private purse: Phaser.GameObjects.Text | null = null;
   private bars!: Phaser.GameObjects.Graphics;
   private overlay: Phaser.GameObjects.Container | null = null;
@@ -55,6 +56,7 @@ export class HudScene extends Phaser.Scene {
     this.bars = this.add.graphics();
     const { jobs: chores, street, house } = this.play.world;
     this.purse = null;
+    this.clock = house && house.timeLeft !== null ? dayClock(this, 608, 14) : null;
     if (house) {
       panel(this, VIEW.width - 356, 160, 340, 64);
       label(this, VIEW.width - 340, 170, 'Black marks', 17);
@@ -162,6 +164,7 @@ export class HudScene extends Phaser.Scene {
 
   private showMarks(house: House): void {
     this.purse?.setText(`Coins:  ${house.coins}`);
+    if (house.dayTime) this.clock?.(house.dayTime, house.undone().length === 0);
     const marks = house.marks.length;
     this.markCount.setText(`${marks} of ${TOO_MANY_MARKS}`).setColor(marks === 0 ? CREAM : marks < TOO_MANY_MARKS - 1 ? GOLD : '#f0a08a');
     this.blots.forEach((pic, i) => {

@@ -6,7 +6,7 @@ import { setMood } from '../music.ts';
 import { GARMENTS, RACKS, type Rack, Wardrobe, type WardrobeEvent, type Wish } from '../sim/wardrobe.ts';
 import { sound, toggleMute } from '../sound.ts';
 import { draw } from './pictures.ts';
-import { CREAM, DARK, GOLD, VIEW, fitCamera, label, panel, pausedSign } from './ui.ts';
+import { CREAM, DARK, GOLD, VIEW, type DayTime, dayClock, fitCamera, label, panel, pausedSign } from './ui.ts';
 
 const HIM = { x: 330, y: 740 } as const;
 const SHELF = { x: 560, w: 660, y: { hat: 262, coat: 468, boots: 674 } } as const;
@@ -17,6 +17,8 @@ const WORN = ['Ah. Quite so.', 'Yes. I feel taller.', 'That is the very one.'];
 
 export interface WardrobeStart {
   wish: Wish;
+  /** The time until bedtime when it began, if there is one. */
+  day: DayTime | null;
   done: (seconds: number) => void;
 }
 
@@ -30,6 +32,7 @@ export class WardrobeScene extends Phaser.Scene {
   private reply!: Phaser.GameObjects.Text;
   private paused: Phaser.GameObjects.Container | null = null;
   private leaving = false;
+  private clock: ReturnType<typeof dayClock> | null = null;
 
   constructor() {
     super('wardrobe');
@@ -57,6 +60,7 @@ export class WardrobeScene extends Phaser.Scene {
 
     panel(this, 16, 14, 330, 48);
     label(this, 34, 26, 'Dress the gentleman', 21);
+    this.clock = this.start.day ? dayClock(this, 16, 68) : null;
     label(this, 375, 16, `“${this.start.wish.hint}”`, 22, { color: DARK, backgroundColor: '#e9dfc6', padding: { x: 14, y: 9 }, fontStyle: 'italic', wordWrap: { width: 840 } });
     this.reply = label(this, HIM.x, 172, '', 21, { color: DARK, backgroundColor: '#e9dfc6', padding: { x: 11, y: 7 }, wordWrap: { width: 380 }, align: 'center' }).setOrigin(0.5, 1).setAlpha(0).setDepth(5);
     label(this, VIEW.width / 2, VIEW.height - 16, 'Choose: arrows / WASD    Offer it to him: Space    Pause: P', 18, { stroke: DARK, strokeThickness: 5 }).setOrigin(0.5, 1);
@@ -109,6 +113,8 @@ export class WardrobeScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     setMood(this.paused ? 'silent' : 'grand');
     if (!this.paused && !this.leaving) this.wardrobe.step({ along: 0, rack: 0, offer: false }, Math.min(deltaMs / 1000, 0.1));
+    const { day } = this.start;
+    if (day) this.clock?.({ ...day, left: day.left - this.wardrobe.time });
   }
 
   private react(event: WardrobeEvent): void {

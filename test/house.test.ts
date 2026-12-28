@@ -287,6 +287,45 @@ test('a small game is played instead of holding Space, and finishes the job when
   assert.ok(w.spots[0]!.done && w.time > 30);
 });
 
+/** The same house, with a day that ends. */
+const shortDay = (length: number): LevelDef => larder({ house: { ...def, days: def.days.map((d) => ({ ...d, length })) } });
+
+test('bedtime strikes whether the work is done or not, and unfinished work makes a bad day', () => {
+  const w = new World(shortDay(40), rich);
+  const events = run(w, 39);
+  assert.deepEqual(types(events), ['nearlyBedtime'], 'one warning');
+  assert.equal(w.phase, 'playing');
+  const last = run(w, 2);
+  assert.deepEqual(types(last), ['bedtimeStruck', 'bedtime']);
+  const v = verdictIn(last);
+  assert.deepEqual([v.good, v.outOfTime, v.move, v.pay], [false, true, 'down', 0]);
+  assert.match(verdictWords(v), /clock struck/);
+});
+
+test('once the work is done the clock stops, and the evening is his own', () => {
+  const w = new World(shortDay(40));
+  doJobs(w);
+  const left = w.house!.timeLeft;
+  assert.deepEqual(types(run(w, 60)), []);
+  assert.equal(w.house!.timeLeft, left);
+  const v = verdictIn(sleep(w));
+  assert.deepEqual([v.good, v.outOfTime], [true, false]);
+});
+
+test('a small game uses up the day, but the job in hand still counts', () => {
+  const l = shortDay(40);
+  const jobs = l.jobs.map((j) => (j.id === 'scrub' ? { ...j, game: { kind: 'table', table: { places: 1 } } as const } : j));
+  const play = (state: HouseState, seconds: number): World => {
+    const w = new World({ ...l, jobs }, state);
+    w.wonGame(w.spots[0]!, seconds);
+    run(w, 0.1);
+    return w;
+  };
+  assert.ok(Math.abs(play(rich, 25).house!.timeLeft! - 15) < 0.2);
+  assert.equal(play(rich, 50).phase, 'bed', 'there was another job to do');
+  assert.equal(play(NEW_SERVANT, 50).phase, 'playing', 'that was the last job');
+});
+
 test('the goal is the next job, then bed', () => {
   const w = new World(larder());
   assert.equal(objective(w).at, w.spots[0]!.prop);
@@ -297,7 +336,7 @@ test('the goal is the next job, then bed', () => {
 test('the butler has something to say about every kind of day', () => {
   for (const move of ['up', 'down', 'same'] as const) for (const good of [true, false]) for (const marks of [0, 3]) {
     const mark = { why: 'pinching', where: null, by: 'Someone' } as const;
-    assert.ok(verdictWords({ good, move, marks: Array.from({ length: marks }, () => mark), jobs: [], pay: 0, from: 'A', to: 'B', finished: false, musing: null, next: NEW_SERVANT }));
+    assert.ok(verdictWords({ good, move, marks: Array.from({ length: marks }, () => mark), jobs: [], pay: 0, from: 'A', to: 'B', finished: false, musing: null, outOfTime: false, next: NEW_SERVANT }));
   }
 });
 

@@ -64,6 +64,8 @@ export interface Verdict {
   from: string;
   to: string;
   move: 'up' | 'down' | 'same';
+  /** Bedtime struck before the work was done. */
+  outOfTime: boolean;
   /** That was a good day at the best job there is. */
   finished: boolean;
   /** What he lies awake thinking about, if he found a clue today. */
@@ -86,6 +88,10 @@ export type HouseEvent =
   | { type: 'notDone'; undone: readonly JobDef[] }
   | { type: 'rings'; bell: BellDef }
   | { type: 'late'; job: JobDef; marks: number }
+  /** Not long until bedtime, with work still to do. */
+  | { type: 'nearlyBedtime' }
+  /** The clock has struck, and the work is not done. */
+  | { type: 'bedtimeStruck' }
   /** One of the staff watched him run, and it has gone in the book. */
   | { type: 'sawRunning'; guard: Guard }
   /** The rival sets out to undo something, is caught at it, or gets away with it. */
@@ -106,6 +112,8 @@ export const SPOON = 'silver spoon';
 
 /** How long the butler's warning lasts: Space again within it means bed. */
 const WARNING = 8;
+/** Seconds before bedtime that Oliver starts to worry. */
+export const NEARLY_BEDTIME = 30;
 /** With nothing else left to do, a bell rings after this long. */
 const LULL = 3;
 /** The rival's sneaking speed, how long he takes to spoil something, and how near Oliver has to be to catch him. */
@@ -138,6 +146,9 @@ export class House {
   bell: { def: BellDef; left: number } | null = null;
   private readonly bellsToCome: BellDef[];
   private clock = 0;
+  /** Seconds until bedtime, or null if today has no end. It stops once the work is done. */
+  timeLeft: number | null;
+  private worried = false;
   private lull = 0;
   private readonly run = { seen: 0, again: 0 };
   /** Silver spoons up his sleeve. */
@@ -162,6 +173,7 @@ export class House {
     this.state = state;
     // Someone promoted further than the house goes yet does the best work there is.
     this.today = def.days[Math.min(state.rank, def.days.length - 1)]!;
+    this.timeLeft = this.today.length ?? null;
     this.coins = state.coins;
     this.belongings = [...state.belongings];
     this.clues = [...state.clues];
@@ -350,7 +362,28 @@ export class House {
       this.lastTrespass = room;
     }
     if (room) this.lastIn = room;
-    if (this.sentToBed) this.goToBed();
+    this.watchTheClock(dt);
+    if (this.sentToBed || this.outOfTime) this.goToBed();
+  }
+
+  /** Bedtime comes to everybody, but the evening is Oliver's own once the work is done. */
+  private watchTheClock(dt: number): void {
+    if (this.timeLeft === null || this.undone().length === 0) return;
+    this.timeLeft = Math.max(0, this.timeLeft - dt);
+    if (this.timeLeft === 0) this.world.emit({ type: 'bedtimeStruck' });
+    else if (!this.worried && this.timeLeft <= NEARLY_BEDTIME) {
+      this.worried = true;
+      this.world.emit({ type: 'nearlyBedtime' });
+    }
+  }
+
+  /** How far through the day it is, for a clock. */
+  get dayTime(): { left: number; length: number } | null {
+    return this.timeLeft === null ? null : { left: this.timeLeft, length: this.today.length! };
+  }
+
+  private get outOfTime(): boolean {
+    return this.timeLeft === 0 && this.undone().length > 0;
   }
 
   /** Otherwise he might never know that she comes, as nothing else brings him to the yard after work. */
@@ -394,8 +427,10 @@ export class House {
     this.world.emit({ type: 'late', job, marks: this.marks.length });
   }
 
-  /** A small game runs on its own clock, but the tea cools all the same. Other bells wait. */
+  /** A small game runs on its own clock, but bedtime gets nearer and the tea cools all the same. Other bells wait. */
   spent(job: JobDef, seconds: number): void {
+    // If bedtime passes meanwhile, the job in hand still counts. It strikes at the next step.
+    if (this.timeLeft !== null) this.timeLeft = Math.max(0, this.timeLeft - seconds);
     if (this.bell?.def.job === job.id) this.runDown(seconds);
   }
 
@@ -538,6 +573,7 @@ export class House {
       from: this.rank,
       to: def.ranks[rank]!,
       move: rank > state.rank ? 'up' : rank < state.rank ? 'down' : 'same',
+      outOfTime: this.outOfTime,
       finished: good && state.rank >= def.days.length - 1,
       musing,
       next: { ...state, rank, day: state.day + 1, coins: coins + pay, belongings: [...belongings], clues: [...clues], timesPinched: this.timesPinched },

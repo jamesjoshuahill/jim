@@ -516,6 +516,13 @@ export class PlayScene extends Phaser.Scene {
         sound.caught();
         this.say('Too late! That is a black mark. But it still needs doing.', child, 3.4);
         break;
+      case 'nearlyBedtime':
+        sound.chime(1);
+        this.say('It is nearly bedtime, and I have not finished!', child, 3.4);
+        break;
+      case 'bedtimeStruck':
+        sound.chime(4);
+        break;
       case 'sneaksOff':
         sound.taunt();
         break;
@@ -598,15 +605,16 @@ export class PlayScene extends Phaser.Scene {
     const game = world.gameAt(spot);
     if (!game) return;
     const quick = pace(world.player.energy);
+    const day = world.house?.dayTime ?? null;
     const done = (seconds: number): void => world.wonGame(spot, seconds);
     if (game.kind === 'table') {
       this.menu = planMenu(Math.random, this.menu);
-      this.playSmallGame('table', { def: game.table, menu: this.menu, pace: quick, done } satisfies TableStart);
+      this.playSmallGame('table', { def: game.table, menu: this.menu, pace: quick, day, done } satisfies TableStart);
     } else if (game.kind === 'wardrobe') {
-      this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, done } satisfies WardrobeStart);
+      this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, day, done } satisfies WardrobeStart);
     } else {
       const bell = world.house?.bell;
-      this.playSmallGame('tray', { def: game.tray, look: this.look, pace: quick, bell: bell?.def.job === spot.job.id ? { left: bell.left, limit: bell.def.limit } : null, done } satisfies TrayStart);
+      this.playSmallGame('tray', { def: game.tray, look: this.look, pace: quick, bell: bell?.def.job === spot.job.id ? { left: bell.left, limit: bell.def.limit } : null, day, done } satisfies TrayStart);
     }
   }
 

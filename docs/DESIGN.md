@@ -77,7 +77,8 @@ These came from the user, mostly after playing. Ask before changing one.
 - The attic is cut up into bedrooms, one for each servant, and Oliver's is the smallest. At bedtime the others are seen asleep in theirs, and the bedtime picture shows Oliver in his bed.
 - Oliver's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper.
 - The gentleman's things are all what a Victorian gentleman would wear: nothing modern, and nothing that looks like a woman's. The first outfit for the duchess, in plum with fluffy trimmings, did.
-- Some rooms are forbidden until he is promoted. Only some jobs are timed.
+- Some rooms are forbidden until he is promoted. Only some jobs are timed, by a bell.
+- Every day has a bedtime deadline, with a clock on screen. Work left undone when it strikes makes a bad day, and he goes down a rank. Days used to have no limit, and the user always had time to finish and could not tell how long was left.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
 - Being seen running is a black mark too. How many marks he has must be easy to see at a glance.
 - A snooty footman is his rival: he hides things, blames Oliver and is never sorry. He gets his comeuppance with a trifle.
@@ -233,6 +234,7 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 - **Bedtime** starts with `PlayScene.lightsOut()`: a few seconds looking along the dark attic with everybody asleep, which Space cuts short. Then come the picture of Oliver's room and the butler's book (`BedtimeScene`).
 - **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
 - **Going to bed with jobs undone** gets one warning first.
+- **The clock** (`DayDef.length`, `House.timeLeft`) runs from morning to bedtime: 2:30, 4:00, 3:00 and 4:00 for the four ranks. Oliver worries aloud with 30 seconds left. It stops once all the work is done, so there is time for the pedlar and the clues. Small games use it up and show it too, but the shop does not. If bedtime passes during a small game, that job still counts. The lengths come from the measured players: a dutiful one who first wastes a quarter of the day must finish, as must a famished one, and one who wastes three quarters must not (`test/larkspur-dawdling.test.ts`).
 - **Each day is a fresh `World`,** built from the level and the saved state (`HouseState`). It is saved at bedtime, so reloading in the middle starts that day again. Nonsense in storage is ignored, and blocked storage only means it lasts for the visit.
 - **Bells** (`DayDef.bells`) ring one at a time, and early if there is nothing else to do. The job cannot be started before. Late means one black mark, and the job still has to be done. A small game uses up time only on its own bell.
 - **Sneed** sneaks off once a day, 12 seconds after a job is finished, to undo the part of it furthest from Oliver. Being near him with a clear view stops him for the day. He never touches timed jobs, and never spoils anything once all the work is done, so nobody is dragged back from bed. A table he has muddled needs one place setting, not all of them.

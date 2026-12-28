@@ -252,6 +252,8 @@ export interface DayDef {
   rooms: readonly string[];
   /** Coins for a good day. */
   pay: number;
+  /** Seconds from morning to bedtime, small games and all. The day has no end if left out. */
+  length?: number;
   /** In the order they ring. One at a time. */
   bells?: readonly BellDef[];
   /** What Oliver wears for this job. His own old clothes if it comes with none. */

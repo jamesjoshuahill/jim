@@ -9,7 +9,7 @@ import { clockTime } from '../sim/story.ts';
 import { TRAY, Tray, type TrayDef, type TrayEvent } from '../sim/tray.ts';
 import { sound, toggleMute } from '../sound.ts';
 import { draw } from './pictures.ts';
-import { CREAM, DARK, GOLD, VIEW, fitCamera, label, panel, pausedSign } from './ui.ts';
+import { CREAM, DARK, GOLD, VIEW, type DayTime, dayClock, fitCamera, label, panel, pausedSign } from './ui.ts';
 
 const STEP = 1 / 60;
 const FEET = { x: 430, y: 600 } as const;
@@ -28,6 +28,8 @@ export interface TrayStart {
   pace: number;
   /** Seconds until the tea is late, out of how many. Null if it already is. */
   bell: { left: number; limit: number } | null;
+  /** The time until bedtime when it began, if there is one. */
+  day: DayTime | null;
   done: (seconds: number) => void;
 }
 
@@ -50,6 +52,7 @@ export class TrayScene extends Phaser.Scene {
   /** He waits for the first key, so that nobody is caught out. */
   private ready = false;
   private leaving = false;
+  private clock: ReturnType<typeof dayClock> | null = null;
   private readied!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -111,6 +114,7 @@ export class TrayScene extends Phaser.Scene {
 
     panel(this, 16, 14, 560, 48);
     label(this, 34, 26, 'Carry up the tea, and keep the tray level', 21);
+    this.clock = this.start.day ? dayClock(this, 588, 14) : null;
     panel(this, VIEW.width - 396, 14, 380, 48);
     this.tea = label(this, VIEW.width - 378, 26, '', 21);
     this.level = this.add.graphics();
@@ -187,6 +191,8 @@ export class TrayScene extends Phaser.Scene {
   }
 
   private drawAll(): void {
+    const { day } = this.start;
+    if (day) this.clock?.({ ...day, left: day.left - this.tray.time });
     const { tray, pot, arms, keys, level } = this;
     const clock = this.time.now / 1000;
     this.way.setPosition(FEET.x - tray.at * PACE, FEET.y - this.floorAt(tray.at));

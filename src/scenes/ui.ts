@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DETAIL } from '../art/shapes.ts';
+import { NEARLY_BEDTIME } from '../sim/house.ts';
+import { clockTime } from '../sim/story.ts';
 
 /** The view in game units. The real canvas is DETAIL times bigger, so it stays sharp. */
 export const VIEW = { width: 1280, height: 800 } as const;
@@ -24,6 +26,29 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return scene.add.graphics()
     .fillStyle(0x15110f, alpha).fillRoundedRect(x, y, w, h, 5)
     .lineStyle(1.5, 0x8d7443, 0.8).strokeRoundedRect(x + 3, y + 3, w - 6, h - 6, 3);
+}
+
+/** What a clock needs to know about the day. */
+export interface DayTime {
+  left: number;
+  length: number;
+}
+
+/** The time until bedtime, on a clock whose hand reaches the top as the day ends. Returns a way to set it. */
+export function dayClock(scene: Phaser.Scene, x: number, y: number): (day: DayTime, workDone?: boolean) => void {
+  panel(scene, x, y, 284, 48);
+  const face = scene.add.graphics({ x: x + 32, y: y + 24 });
+  const words = label(scene, x + 58, y + 12, '', 21);
+  return ({ left, length }, workDone = false) => {
+    const late = !workDone && left <= NEARLY_BEDTIME;
+    const colour = late ? 0xf0a08a : 0xdcb765;
+    const hand = -Math.PI / 2 - (left / length) * Math.PI * 2;
+    face.clear().fillStyle(0xe9dcc0, 1).fillCircle(0, 0, 17);
+    // What is left of the day.
+    if (left > 0) face.fillStyle(colour, 1).slice(0, 0, 15, hand, -Math.PI / 2).fillPath();
+    face.lineStyle(2.5, 0x241c1c, 1).lineBetween(0, 0, Math.cos(hand) * 13, Math.sin(hand) * 13).strokeCircle(0, 0, 17);
+    words.setText(workDone ? 'Work done for today' : left <= 0 ? 'Bedtime!' : `Bedtime in ${clockTime(left)}`).setColor(late ? '#f0a08a' : CREAM);
+  };
 }
 
 /** Laid over a small game while it is paused. */

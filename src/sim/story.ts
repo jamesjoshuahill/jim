@@ -61,13 +61,13 @@ export function markLine({ why, where, by }: BlackMark): string {
 }
 
 /** The butler's verdict, read out at bedtime. */
-export function verdictWords({ good, marks, move, jobs, to }: Verdict): string {
+export function verdictWords({ good, marks, move, jobs, to, outOfTime }: Verdict): string {
   if (good) {
     if (move !== 'up') return 'Satisfactory. I do not say that lightly. I do not say anything lightly.';
     return `${marks.length === 0 ? 'Not one black mark. I checked twice.' : 'I have seen worse. I have seen Sneed.'} From tomorrow you are ${to}.`;
   }
   const why = marks.length >= TOO_MANY_MARKS ? 'Three black marks. I nearly ran out of ink.'
-    : `${jobs.filter((j) => !j.done).length === 1 ? 'One job' : 'Jobs'} not done. The house noticed.`;
+    : `${jobs.filter((j) => !j.done).length === 1 ? 'One job' : 'Jobs'} not done${outOfTime ? ' when the clock struck. I heard it. So did you.' : '. The house noticed.'}`;
   return `${why} ${move === 'down' ? `Tomorrow you are ${to} again.` : 'You cannot go any lower, so you may try again.'}`;
 }
 

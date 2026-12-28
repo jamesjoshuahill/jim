@@ -15,7 +15,7 @@ The streets end with a letter offering Oliver a place as a servant at Larkspur H
 | Promotion | A good day moves you up a rank, with better pay and jobs. A bad day moves you down one |
 | Jobs | A mixture. Setting the table, carrying the tea tray and dressing the gentleman are small games. The rest, including making the fire, are hold Space |
 | Trouble | Rooms you may not enter yet, some jobs against the clock, a rival servant, things to pinch |
-| Clock | Only some jobs are timed. Otherwise explore, and go to bed when ready |
+| Clock | Every day has a bedtime deadline, shown on a clock, and some jobs are also timed by a bell. Once the work is done, explore, and go to bed when ready |
 | Caught | A black mark in the butler's book, and you lose what you pinched. Three make a bad day |
 | Rival | A snooty footman who hides your things and blames you. Never sorry; he gets his comeuppance with a trifle at the party |
 | Gentleman | Mysterious. His secret is that he was a workhouse boy too. Clues turn up as rooms open |

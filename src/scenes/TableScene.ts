@@ -6,7 +6,7 @@ import { COURSES, type Menu, NAMES, PIECES, TABLE, Table, type TableDef, type Ta
 import { setMood } from '../music.ts';
 import { sound, toggleMute } from '../sound.ts';
 import { draw } from './pictures.ts';
-import { DARK, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
+import { DARK, GOLD, VIEW, type DayTime, dayClock, fitCamera, label, panel } from './ui.ts';
 
 const STEP = 1 / 60;
 const CLOTH = { x: (VIEW.width - TABLE.width * SCALE) / 2, y: 126, w: TABLE.width * SCALE, h: TABLE.height * SCALE } as const;
@@ -28,6 +28,8 @@ export interface TableStart {
   menu: Menu;
   /** From hunger: how quick Oliver's hands are. */
   pace: number;
+  /** The time until bedtime when it began, if there is one. */
+  day: DayTime | null;
   /** Told how many seconds it took. */
   done: (seconds: number) => void;
 }
@@ -52,6 +54,7 @@ export class TableScene extends Phaser.Scene {
   private looking = true;
   private paused: Phaser.GameObjects.Container | null = null;
   private leaving = false;
+  private clock: ReturnType<typeof dayClock> | null = null;
 
   constructor() {
     super('table');
@@ -77,6 +80,7 @@ export class TableScene extends Phaser.Scene {
     this.held = this.add.image(0, 0, 'piece-fork').setScale(1.12 / DETAIL).setDepth(4);
     panel(this, 16, 14, 700, 48);
     this.title = label(this, 34, 26, '', 21);
+    this.clock = this.start.day ? dayClock(this, 728, 14) : null;
     panel(this, VIEW.width - 256, 14, 240, 48);
     this.count = label(this, VIEW.width - 238, 26, '', 21);
     this.words = label(this, 0, 0, '', 20, { color: DARK, backgroundColor: '#e9dfc6', padding: { x: 10, y: 6 } }).setOrigin(0.5, 1).setDepth(6).setAlpha(0);
@@ -205,6 +209,8 @@ export class TableScene extends Phaser.Scene {
   }
 
   private drawAll(): void {
+    const { day } = this.start;
+    if (day) this.clock?.({ ...day, left: day.left - this.table.time });
     const { table, held, hand, wobbler } = this;
     const left = table.tray.length;
     this.count.setText(left ? `Still to put out: ${left}` : 'All done!');

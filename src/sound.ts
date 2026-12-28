@@ -67,6 +67,11 @@ export const sound = {
     { freq: 990, at, length: 0.5, type: 'sine', volume: 0.14 },
     { freq: 2480, at, length: 0.25, type: 'sine', volume: 0.05 },
   ])),
+  /** The big clock in the hall. */
+  chime: (strokes: number) => play(...Array.from({ length: strokes }, (_, i): Note[] => [
+    { freq: 262, at: i * 0.7, length: 1.1, type: 'sine', volume: 0.16 },
+    { freq: 659, at: i * 0.7, length: 0.6, type: 'sine', volume: 0.05 },
+  ]).flat()),
   whistle: () => play({ freq: 1500, to: 2300, length: 0.13, type: 'sine', volume: 0.06 }, { freq: 2300, to: 1500, at: 0.15, length: 0.2, type: 'sine', volume: 0.06 }),
   clatter: () => play(...[820, 560, 990, 430, 700, 350].map((freq, i): Note => ({ freq, to: freq * 0.7, at: i * 0.07, length: 0.09, type: 'square', volume: 0.05 }))),
   taunt: () => play(...[392, 330, 440, 392, 330].map((freq, i): Note => ({ freq, at: i * 0.15, length: 0.15, type: 'square', volume: 0.05 }))),
