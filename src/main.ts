@@ -5,6 +5,7 @@ import { BootScene } from './scenes/BootScene.ts';
 import { ChimneyScene } from './scenes/ChimneyScene.ts';
 import { FinaleScene } from './scenes/FinaleScene.ts';
 import { HudScene } from './scenes/HudScene.ts';
+import { MouseScene } from './scenes/MouseScene.ts';
 import { PlayScene } from './scenes/PlayScene.ts';
 import { ShopScene } from './scenes/ShopScene.ts';
 import { SupperScene } from './scenes/SupperScene.ts';
@@ -22,7 +23,7 @@ const game = new Phaser.Game({
   backgroundColor: '#14121c',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   audio: { noAudio: true }, // sound.ts makes its own
-  scene: [BootScene, TitleScene, PlayScene, HudScene, FinaleScene, ChimneyScene, SupperScene, TableScene, TrayScene, WardrobeScene, ShopScene, BedtimeScene],
+  scene: [BootScene, TitleScene, PlayScene, HudScene, FinaleScene, ChimneyScene, SupperScene, TableScene, TrayScene, WardrobeScene, ShopScene, MouseScene, BedtimeScene],
 });
 
 // Lets a browser console (or an automated check) look inside the running game.

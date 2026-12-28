@@ -1,8 +1,8 @@
 import type { FolkLook, GuardLook, KidLook, JimLook } from '../sim/level.ts';
 import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded, softShadow, tone } from './shapes.ts';
 
-/** `undressed` is the gentleman before Jim has helped him: shirt, trousers and stockinged feet. */
-export type Look = GuardLook | KidLook | FolkLook | JimLook | 'undressed' | PartyLook;
+/** `undressed` is the gentleman before Jim has helped him: shirt, trousers and stockinged feet. `nightshirt` is Jim, ready for bed. */
+export type Look = GuardLook | KidLook | FolkLook | JimLook | 'undressed' | 'nightshirt' | PartyLook;
 /** Guests who come only to the dinner party. */
 type PartyLook = 'duchess' | 'bombazine';
 export type Facing = 'down' | 'up' | 'side';
@@ -13,7 +13,7 @@ export const FACINGS: readonly Facing[] = ['down', 'up', 'side'];
 /** Standing still, then four steps of a walk (or of a chore). */
 export const FRAMES = 5;
 
-type Hat = 'cap' | 'bigcap' | 'bonnet' | 'mob' | 'cook' | 'topper' | 'helmet' | 'bowler' | 'plumed' | 'straw' | 'none';
+type Hat = 'cap' | 'bigcap' | 'bonnet' | 'mob' | 'cook' | 'topper' | 'helmet' | 'bowler' | 'plumed' | 'straw' | 'nightcap' | 'none';
 /** What someone carries about, which is often a clue to the job they have for you. */
 type Holding = 'lead' | 'papers' | 'beater' | 'brush' | 'parcel' | 'book' | 'flowers' | 'cane' | 'apple';
 
@@ -48,7 +48,7 @@ interface Style {
   muddy?: boolean;
   /** A wooden leg. */
   peg?: boolean;
-  /** White curls over the ears, tied at the back. */
+  /** A powdered wig over his own hair: rows of curls over the ears, tied at the back. */
   wig?: boolean;
 }
 
@@ -62,8 +62,9 @@ const jim = (clothes: Partial<Style>): Style => kid({ hair: '#6f4122', freckles:
 const STYLES: Record<Look, Style> = {
   child: jim({ coat: '#7d4a35', scarf: '#b08a3e', legs: '#434853', hat: 'bigcap', hatColour: '#59604a' }),
   hallboy: jim({ coat: '#4a6076', waistcoat: '#b3a688', buttons: '#5a4632', legs: '#3b3f49', hat: 'cap', hatColour: '#3f5264' }),
-  // The same livery as Sneed's, but without the wig.
-  livery: jim({ coat: '#8e2f3a', hem: 0.62, waistcoat: '#c9a557', buttons: '#ffe9a8', legs: '#efe9da' }),
+  // The same livery as Sneed's, wig and all.
+  livery: jim({ coat: '#8e2f3a', hem: 0.62, waistcoat: '#c9a557', buttons: '#ffe9a8', legs: '#efe9da', wig: true }),
+  nightshirt: jim({ coat: '#cfc9ba', skirt: true, hem: 0.3, legs: '#dcb193', hat: 'nightcap' }),
   suit: jim({ coat: '#2a2c3a', hem: 0.6, waistcoat: '#b9bcc4', buttons: '#4a4c58', bow: '#7a2f4a', legs: '#565863' }),
   pip: kid({ skin: '#8a5c42', hair: '#1f1a1b', hat: 'cap', hatColour: '#4b4440' }),
   dot: kid({ tall: 60, shoulders: 9, waist: 9, head: 9.4, skirt: true, hem: 0.3, coat: '#69727c', apron: '#b9b2a2', hair: '#a5713a', long: true, hat: 'none' }),
@@ -306,24 +307,28 @@ function arm(c: Ctx, s: Style, k: number, shoulder: number, swing: number, reach
   oval(c, hand[0], hand[1] + 1.6, 2.9, 3.4, tone(s.skin, far ? -0.35 : -0.06));
 }
 
+const POWDER = '#eeebe4';
+
 function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
   const r = s.head;
   const side = facing === 'side';
   const face = rounded(c, 0, r * 1.05, s.skin);
+  // His eyebrows stay his own.
+  const hair = s.wig ? POWDER : s.hair;
 
   if (s.long) {
     // Hair down the back.
-    blob(c, side ? [[-r, -r * 0.6], [-r * 0.2, -r], [r * 0.2, 0], [-r * 0.2, r * 1.5], [-r * 1.1, r * 1.4]] : [[-r * 1.08, -r * 0.5], [0, -r * 1.15], [r * 1.08, -r * 0.5], [r * 1.1, r * 1.1], [r * 0.4, r * 1.45], [-r * 0.4, r * 1.45], [-r * 1.1, r * 1.1]], tone(s.hair, -0.2));
+    blob(c, side ? [[-r, -r * 0.6], [-r * 0.2, -r], [r * 0.2, 0], [-r * 0.2, r * 1.5], [-r * 1.1, r * 1.4]] : [[-r * 1.08, -r * 0.5], [0, -r * 1.15], [r * 1.08, -r * 0.5], [r * 1.1, r * 1.1], [r * 0.4, r * 1.45], [-r * 0.4, r * 1.45], [-r * 1.1, r * 1.1]], tone(hair, -0.2));
     // The neck in front of it, or it looks like a beard.
     if (facing === 'down') box(c, -r * 0.5, r * 0.6, r, r * 0.95, 2, tone(s.skin, -0.28));
   }
   if (facing === 'up') {
     oval(c, 0, 0, r * 0.95, r * 1.1, s.skin);
-    blob(c, [[-r, -r * 0.4], [-r * 0.6, -r * 1.2], [r * 0.6, -r * 1.2], [r, -r * 0.4], [r * 0.9, r * 0.6], [0, r * (s.long ? 1.4 : 0.95)], [-r * 0.9, r * 0.6]], fade(c, -r, -r, r, r, tone(s.hair, 0.18), tone(s.hair, -0.3)));
+    blob(c, [[-r, -r * 0.4], [-r * 0.6, -r * 1.2], [r * 0.6, -r * 1.2], [r, -r * 0.4], [r * 0.9, r * 0.6], [0, r * (s.long ? 1.4 : 0.95)], [-r * 0.9, r * 0.6]], fade(c, -r, -r, r, r, tone(hair, 0.18), tone(hair, -0.3)));
   } else if (side) {
     blob(c, [[-r * 0.85, -r * 0.6], [0, -r * 1.2], [r * 0.8, -r * 0.8], [r * 0.92, -r * 0.05], [r * 0.8, r * 0.75], [r * 0.3, r * 1.18], [-r * 0.45, r * 0.75], [-r * 0.9, r * 0.2]], face);
     blob(c, [[r * 0.8, -r * 0.18], [r * 1.24, r * 0.22], [r * 1.12, r * 0.42], [r * 0.75, r * 0.4]], tone(s.skin, 0.02));
-    blob(c, [[-r * 1.02, -r * 0.5], [-r * 0.5, -r * 1.25], [r * 0.5, -r * 1.2], [r * 0.75, -r * 0.72], [r * 0.1, -r * 0.55], [-r * 0.12, r * 0.15], [-r * 0.5, r * 0.75], [-r * 1, r * 0.4]], fade(c, -r, -r, r, r, tone(s.hair, 0.15), tone(s.hair, -0.25)));
+    blob(c, [[-r * 1.02, -r * 0.5], [-r * 0.5, -r * 1.25], [r * 0.5, -r * 1.2], [r * 0.75, -r * 0.72], [r * 0.1, -r * 0.55], [-r * 0.12, r * 0.15], [-r * 0.5, r * 0.75], [-r * 1, r * 0.4]], fade(c, -r, -r, r, r, tone(hair, 0.15), tone(hair, -0.25)));
     oval(c, -r * 0.16, r * 0.12, r * 0.18, r * 0.26, tone(s.skin, -0.16));
     eye(c, r * 0.52, -r * 0.04, r, asleep);
     line(c, [r * 0.3, -r * 0.34, r * 0.78, -r * 0.32], tone(s.hair, -0.15), r * 0.13);
@@ -341,17 +346,12 @@ function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
     oval(c, 0, r * 0.34, r * 0.16, r * 0.1, tone(s.skin, 0.12));
     curve(c, [-r * 0.24, r * 0.65], [r * 0.05, r * 0.76], [r * 0.3, r * 0.6], 'rgba(95,38,34,0.85)', 1.2);
     // A fringe, or a side parting.
-    blob(c, [[-r * 0.98, -r * 0.1], [-r * 0.85, -r * 0.95], [0, -r * 1.32], [r * 0.85, -r * 0.95], [r * 0.98, -r * 0.1], [r * 0.72, -r * 0.5], [r * 0.1, -r * 0.68], [-r * 0.5, -r * 0.46]], fade(c, -r, -r, r, 0, tone(s.hair, 0.2), tone(s.hair, -0.25)));
+    blob(c, [[-r * 0.98, -r * 0.1], [-r * 0.85, -r * 0.95], [0, -r * 1.32], [r * 0.85, -r * 0.95], [r * 0.98, -r * 0.1], [r * 0.72, -r * 0.5], [r * 0.1, -r * 0.68], [-r * 0.5, -r * 0.46]], fade(c, -r, -r, r, 0, tone(hair, 0.2), tone(hair, -0.25)));
   }
   if (s.freckles && facing !== 'up') {
     for (const [x, y] of side ? [[0.5, 0.3], [0.66, 0.36], [0.38, 0.38]] as const : [[-0.5, 0.26], [-0.36, 0.34], [0.38, 0.28], [0.54, 0.34], [-0.62, 0.36]] as const) oval(c, x * r, y * r, 0.5, 0.5, 'rgba(120,60,30,0.42)');
   }
-  if (s.wig) {
-    const powder = (x: number, y: number): void => oval(c, x * r, y * r, r * 0.34, r * 0.27, fade(c, x * r - 3, y * r - 3, x * r + 3, y * r + 3, '#fbf9f4', '#bdb7ac'));
-    for (const x of side ? [-0.3] : [-1.02, 1.02]) for (const y of [0.05, 0.5]) powder(x, y);
-    if (facing !== 'down') blob(c, side ? [[-r, r * 0.3], [-r * 0.7, r * 0.5], [-r * 0.9, r * 1.7], [-r * 1.4, r * 1.6]] : [[-r * 0.3, r * 0.6], [r * 0.3, r * 0.6], [r * 0.25, r * 1.8], [-r * 0.25, r * 1.8]], '#dcd7cc');
-    if (facing !== 'down') oval(c, side ? -r * 0.95 : 0, r * 0.75, r * 0.3, r * 0.2, '#22212a');
-  }
+  if (s.wig) wigCurls(c, r, facing);
   if (s.beard && facing !== 'up') beard(c, s, side);
   if (s.glasses && facing !== 'up') {
     c.strokeStyle = '#2a2424';
@@ -368,6 +368,32 @@ function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
   hat(c, s, facing);
 }
 
+/** Sausage curls in rows over each ear, a roll along the forehead, and a pigtail in a black ribbon. */
+function wigCurls(c: Ctx, r: number, facing: Facing): void {
+  const side = facing === 'side';
+  const curl = (x: number, y: number, rx: number, ry: number): void => {
+    oval(c, x * r, y * r + 0.7, rx * r, ry * r, '#948d82');
+    oval(c, x * r, y * r, rx * r, ry * r, fade(c, 0, (y - ry) * r, 0, (y + ry) * r, '#fffdf8', '#c4bdb1'));
+    // The end of the roll, wound up like a bun.
+    c.beginPath();
+    c.arc(x * r, y * r, ry * r * 0.5, 0.4, Math.PI * 1.7);
+    c.strokeStyle = 'rgba(110,100,90,0.75)';
+    c.lineWidth = 0.7;
+    c.stroke();
+  };
+  if (facing !== 'down') {
+    blob(c, side ? [[-r, r * 0.3], [-r * 0.7, r * 0.5], [-r * 0.9, r * 1.9], [-r * 1.4, r * 1.8]] : [[-r * 0.3, r * 0.6], [r * 0.3, r * 0.6], [r * 0.25, r * 2], [-r * 0.25, r * 2]], '#dcd7cc');
+    const x = side ? -r * 0.95 : 0;
+    for (const k of [-1, 1]) poly(c, [[x, r * 0.8], [x + k * r * 0.55, r * 0.5], [x + k * r * 0.55, r * 1.1]], '#22212a');
+    oval(c, x, r * 0.8, r * 0.17, r * 0.17, '#3a3845');
+  }
+  if (side) for (const y of [-0.25, 0.17, 0.59]) curl(-0.36, y, 0.44, 0.24);
+  else for (const k of [-1, 1]) for (const [x, y] of [[0.98, -0.3], [1.1, 0.13], [1.04, 0.56]] as const) curl(k * x, y, 0.36, 0.24);
+  // Rolled back off the forehead.
+  if (facing === 'down') for (const [x, y] of [[-0.62, -0.86], [0.62, -0.86], [0, -1.04]] as const) curl(x, y, 0.38, 0.25);
+  if (side) curl(0.42, -0.94, 0.36, 0.25);
+}
+
 /** A sleeping face in a nightcap, the middle of it at the origin. For the top end of a bed. */
 export function drawSleepingHead(c: Ctx, look: Look): void {
   const s = STYLES[look];
@@ -375,10 +401,14 @@ export function drawSleepingHead(c: Ctx, look: Look): void {
   // Hats, wigs and spectacles come off at night.
   head(c, { ...s, hat: 'none', wig: false, glasses: false }, 'down', true);
   const [wool, stripe] = s.skirt ? ['#e2dccd', '#b98a94'] : ['#d8d0bd', '#6f86a3'];
-  blob(c, [[-r * 1.08, -r * 0.45], [-r * 0.8, -r * 1.35], [r * 0.1, -r * 1.9], [r * 1.25, -r * 1.75], [r * 1.75, -r * 0.7], [r * 1.35, -r * 0.75], [r * 1.05, -r * 0.45]], fade(c, -r, -r * 1.8, r, 0, tone(wool!, 0.2), tone(wool!, -0.2)));
-  for (const k of [0.95, 1.28]) curve(c, [-r * 0.85, -r * k], [0, -r * (k + 0.38)], [r * 0.98, -r * k], stripe!, r * 0.13);
+  nightcap(c, r, wool!, stripe!);
+}
+
+function nightcap(c: Ctx, r: number, wool: string, stripe: string): void {
+  blob(c, [[-r * 1.08, -r * 0.45], [-r * 0.8, -r * 1.35], [r * 0.1, -r * 1.9], [r * 1.25, -r * 1.75], [r * 1.75, -r * 0.7], [r * 1.35, -r * 0.75], [r * 1.05, -r * 0.45]], fade(c, -r, -r * 1.8, r, 0, tone(wool, 0.2), tone(wool, -0.2)));
+  for (const k of [0.95, 1.28]) curve(c, [-r * 0.85, -r * k], [0, -r * (k + 0.38)], [r * 0.98, -r * k], stripe, r * 0.13);
   curve(c, [-r * 1.02, -r * 0.55], [0, -r * 0.92], [r * 1.02, -r * 0.55], '#efeae0', r * 0.34);
-  oval(c, r * 1.68, -r * 0.55, r * 0.3, r * 0.3, stripe!);
+  oval(c, r * 1.68, -r * 0.55, r * 0.3, r * 0.3, stripe);
 }
 
 function eye(c: Ctx, x: number, y: number, r: number, asleep: boolean): void {
@@ -480,6 +510,9 @@ function hat(c: Ctx, s: Style, facing: Facing): void {
       }
       break;
     }
+    case 'nightcap':
+      nightcap(c, r, '#d8d0bd', '#6f86a3');
+      break;
     case 'none':
       break;
   }

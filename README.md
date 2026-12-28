@@ -61,6 +61,8 @@ To set the table, first have a good look at the place already laid, as you only 
 
 To carry the tea, lean left and right with the arrows to keep the tray level. Hold Space to stand still and steady it, though the tea goes on cooling. To dress the gentleman, listen to what he wants, choose with the arrows and press Space to offer it to him.
 
+If you have bought the mouse, you can train her each night before bed. Watch what she is coming to and give the signal just before she gets there: up to hop, down to go through the boot and Space to twirl. She learns a new trick each night. Press Enter to go straight to sleep instead.
+
 After your first good day as the gentleman's helper, he sends for you. Press Space to go on to the next line, and hold it to light the fire. Nothing in the finale can be failed, and it does not change your rank or wages.
 
 ## Work on it

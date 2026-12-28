@@ -17,7 +17,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - On one trip with the tray there is never more than one footman trying to trip Jim, or more than one cat: two of either looked odd. The user asked for another kind of trip hazard as well.
 - The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
 - The attic is cut up into bedrooms, one for each servant, and Jim's is the smallest. At bedtime the others are seen asleep in theirs, and the bedtime picture shows Jim in his bed.
-- Jim's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper.
+- Jim's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper. As a footman he also wears a wig, with the curls that people wore in those days.
 - The gentleman's things are all what a Victorian gentleman would wear: nothing modern, and nothing that looks like a woman's. The first outfit for the duchess, in plum with fluffy trimmings, did.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed, by a bell.
 - Every day has a bedtime deadline, with a clock on screen. Work left undone when it strikes makes a bad day, and he goes down a rank. Days used to have no limit, and the user always had time to finish and could not tell how long was left.
@@ -29,6 +29,8 @@ These came from the user, mostly after playing. Ask before changing one.
 - The gentleman is mysterious. His secret is that he was a workhouse boy too.
 - Jim meets the pedlar outside on his first morning as milk boy, as nothing else would lead him past her after work.
 - Wages buy things that help, things for Jim's attic room (above all a pet mouse), and food from the cook.
+- If he has the mouse, there is a sort of game before bed where he trains her.
+- On the bedtime screen, his room has a candle only if he has bought one from the pedlar.
 - It ends with the secret, then a grand dinner party that uses every job and cannot demote him. A guest who talks of the circus sends him to a carriage for a present, and kidnaps him.
 
 ## How it works
@@ -63,7 +65,7 @@ Jim starts in the yard, does the jobs for his rank in any order, and climbs to t
 The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`. The map, days, pay, bells, prices and clues are in `src/sim/levels/house.ts`.
 
 - **The jobs go with the rank, not the number of the day.** A demoted Jim does the lower rank's jobs again, and the days keep counting.
-- **His clothes** (`DayDef.wears`) change in the morning with the rank, and a demotion takes them away. A milk boy still wears his own old clothes. The footman's uniform is Sneed's livery without the wig. In bed he always wears a nightcap.
+- **His clothes** (`DayDef.wears`) change in the morning with the rank, and a demotion takes them away. A milk boy still wears his own old clothes. The footman's uniform is Sneed's livery, wig and all, and his eyebrows stay brown under it. In bed he always wears a nightcap.
 - **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
 - **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
 - **Seen running** by the staff, for more than a moment, is a black mark on the spot, with no chase (`watchForRunning`). Stopping when told off costs nothing. Sneed does not count as staff.
@@ -71,7 +73,7 @@ The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`
 - **In front of the gentleman** they cost two marks (`KidDef.minds`), as the agent's answer to "maybe the punishment should be worse". He minds them even in a room Jim may not enter, and his cone is drawn like the staff's.
 - **Running is heard** by everybody in the same room, however big, and some way off elsewhere. Whoever hears it tells him off and looks round, so if he runs on they see him. In soft slippers only the distance counts, and it is halved. The workhouse and the streets keep their quieter running, as their difficulty is measured with it.
 - **The attic** is made by `bedrooms()` from thin `partition` props, as walls a whole square thick would leave no room. Nothing can be reached through one (`Place.walledOff`). A `bed` whose `id` is a person's is theirs. Servants work all day, so nobody is in bed until Jim is.
-- **Bedtime** starts with `PlayScene.lightsOut()`, a look along the dark attic with everybody asleep, which Space cuts short. Then come the picture of Jim's room and the butler's book (`BedtimeScene`).
+- **Bedtime** starts with the mouse's lesson, if he has her (below). Then comes `PlayScene.lightsOut()`, a look along the dark attic with everybody asleep, which Space cuts short. Then come the picture of Jim's room and the butler's book (`BedtimeScene`).
 - **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
 - **Going to bed with jobs undone** gets one warning first.
 - **The clock** (`DayDef.length`, `House.timeLeft`) stops once all the work is done, so there is time for the pedlar and the clues. Small games use it up and show it too, but the shop does not. While the menu is up at the table, no time passes and the clock says that bedtime can wait. If bedtime passes during a small game, that job still counts. The lengths come from the measured players: a dutiful one who first wastes a quarter of the day must finish, as must a famished one, and one who wastes three quarters must not (`test/larkspur-dawdling.test.ts`).
@@ -95,6 +97,8 @@ The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`
 **Carrying the tea** (`src/sim/tray.ts`, `src/scenes/TrayScene.ts`) starts at the tray in the kitchen and ends with Jim upstairs. He walks by himself and the player leans to keep the tray level, past a rug and a cat. On the last day, and with the trifle, a soapy puddle sends him skidding. Holding Space stands still and steadies it. A spill only costs time.
 
 **Dressing the gentleman** (`src/sim/wardrobe.ts`, `src/scenes/WardrobeScene.ts`): he hints, and the player offers a hat, a coat and boots. Each thing has traits, each wish wants some and not others, and exactly one thing on each rack suits. The wish changes each day. Refusals are the only penalty.
+
+**Training the mouse** (`src/sim/mouse.ts`, `src/scenes/MouseScene.ts`) comes at bedtime, not in the working day, so `HudScene.goToBed()` launches it. It was the agent's choice of game: Duchess trots towards some cheese, and the player gives the right signal just before each thing in her way, to hop a cotton reel, go through a boot or twirl on a button. A muddle only means another go. She learns one new trick a night, and after that does a mixed show without the keys being shown, unless she is muddled. The nights are counted in `HouseState.lessons`, saved when a lesson is finished. It happens after bad days too, as a comfort, and changes neither the verdict nor the wages. Enter skips it, so it never becomes a chore. The room is lit by the candle only if he has bought it, as on the bedtime screen.
 
 ### The finale
 

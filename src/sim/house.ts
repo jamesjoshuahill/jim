@@ -21,6 +21,8 @@ export interface HouseState {
   timesPinched: number;
   /** Asked to the study after his first good day at the top, until the party is over. Not there before that. */
   party?: 'invited' | 'over';
+  /** Nights the mouse has been trained. Not there before the first. */
+  lessons?: number;
 }
 
 export const NEW_SERVANT: HouseState = { rank: 0, day: 1, coins: 0, belongings: [], clues: [], timesPinched: 0 };
@@ -31,10 +33,10 @@ const words = (v: unknown): v is string[] => Array.isArray(v) && v.every((w) => 
 /** Saved progress, or null if it is not something this game could have saved. */
 export function readState(saved: unknown, def: HouseDef): HouseState | null {
   if (typeof saved !== 'object' || saved === null) return null;
-  const { rank, day, coins, belongings, clues, timesPinched, party } = saved as Record<string, unknown>;
+  const { rank, day, coins, belongings, clues, timesPinched, party, lessons } = saved as Record<string, unknown>;
   if (!count(rank, 0) || rank >= def.ranks.length || !count(day, 1) || !count(coins, 0) || !count(timesPinched, 0)) return null;
   if (!words(belongings) || !words(clues)) return null;
-  return { rank, day, coins, belongings: [...belongings], clues: [...clues], timesPinched, ...((party === 'invited' || party === 'over') && { party }) };
+  return { rank, day, coins, belongings: [...belongings], clues: [...clues], timesPinched, ...((party === 'invited' || party === 'over') && { party }), ...(count(lessons, 0) && { lessons }) };
 }
 
 /** A line in the butler's book. */
@@ -112,6 +114,10 @@ export type HouseEvent =
 /** The belongings that change how he gets about. */
 export const SLIPPERS = 'slippers';
 export const POCKET = 'pocket';
+/** The one that has to be trained at bedtime. */
+export const MOUSE = 'mouse';
+/** The one that lights his room. */
+export const CANDLE = 'candle';
 export const SPOON = 'silver spoon';
 
 /** How long the butler's warning lasts: Space again within it means bed. */

@@ -31,18 +31,14 @@ export function paintAttic(c: Ctx, w: number, h: number): void {
   box(c, 0, 556, w, h - 556, 0, fade(c, 0, 556, 0, h, '#4b3a34', '#291e1f'));
   for (let i = 0; i < 6; i++) line(c, [0, 580 + i * 42, w, 580 + i * 42], 'rgba(15,8,10,0.5)', 2);
   grain(c, 0, 556, w, h - 556, 9, 1);
-  // It is a very small room: the wall is right beside his candle.
+  // It is a very small room: the wall is right beside his table.
   box(c, 640, 0, w - 640, h, 0, fade(c, 640, 0, w, 0, '#2c2530', '#231d28'));
   box(c, 630, 0, 13, h, 0, fade(c, 630, 0, 643, 0, '#6b4f3a', '#3c2a20'));
   bed(c);
-  // A box for a table, with a candle on it.
+  // A box for a table, with nothing on it until he buys a candle.
   softShadow(c, 562, 690, 74, 16, 0.6);
   box(c, 508, 588, 108, 98, 2, fade(c, 508, 0, 616, 0, '#74553c', '#4a3427'));
   for (const y of [620, 652]) line(c, [510, y, 614, y], 'rgba(20,10,8,0.5)', 2);
-  oval(c, 562, 588, 25, 7, '#8b7440');
-  box(c, 555, 550, 14, 38, 3, '#e4dfd0');
-  oval(c, 562, 540, 6, 13, '#ffc864');
-  oval(c, 562, 543, 3, 7, '#fff6d8');
 }
 
 function bed(c: Ctx): void {

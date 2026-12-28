@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { TILE } from '../art/shapes.ts';
-import { type House, type Scolding, TOO_MANY_MARKS, type Verdict } from '../sim/house.ts';
+import { houseState, saveHouse } from '../save.ts';
+import { CANDLE, type House, MOUSE, type Scolding, TOO_MANY_MARKS, type Verdict } from '../sim/house.ts';
 import { hungerWord } from '../sim/hunger.ts';
 import { clockTime, objective, rankFor, streetRankFor } from '../sim/story.ts';
 import type { Street } from '../sim/street.ts';
 import type { GameEvent, Interaction, Punishment, Smack } from '../sim/world.ts';
 import type { PlayScene } from './PlayScene.ts';
 import type { BedtimeStart } from './BedtimeScene.ts';
+import type { MouseStart } from './MouseScene.ts';
 import type { SupperStart } from './SupperScene.ts';
 import { enterLevel } from './enter.ts';
 import { bustKey } from './pictures.ts';
@@ -218,10 +220,29 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: note, alpha: 0, delay: 600, duration: 400, onComplete: () => note.destroy() });
   }
 
-  /** Everybody asleep in the attic, the butler's verdict, then up again for another day. */
+  /** Time with the mouse if he has one, everybody asleep in the attic, the butler's verdict, then up again for another day. */
   private goToBed(verdict: Verdict): void {
-    this.play.lightsOut();
     this.scene.setVisible(false);
+    const { belongings, lessons = 0 } = verdict.next;
+    if (!belongings.includes(MOUSE)) {
+      this.lookAlongAttic(verdict);
+      return;
+    }
+    this.scene.pause('play');
+    this.scene.launch('mouse', {
+      lessons,
+      candle: belongings.includes(CANDLE),
+      done: (taught) => {
+        // The day itself was saved when he went to bed.
+        if (taught) saveHouse({ ...houseState(), lessons: lessons + 1 });
+        this.scene.resume('play');
+        this.lookAlongAttic(verdict);
+      },
+    } satisfies MouseStart);
+  }
+
+  private lookAlongAttic(verdict: Verdict): void {
+    this.play.lightsOut();
     const keyboard = this.input.keyboard!;
     const hurry = (event: KeyboardEvent): void => {
       if (!event.repeat) next();
