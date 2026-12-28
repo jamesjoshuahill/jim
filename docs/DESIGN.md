@@ -47,6 +47,7 @@ These are the agents' own choices. Change them if you have a good reason.
 
 - **Rules are separate from drawing.** `src/sim` has all the game rules and never imports Phaser, so they are tested with `node --test`. Scenes draw the `World` and turn its events into sounds and speech bubbles.
 - **No asset files.** Art is drawn in code (`src/art`), and sounds (`src/sound.ts`) and music (`src/music.ts`) come from oscillators, so there is nothing to license.
+- **It must look right without WebGL too.** A browser can stop providing it, as Safari did for the user until it was restarted, and Phaser then draws with a plain canvas. Phaser wrongly thinks that cannot multiply colours, which hid every level behind its own light, so `BootScene` puts that right. Check any new blend mode both ways.
 - **Levels are data.** A `LevelDef` is a text map of walls and ground, plus props, people, jobs, food and signs. The legend is in `src/sim/place.ts`. Walls still follow the map's squares. All the levels are listed in `src/sim/levels/index.ts`. Keep a map within 40 by 36 tiles: the ground is one picture, already 3840 pixels wide, and many graphics cards stop at 4096.
 - **Painted-on things are data too.** Windows, candles, notices, shops, roofs and roads are in `src/art/scenery.ts`, one entry per level. Each level's pictures are drawn the first time it is played (`src/scenes/pictures.ts`).
 - **Props are shapes.** Each one in `src/sim/props.ts` is a circle or a box with a real size. Walking, seeing and path-finding all use those shapes.

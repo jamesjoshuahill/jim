@@ -10,6 +10,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Without WebGL, Phaser decides whether the browser can multiply before its own test has finished, and always
+    // decides that it cannot. The light would then hide the level instead of tinting it.
+    const { renderer } = this.game;
+    if (renderer instanceof Phaser.Renderer.Canvas.CanvasRenderer) renderer.blendModes[Phaser.BlendModes.MULTIPLY] = 'multiply';
+
     paintJim(this, 'child');
     draw(this, 'key-on-hook', 96, 128, 2, (c) => drawKeyOnHook(c, 96, 128));
     for (const [name, paint] of Object.entries(ITEMS)) draw(this, name, 40, 40, 3, paint);
