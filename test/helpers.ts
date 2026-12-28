@@ -1,7 +1,7 @@
 import { type Chimney, type ChimneyInput, FLUE } from '../src/sim/chimney.ts';
 import { dist } from '../src/sim/geometry.ts';
 import type { GuardDef, KidDef, LevelDef } from '../src/sim/level.ts';
-import { Table } from '../src/sim/table.ts';
+import { DISHES, type Spot, Table } from '../src/sim/table.ts';
 import { type SmallGame } from '../src/sim/level.ts';
 import { pace } from '../src/sim/hunger.ts';
 import { Tray } from '../src/sim/tray.ts';
@@ -59,12 +59,12 @@ export function run(world: World, seconds: number, input: Partial<Input> = {}): 
 
 export const types = (events: GameEvent[]): string[] => events.map((e) => e.type);
 
-/** Sets a table straight from the butler's drawing. Returns how long it took. */
+/** Sets a table straight from the menu. Returns how long it took. */
 export function setTable(t: Table, limit = 300): number {
   while (!t.done && t.time < limit) {
     const { hand } = t;
-    const spot = t.def.drawing[t.holding!];
-    const at = t.plates.map((p) => t.spotAt(p, spot)).filter((s) => !t.laid.some((l) => dist(l.at, s) < 0.01))
+    const spots = (Object.keys(t.setting) as Spot[]).filter((s) => t.setting[s] === t.holding);
+    const at = t.plates.flatMap((p) => spots.map((s) => t.spotAt(p, s))).filter((s) => !t.laid.some((l) => dist(l.at, s) < 0.01))
       .reduce((a, b) => (dist(a, hand) <= dist(b, hand) ? a : b));
     const there = dist(at, hand) < 0.12;
     t.step(there ? { dx: 0, dy: 0, drop: true } : { dx: at.x - hand.x, dy: at.y - hand.y, drop: false }, DT);
@@ -103,7 +103,7 @@ export function dress(w: Wardrobe, think = 0.8): number {
 
 /** Plays whichever small game it is, and returns the seconds it took. */
 export function playGame(game: SmallGame, energy: number): number {
-  if (game.kind === 'table') return setTable(new Table(game.table, pace(energy)));
+  if (game.kind === 'table') return setTable(new Table(game.table, { starter: DISHES.starter[1]!, main: DISHES.main[0]!, pudding: DISHES.pudding[0]! }, pace(energy)));
   if (game.kind === 'tray') return carryTea(new Tray(game.tray, pace(energy)));
   return dress(new Wardrobe(game.wishes[0]!));
 }

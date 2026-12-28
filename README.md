@@ -55,7 +55,7 @@ From the third day some jobs start when a bell rings, and have to be done before
 
 When all your jobs are done a pedlar comes to the yard. Wages buy things that help and things for the attic, including a mouse, and the cook sells food all day. The pedlar also buys silver spoons, but the butler counts them on his rounds. Look at anything that twinkles.
 
-To set the table, look at the butler's drawing, move with the arrows and press Space to put each thing down. E shows the drawing again.
+To set the table, read the menu, which is different every time and says what each course is eaten with. Start at the outside and work in towards the plate, one course at a time, with forks on the left and knives and spoons on the right. The wine glass goes above the main course knife, and the water glass to the right of it. Move with the arrows and press Space to put each thing down. E shows the menu again.
 
 To carry the tea, lean left and right with the arrows to keep the tray level. Hold Space to stand still and steady it, though the tea goes on cooling. To dress the gentleman, listen to what he wants, choose with the arrows and press Space to offer it to him.
 

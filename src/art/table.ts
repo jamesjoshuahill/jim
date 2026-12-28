@@ -1,5 +1,5 @@
-import { SPOTS, type Piece, type TableDef } from '../sim/table.ts';
-import { type Ctx, box, chance, curve, fade, grain, line, oval, poly, softShadow, tone } from './shapes.ts';
+import type { Piece } from '../sim/table.ts';
+import { type Ctx, box, chance, curve, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
 
 /** Screen units for one unit of the table. */
 export const SCALE = 88;
@@ -38,11 +38,15 @@ export function paintTable(c: Ctx, w: number, h: number, cloth: { x: number; y: 
 export function paintPiece(c: Ctx, piece: Piece): void {
   const silver = fade(c, -8, 0, 8, 0, ...SILVER);
   c.translate(PIECE_SIZE / 2, PIECE_SIZE / 2);
-  if (piece !== 'glass') {
-    oval(c, 3, 5, 9, 56, 'rgba(60,45,35,0.22)');
-    line(c, [0, 4, 0, 50], silver, 6);
-    oval(c, 0, 48, 6, 9, silver);
+  if (piece === 'wineGlass' || piece === 'waterGlass') {
+    paintGlass(c, piece === 'wineGlass');
+    return;
   }
+  // Pudding things are smaller.
+  if (piece === 'dessertFork' || piece === 'dessertSpoon') c.scale(0.8, 0.8);
+  oval(c, 3, 5, 9, 56, 'rgba(60,45,35,0.22)');
+  line(c, [0, 4, 0, 50], silver, 6);
+  oval(c, 0, 48, 6, 9, silver);
   switch (piece) {
     case 'knife':
       c.beginPath();
@@ -55,73 +59,91 @@ export function paintPiece(c: Ctx, piece: Piece): void {
       c.fill();
       line(c, [-3, -42, -3, 4], 'rgba(90,92,105,0.4)', 1.2);
       break;
+    case 'fishKnife':
+      // Broad and blunt, with a notch near the point and a fish scratched on it.
+      c.beginPath();
+      c.moveTo(-4, 8);
+      c.quadraticCurveTo(-15, -14, -11, -36);
+      c.lineTo(-6, -40);
+      c.quadraticCurveTo(-5, -52, 5, -58);
+      c.quadraticCurveTo(13, -26, 4, 8);
+      c.closePath();
+      c.fillStyle = silver;
+      c.fill();
+      oval(c, -1, -22, 3.6, 8, 'rgba(70,85,115,0.55)');
+      poly(c, [[-1, -16], [-5, -8], [3, -8]], 'rgba(70,85,115,0.55)');
+      break;
     case 'fork':
       box(c, -10, -30, 20, 26, 8, silver);
       for (const x of [-8, -2.7, 2.7, 8]) line(c, [x, -26, x, -56], '#b4b5bd', 3.4);
       break;
-    case 'spoon':
+    case 'fishFork':
+      // Three fat prongs, and the same fish.
+      box(c, -13, -34, 26, 34, 11, silver);
+      for (const x of [-9.5, 0, 9.5]) line(c, [x, -30, x, -50], '#b4b5bd', 5.5);
+      oval(c, 0, -19, 3.6, 7, 'rgba(70,85,115,0.55)');
+      poly(c, [[0, -14], [-4, -7], [4, -7]], 'rgba(70,85,115,0.55)');
+      break;
+    case 'dessertFork':
+      box(c, -9, -30, 18, 26, 8, silver);
+      for (const x of [-7, 0, 7]) line(c, [x, -26, x, -56], '#b4b5bd', 3.6);
+      break;
+    case 'soupSpoon':
+      // Round, where a pudding spoon is long.
+      oval(c, 0, -34, 20, 21, silver);
+      oval(c, 0, -35, 15.5, 16, '#b4b5bd');
+      curve(c, [-9, -44], [-13, -34], [-6, -25], 'rgba(255,255,255,0.8)', 2.6);
+      break;
+    case 'dessertSpoon':
       oval(c, 0, -34, 13, 22, silver);
       oval(c, 0, -35, 9, 16.5, '#b4b5bd');
       curve(c, [-5, -44], [-7, -34], [-3, -25], 'rgba(255,255,255,0.8)', 2.4);
       break;
-    case 'glass':
-      // From above, but tipped a little so that it looks like one.
-      oval(c, 5, 34, 25, 10, 'rgba(60,45,35,0.24)');
-      oval(c, 0, 31, 20, 8, 'rgba(165,195,212,0.9)');
-      line(c, [0, 30, 0, 4], 'rgba(150,182,200,0.95)', 5);
-      c.beginPath();
-      c.moveTo(-21, -36);
-      c.quadraticCurveTo(-22, 5, 0, 7);
-      c.quadraticCurveTo(22, 5, 21, -36);
-      c.closePath();
-      c.fillStyle = 'rgba(176,206,222,0.85)';
-      c.fill();
-      oval(c, 0, -36, 21, 8, 'rgba(120,155,178,0.95)');
-      oval(c, 0, -35, 17, 5.6, 'rgba(210,230,240,0.95)');
-      curve(c, [-14, -24], [-14, -6], [-6, 0], 'rgba(255,255,255,0.9)', 3);
-      break;
   }
 }
 
-/** Mr Starch's own drawing of how it should be, in ink. */
-export function paintDrawing(c: Ctx, w: number, h: number, drawing: TableDef['drawing']): void {
-  box(c, 6, 8, w - 8, h - 8, 3, 'rgba(10,5,5,0.4)');
-  box(c, 0, 0, w - 8, h - 8, 3, fade(c, 0, 0, w, h, '#f1e8d0', '#dccfa8'));
-  for (let i = 0; i < 40; i++) oval(c, chance(i, 1) * w, chance(i, 2) * h, 2 + chance(i, 3) * 8, 2 + chance(i, 4) * 5, 'rgba(150,120,70,0.05)');
-  const ink = '#3a3040';
-  c.save();
-  c.translate((w - 8) / 2, h * 0.6);
-  const k = w / 5.2;
-  c.strokeStyle = ink;
-  c.lineWidth = 2.6;
-  for (const r of [0.68, 0.46]) {
+/** From above, but tipped a little so that it looks like one. Wine is tall and red, water wide and clear. */
+function paintGlass(c: Ctx, wine: boolean): void {
+  const r = wine ? 16 : 21;
+  const top = wine ? -40 : -32;
+  oval(c, 5, 34, r + 4, 9, 'rgba(60,45,35,0.24)');
+  oval(c, 0, 31, r - 1, 7.5, 'rgba(165,195,212,0.9)');
+  line(c, [0, 30, 0, 4], 'rgba(150,182,200,0.95)', 5);
+  const bowl = (y: number, half: number, fill: string): void => {
     c.beginPath();
-    c.arc(0, 0, r * k, 0, Math.PI * 2);
-    c.stroke();
-  }
-  for (const [piece, spot] of Object.entries(drawing) as [Piece, keyof typeof SPOTS][]) {
-    const at = SPOTS[spot];
+    c.moveTo(-half, y);
+    c.quadraticCurveTo(-half - 1, 5, 0, 7);
+    c.quadraticCurveTo(half + 1, 5, half, y);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  bowl(top, r, 'rgba(176,206,222,0.85)');
+  oval(c, 0, top, r, 7, 'rgba(120,155,178,0.95)');
+  oval(c, 0, top + 1, r - 4, 4.6, 'rgba(210,230,240,0.95)');
+  bowl(-20, r - 1.5, wine ? '#7d1f33' : '#8fc3de');
+  oval(c, 0, -20, r - 1.5, 5, wine ? '#a53a4e' : '#c3e4f2');
+  curve(c, [-r + 6, -14], [-r + 6, -5], [-6, 0], 'rgba(255,255,255,0.75)', 2.6);
+}
+
+/** The card the menu is written on, with a curly gold edge. */
+export function paintMenu(c: Ctx, w: number, h: number): void {
+  box(c, 6, 8, w - 8, h - 8, 3, 'rgba(10,5,5,0.4)');
+  box(c, 0, 0, w - 8, h - 8, 3, fade(c, 0, 0, w, h, '#f6efdc', '#e2d6b2'));
+  for (let i = 0; i < 60; i++) oval(c, 10 + chance(i, 1) * (w - 28), 10 + chance(i, 2) * (h - 28), 2 + chance(i, 3) * 8, 2 + chance(i, 4) * 5, 'rgba(150,120,70,0.05)');
+  const gold = '#a98237';
+  c.strokeStyle = gold;
+  c.lineWidth = 2.5;
+  c.strokeRect(14, 14, w - 36, h - 36);
+  c.lineWidth = 1;
+  c.strokeRect(20, 20, w - 48, h - 48);
+  for (const [x, y, sx, sy] of [[14, 14, 1, 1], [w - 22, 14, -1, 1], [14, h - 22, 1, -1], [w - 22, h - 22, -1, -1]] as const) {
     c.save();
-    c.translate(at.x * k, at.y * k);
-    c.scale(k / 100, k / 100);
-    if (piece !== 'glass') line(c, [0, 0, 0, 50], ink, 5);
-    if (piece === 'knife') poly(c, [[-5, 6], [-5, -44], [4, -58], [7, -30], [5, 6]], ink);
-    if (piece === 'fork') {
-      line(c, [-9, -50, -9, -20, 0, -8, 9, -20, 9, -50], ink, 4);
-      line(c, [0, -50, 0, 4], ink, 4);
-    }
-    if (piece === 'spoon') oval(c, 0, -32, 12, 21, ink);
-    if (piece === 'glass') {
-      line(c, [-20, -34, -14, -4, 0, 4, 14, -4, 20, -34, -20, -34], ink, 4);
-      line(c, [0, 4, 0, 30], ink, 4);
-      line(c, [-16, 31, 16, 31], ink, 4);
-    }
+    c.translate(x, y);
+    c.scale(sx, sy);
+    curve(c, [8, 44], [12, 12], [44, 8], gold, 2.5);
+    curve(c, [14, 30], [30, 30], [30, 14], gold, 2);
+    oval(c, 19, 19, 3.5, 3.5, gold);
     c.restore();
   }
-  c.restore();
-  c.fillStyle = ink;
-  c.textAlign = 'center';
-  c.font = 'italic bold 21px Georgia, serif';
-  c.fillText('Like THIS.', (w - 8) / 2, 36);
-  line(c, [w / 2 - 52, 43, w / 2 + 42, 41], tone('#8e2f3a', 0), 2);
 }

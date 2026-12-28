@@ -43,7 +43,7 @@ The names, numbers and details from here on are the agent's choices, not the use
 
 **Small games.** None can be failed for good.
 
-- **Table:** look at the butler's drawing, then put each knife, fork, spoon and glass in its place. More places on later days. Wrong ones wobble and come back.
+- **Table:** read the menu, then put out the cutlery for each course, working in towards the plate, and the glasses. A different menu every time. More places on later days. Wrong ones wobble and come back.
 - **Tea tray:** seen from the side. Walk along the passage and up the stairs, leaning left and right to keep the tray level, past the cat and the rucked-up rug. Spills slow you down, and the tea cools as you go.
 - **Dressing:** the gentleman hints at what he wants ("something for rain, but not gloomy"), and you choose hat, coat and boots. Wrong choices get a funny refusal.
 

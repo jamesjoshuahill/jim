@@ -75,6 +75,7 @@ export interface KidDef {
 }
 
 export type SmallGame =
+  /** A different menu every time. */
   | { kind: 'table'; table: TableDef }
   /** `to` is where Oliver has got to by the end of it. */
   | { kind: 'tray'; tray: TrayDef; to: Vec }

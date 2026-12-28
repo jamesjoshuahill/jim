@@ -1,25 +1,106 @@
 import { type Vec, dist } from './geometry.ts';
 
-export type Piece = 'knife' | 'fork' | 'spoon' | 'glass';
-export const PIECES: readonly Piece[] = ['knife', 'fork', 'spoon', 'glass'];
+export type Fork = 'fork' | 'fishFork' | 'dessertFork';
+export type Glass = 'wineGlass' | 'waterGlass';
+export type Piece = Fork | Glass | 'knife' | 'fishKnife' | 'soupSpoon' | 'dessertSpoon';
 
-/** The spots round a plate. The butler only ever wants something on four of them. */
-export type Spot = 'farLeft' | 'left' | 'above' | 'corner' | 'right' | 'farRight';
+export const NAMES: Readonly<Record<Piece, string>> = {
+  soupSpoon: 'soup spoon', fishKnife: 'fish knife', fishFork: 'fish fork', knife: 'knife', fork: 'fork',
+  dessertFork: 'dessert fork', dessertSpoon: 'dessert spoon', wineGlass: 'wine glass', waterGlass: 'water glass',
+};
+export const PIECES = Object.keys(NAMES) as Piece[];
 
-/** Where each spot is, from the middle of its plate. */
-export const SPOTS: Readonly<Record<Spot, Vec>> = {
-  farLeft: { x: -1.6, y: 0 },
-  left: { x: -1.05, y: 0 },
-  above: { x: 0, y: -1.05 },
-  corner: { x: 1.6, y: -1.05 },
-  right: { x: 1.05, y: 0.1 },
-  farRight: { x: 1.6, y: 0.1 },
+export interface Dish {
+  name: string;
+  /** What it is eaten with: never more than one thing for each hand. */
+  cutlery: readonly Exclude<Piece, Glass>[];
+}
+
+export const COURSES = ['starter', 'main', 'pudding'] as const;
+export type Course = (typeof COURSES)[number];
+/** What is for dinner. There is always wine and water too. */
+export type Menu = Readonly<Record<Course, Dish>>;
+
+const KNIFE_AND_FORK = ['knife', 'fork'] as const;
+const FISH = ['fishKnife', 'fishFork'] as const;
+const FORK_AND_SPOON = ['dessertFork', 'dessertSpoon'] as const;
+
+/** Every main course needs a knife, because the wine glass goes above it. */
+export const DISHES: Readonly<Record<Course, readonly Dish[]>> = {
+  starter: [
+    { name: 'Carrot soup', cutlery: ['soupSpoon'] },
+    { name: 'Smoked trout', cutlery: FISH },
+    { name: 'Pea soup', cutlery: ['soupSpoon'] },
+    { name: 'Ham and pickles', cutlery: KNIFE_AND_FORK },
+    { name: 'Oxtail soup', cutlery: ['soupSpoon'] },
+  ],
+  main: [
+    { name: 'Roast chicken', cutlery: KNIFE_AND_FORK },
+    { name: 'Baked salmon', cutlery: FISH },
+    { name: 'Steak and kidney pie', cutlery: KNIFE_AND_FORK },
+    { name: 'Roast beef', cutlery: KNIFE_AND_FORK },
+    { name: 'Cod in parsley sauce', cutlery: FISH },
+  ],
+  pudding: [
+    { name: 'Sticky toffee pudding', cutlery: FORK_AND_SPOON },
+    { name: 'Raspberry jelly', cutlery: ['dessertSpoon'] },
+    { name: 'Apple pie', cutlery: FORK_AND_SPOON },
+    { name: 'Chocolate cake', cutlery: ['dessertFork'] },
+    { name: 'Lemon ice', cutlery: ['dessertSpoon'] },
+    { name: 'Treacle sponge', cutlery: FORK_AND_SPOON },
+  ],
 };
 
-/** Which table to set, and the butler's drawing of how he likes it. */
+/** A new menu, with nothing on it from the `last` one. `random` is like Math.random. */
+export function planMenu(random: () => number, last: Menu | null = null): Menu {
+  const choose = (course: Course): Dish => {
+    const dishes = DISHES[course].filter((d) => d !== last?.[course]);
+    return dishes[Math.floor(random() * dishes.length)]!;
+  };
+  return { starter: choose('starter'), main: choose('main'), pudding: choose('pudding') };
+}
+
+/** Where each spot is, from the middle of its plate. The sides count outwards from the plate. */
+export const SPOTS = {
+  left3: { x: -2.3, y: 0.1 },
+  left2: { x: -1.7, y: 0.1 },
+  left1: { x: -1.1, y: 0.1 },
+  right1: { x: 1.1, y: 0.1 },
+  right2: { x: 1.7, y: 0.1 },
+  right3: { x: 2.3, y: 0.1 },
+  above0: { x: 0, y: -1.05 },
+  above1: { x: 1.1, y: -1.05 },
+  above2: { x: 1.7, y: -1.05 },
+  above3: { x: 2.3, y: -1.05 },
+} as const satisfies Record<string, Vec>;
+export type Spot = keyof typeof SPOTS;
+export type Setting = Readonly<Partial<Record<Spot, Piece>>>;
+
+const isFork = (p: Piece): p is Fork => p === 'fork' || p === 'fishFork' || p === 'dessertFork';
+
+/**
+ * How one place is laid for a menu. You eat from the outside in, so the pudding's
+ * things are nearest the plate. Forks go on the left and the rest on the right,
+ * with the wine above the main course's knife and the water to the right of it.
+ */
+export function settingFor(menu: Menu): Setting {
+  const setting: Partial<Record<Spot, Piece>> = {};
+  let [left, right, knife] = [0, 0, 0];
+  for (const course of ['pudding', 'main', 'starter'] as const) {
+    for (const piece of menu[course].cutlery) {
+      if (isFork(piece)) setting[`left${++left}` as Spot] = piece;
+      else setting[`right${++right}` as Spot] = piece;
+    }
+    if (course === 'main') knife = right;
+  }
+  setting[`above${knife}` as Spot] = 'wineGlass';
+  setting[`above${knife + 1}` as Spot] = 'waterGlass';
+  return setting;
+}
+
+/** Which table to set. What goes on it depends on the menu. */
 export interface TableDef {
   places: number;
-  drawing: Readonly<Record<Piece, Spot>>;
 }
 
 /** Every number worth tuning. The table has its own units: a plate is about 1.4 across. */
@@ -27,7 +108,7 @@ export const TABLE = {
   width: 12,
   height: 5.4,
   /** Plates in one row, before a second row is needed. */
-  across: 3,
+  across: 2,
   handSpeed: 5,
   /** How near a spot a thing has to be put down. */
   reach: 0.5,
@@ -49,11 +130,15 @@ export type TableEvent =
 
 /**
  * Setting the table. Oliver holds one thing at a time and puts it down where the
- * butler's drawing says. Anything in the wrong place comes back to the tray, so
+ * menu says it should go. Anything in the wrong place comes back to the tray, so
  * it can always be finished.
  */
 export class Table {
-  readonly def: TableDef;
+  readonly menu: Menu;
+  /** What belongs where, at every place alike. */
+  readonly setting: Setting;
+  /** Where things can be put. The sides have only as many spots as they need, so there is never a gap. */
+  readonly spots: readonly Spot[];
   /** The middle of each plate. */
   readonly plates: readonly Vec[];
   readonly hand: Vec = { x: TABLE.width / 2, y: TABLE.height / 2 };
@@ -66,8 +151,10 @@ export class Table {
   private readonly pace: number;
 
   /** `pace` is how quick Oliver is on his feet: hunger slows his hands too. */
-  constructor(def: TableDef, pace = 1) {
-    this.def = def;
+  constructor(def: TableDef, menu: Menu, pace = 1) {
+    this.menu = menu;
+    this.setting = settingFor(menu);
+    this.spots = (Object.keys(SPOTS) as Spot[]).filter((s) => s.startsWith('above') || this.setting[s]);
     this.pace = pace;
     const rows = Math.ceil(def.places / TABLE.across);
     const inRow = Math.ceil(def.places / rows);
@@ -76,7 +163,9 @@ export class Table {
       y: (TABLE.height * (Math.floor(i / inRow) + 0.5)) / rows + 0.3,
     }));
     // Muddled up, so that each thing sends him somewhere new.
-    this.tray = Array.from({ length: def.places }, (_, i) => PIECES.map((_, k) => PIECES[(k * 3 + i * 2 + 1) % PIECES.length]!)).flat();
+    // There are 6 to 8 things in a place, and stepping by 5 reaches all of them.
+    const pieces = Object.values(this.setting);
+    this.tray = Array.from({ length: def.places }, (_, i) => pieces.map((_, k) => pieces[(k * 5 + i * 2 + 1) % pieces.length]!)).flat();
   }
 
   get holding(): Piece | null {
@@ -92,7 +181,7 @@ export class Table {
     let best: { plate: number; spot: Spot; at: Vec } | null = null;
     let nearest: number = TABLE.reach;
     this.plates.forEach((plate, i) => {
-      for (const spot of Object.keys(SPOTS) as Spot[]) {
+      for (const spot of this.spots) {
         const at = this.spotAt(plate, spot);
         const d = dist(at, this.hand);
         if (d >= nearest || this.laid.some((l) => dist(l.at, at) < 0.01)) continue;
@@ -128,7 +217,7 @@ export class Table {
     if (!place || this.wobbling) return [{ type: 'missed' }];
     const piece = this.tray.shift()!;
     const { at } = place;
-    if (this.def.drawing[piece] !== place.spot) {
+    if (this.setting[place.spot] !== piece) {
       this.mistakes++;
       this.wobbling = { piece, at, left: TABLE.wobble };
       this.tray.push(piece);

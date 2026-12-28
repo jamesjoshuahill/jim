@@ -80,7 +80,7 @@ test('a late job costs one mark, once, and still has to be done', () => {
 });
 
 test('the bell cannot run out while a small game for another job is played, but it can during its own', () => {
-  const table = { kind: 'table', table: { places: 1, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } } } as const;
+  const table = { kind: 'table', table: { places: 1 } } as const;
   const l = place(belled(20), { jobs: [chore('scrub', 'stain', { game: table }), chore('stir', 'cauldron', { game: table })] });
   const w = new World(l);
   run(w, 6);
@@ -138,7 +138,7 @@ test('nothing is spoilt once all the work is done', () => {
 });
 
 test('a table he has muddled needs only one place setting again', () => {
-  const game = { kind: 'table', table: { places: 4, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } } } as const;
+  const game = { kind: 'table', table: { places: 4 } } as const;
   const w = new World(place({}, { jobs: [chore('scrub', 'stain', { game }), chore('stir', 'cauldron')] }));
   const [spot] = w.spots;
   const places = (): number => {

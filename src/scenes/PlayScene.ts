@@ -9,6 +9,7 @@ import { pace } from '../sim/hunger.ts';
 import type { House } from '../sim/house.ts';
 import type { Walker } from '../sim/place.ts';
 import type { Folk } from '../sim/street.ts';
+import { type Menu, planMenu } from '../sim/table.ts';
 import { type GameEvent, type Guard, type Input, type JobSpot, type Kid, TUNING, World } from '../sim/world.ts';
 import { currentMood, setMood } from '../music.ts';
 import { houseState, openLevel, saveHouse } from '../save.ts';
@@ -90,6 +91,8 @@ export class PlayScene extends Phaser.Scene {
   /** Things in the house that come and go, each with when to show it. */
   private extras: { pic: Phaser.GameObjects.Image; shown: () => boolean }[] = [];
   private mouse: Phaser.GameObjects.Image | null = null;
+  /** The last menu he set a table for, so that the next is different. Kept from one day to the next. */
+  private menu: Menu | null = null;
   private glows!: Map<Vec, Phaser.GameObjects.Image>;
   private calm = 0;
   private workSound = 0;
@@ -589,9 +592,12 @@ export class PlayScene extends Phaser.Scene {
     if (!game) return;
     const quick = pace(world.player.energy);
     const done = (seconds: number): void => world.wonGame(spot, seconds);
-    if (game.kind === 'table') this.playSmallGame('table', { def: game.table, pace: quick, done } satisfies TableStart);
-    else if (game.kind === 'wardrobe') this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, done } satisfies WardrobeStart);
-    else {
+    if (game.kind === 'table') {
+      this.menu = planMenu(Math.random, this.menu);
+      this.playSmallGame('table', { def: game.table, menu: this.menu, pace: quick, done } satisfies TableStart);
+    } else if (game.kind === 'wardrobe') {
+      this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, done } satisfies WardrobeStart);
+    } else {
       const bell = world.house?.bell;
       this.playSmallGame('tray', { def: game.tray, pace: quick, bell: bell?.def.job === spot.job.id ? { left: bell.left, limit: bell.def.limit } : null, done } satisfies TrayStart);
     }
