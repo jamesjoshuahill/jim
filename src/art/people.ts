@@ -2,7 +2,9 @@ import type { FolkLook, GuardLook, KidLook, JimLook } from '../sim/level.ts';
 import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded, softShadow, tone } from './shapes.ts';
 
 /** `undressed` is the gentleman before Jim has helped him: shirt, trousers and stockinged feet. */
-export type Look = GuardLook | KidLook | FolkLook | JimLook | 'undressed';
+export type Look = GuardLook | KidLook | FolkLook | JimLook | 'undressed' | PartyLook;
+/** Guests who come only to the dinner party. */
+type PartyLook = 'duchess' | 'bombazine';
 export type Facing = 'down' | 'up' | 'side';
 export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash' | 'mend' | 'beat' | 'climb' | 'brush';
 
@@ -88,6 +90,9 @@ const STYLES: Record<Look, Style> = {
   gentleman: { tall: 108, shoulders: 12.5, waist: 11, head: 10, coat: '#3d3a5c', hem: 0.14, legs: '#2f2c38', scarf: '#8d7443', skin: '#d9ab8c', hair: '#6b6a72', beard: 'whiskers', hat: 'none' },
   undressed: { tall: 108, shoulders: 12, waist: 10.5, head: 10, coat: '#e6e0d2', hem: 0.86, legs: '#4a4756', skin: '#d9ab8c', hair: '#6b6a72', beard: 'whiskers', hat: 'none' },
   pedlar: { tall: 94, shoulders: 13, waist: 14, head: 10, skirt: true, hem: 0.08, coat: '#8a5a2c', legs: '#2c2527', apron: '#4c6a6b', scarf: '#a03a32', skin: '#a8714e', hair: '#2b201e', long: true, hat: 'straw', holds: 'flowers' },
+
+  duchess: { tall: 103, shoulders: 13, waist: 12, head: 10, skirt: true, hem: 0.02, coat: '#5d4a86', legs: '#25232a', scarf: '#e6dfd0', skin: '#8a5c42', hair: '#d8d4ca', hat: 'plumed', hatColour: '#8e6aa8' },
+  bombazine: { tall: 106, shoulders: 16.5, waist: 18, head: 10.8, coat: '#b5382f', hem: 0.6, legs: '#efe9da', waistcoat: '#e2b33c', buttons: '#fff0b0', bow: '#3c5a86', skin: '#dea189', hair: '#1c1718', beard: 'moustache', hat: 'topper' },
 
   // The streets.
   beanpole: { tall: 117, shoulders: 11.5, waist: 9.5, head: 9.2, coat: '#24304a', hem: 0.6, legs: '#1c2233', buttons: '#c5ccd8', skin: '#e6bfa4', hair: '#a4552a', beard: 'whiskers', hat: 'helmet' },

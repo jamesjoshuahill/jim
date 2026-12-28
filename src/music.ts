@@ -2,7 +2,7 @@
 // It plans a moment ahead, so it can change mood on the very next beat.
 import { mixer } from './sound.ts';
 
-export type Mood = 'silent' | 'creepy' | 'peril' | 'jaunty' | 'grand';
+export type Mood = 'silent' | 'creepy' | 'peril' | 'jaunty' | 'grand' | 'circus';
 
 /** Notes are MIDI numbers (69 is the A above middle C); 0 is a rest. */
 interface Tune {
@@ -47,6 +47,16 @@ const MINUET = [
 ];
 /** The left hand: three notes for each bar of six steps. */
 const LEFT_HAND = [[53, 57, 60], [53, 58, 62], [48, 55, 58], [53, 57, 60], [46, 53, 58], [53, 57, 60], [48, 52, 58], [41, 53, 57]] as const;
+
+// The circus: a galop that slides about by semitones, as if on a banana skin.
+const GALOP = [
+  79, 78, 79, 0, 76, 75, 76, 0, 72, 73, 74, 75, 76, 0, 72, 0,
+  77, 76, 77, 0, 74, 73, 74, 0, 71, 72, 73, 74, 71, 0, 67, 0,
+  79, 78, 79, 0, 76, 75, 76, 0, 81, 80, 79, 78, 77, 0, 74, 0,
+  71, 72, 74, 77, 76, 75, 74, 71, 72, 0, 67, 0, 72, 0, 0, 0,
+];
+/** Bass note and chord, one for every eight steps. */
+const UMPAH = [[48, 64, 67], [48, 64, 67], [50, 65, 69], [43, 62, 65], [48, 64, 67], [50, 65, 69], [43, 62, 65], [48, 64, 67]] as const;
 
 const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
@@ -148,6 +158,21 @@ const TUNES: Record<Exclude<Mood, 'silent'>, Tune> = {
         if (step >= MINUET.length && i % 6 === 0) note(tune + 2, at + 0.08, 0.1, 'sawtooth', 0.014, 0.003, 3000);
       }
       if (i % 2 === 0) note(LEFT_HAND[Math.floor(i / 6)]![(i % 6) / 2]!, at, 0.45, 'triangle', i % 6 ? 0.04 : 0.075, 0.004, 1300);
+    },
+  },
+  circus: {
+    step: 0.115,
+    length: GALOP.length,
+    play(step, at) {
+      const tune = GALOP[step]!;
+      if (tune) {
+        note(tune, at, 0.16, 'square', 0.022, 0.006, 2600);
+        note(tune + 12, at, 0.14, 'sine', 0.02, 0.006);
+      }
+      const [bass, ...chord] = UMPAH[Math.floor(step / 8)]!;
+      if (step % 4 === 0) note(step % 8 ? bass - 5 : bass, at, 0.18, 'triangle', 0.12, 0.006, 700);
+      if (step % 4 === 2) for (const n of chord) note(n, at, 0.1, 'triangle', 0.034, 0.005, 1900);
+      if (step % 32 === 28) puff(at, 0.4, 5200, 0.05);
     },
   },
   peril: {

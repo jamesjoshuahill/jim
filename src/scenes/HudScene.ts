@@ -8,6 +8,7 @@ import type { GameEvent, Interaction, Punishment, Smack } from '../sim/world.ts'
 import type { PlayScene } from './PlayScene.ts';
 import type { BedtimeStart } from './BedtimeScene.ts';
 import type { SupperStart } from './SupperScene.ts';
+import { enterLevel } from './enter.ts';
 import { bustKey } from './pictures.ts';
 import { CREAM, DARK, GOLD, VIEW, dayClock, fitCamera, label, panel } from './ui.ts';
 
@@ -243,7 +244,7 @@ export class HudScene extends Phaser.Scene {
     };
     this.scene.launch('bedtime', {
       verdict,
-      morning: leave(() => this.scene.start('play', { level: 'house' })),
+      morning: leave(() => enterLevel(this, 'house')),
       title: leave(() => this.scene.start('title')),
     } satisfies BedtimeStart);
   }
@@ -268,7 +269,7 @@ export class HudScene extends Phaser.Scene {
       this.showOverlay('A place at last!',
         `Six jobs done, one enormous supper, and a place in a posh house. Not bad for somebody who had only fluff in their pockets.\n\n${caught}   •   ${day}   •   Coins: ${street.coins}   •   ${minutes}:${seconds}\n\nThey'll call you: ${streetRankFor(timesCaught, street.timesPinched)}`,
         'Enter: Larkspur House     R: London again     T: title');
-      this.whenPressed({ ENTER: () => this.scene.start('play', { level: 'house' }), R: () => this.scene.start('play', { level: 'streets' }), T: () => this.scene.start('title') });
+      this.whenPressed({ ENTER: () => enterLevel(this, 'house'), R: () => this.scene.start('play', { level: 'streets' }), T: () => this.scene.start('title') });
       return;
     }
     this.showOverlay('You’ve escaped!',

@@ -59,7 +59,7 @@ const UNWANTED: Readonly<Record<Trait, string>> = {
   noisy: 'I would sound like a runaway sleigh.',
   rain: 'It is not raining. Not yet, anyway.',
   sun: 'I am not going to the seaside.',
-  warm: 'I should melt before luncheon.',
+  warm: 'I should melt, like butter.',
   smart: 'Too grand. People would bow. I hate it when they bow.',
 };
 

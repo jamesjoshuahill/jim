@@ -1,6 +1,6 @@
 # Level 3: Larkspur House
 
-**Stages 1 and 2 are built:** all four days, the wages and the clues. Stage 3, the finale, is still the plan. How the built part works is in [DESIGN.md](DESIGN.md), under Phase 3.
+**All three stages are built:** the four days, the wages, the clues and the finale. The user has not played the finale yet. How it works is in [DESIGN.md](DESIGN.md), under Phase 3.
 
 ## Context
 
@@ -73,9 +73,11 @@ What changed from the plan: day 4 has an extra job, winding the clocks, because 
 10. Sneed's spoiling, the spoons, the pedlar, and the attic filling up with what you buy.
 11. The clues.
 
-### Stage 3: the finale
+### Stage 3: the finale (built)
 
-12. The fireside talk, the party and the kidnap, following `SupperScene.ts`, with the words in `src/sim/story.ts`. Then an end screen with a cheeky title.
+12. The fireside talk, the party and the kidnap: the order and the words in `src/sim/finale.ts`, played by `src/scenes/FinaleScene.ts`. Then an end screen with a cheeky title.
+
+What changed from the plan: the words have a file of their own, as there are too many for `story.ts`. The party is told in pictures, with the small games in between, and not walked about in. Jim sets only two places at the grand table, to keep it quick. Sneed trips himself up over the cat. The gentleman now has a name, Barnaby Larkspur.
 
 Update this file and `docs/DESIGN.md` as each stage changes things.
 

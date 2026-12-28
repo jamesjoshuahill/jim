@@ -19,6 +19,8 @@ export interface HouseState {
   clues: readonly string[];
   /** Everything ever pinched here. */
   timesPinched: number;
+  /** Asked to the study after his first good day at the top, until the party is over. Not there before that. */
+  party?: 'invited' | 'over';
 }
 
 export const NEW_SERVANT: HouseState = { rank: 0, day: 1, coins: 0, belongings: [], clues: [], timesPinched: 0 };
@@ -29,10 +31,10 @@ const words = (v: unknown): v is string[] => Array.isArray(v) && v.every((w) => 
 /** Saved progress, or null if it is not something this game could have saved. */
 export function readState(saved: unknown, def: HouseDef): HouseState | null {
   if (typeof saved !== 'object' || saved === null) return null;
-  const { rank, day, coins, belongings, clues, timesPinched } = saved as Record<string, unknown>;
+  const { rank, day, coins, belongings, clues, timesPinched, party } = saved as Record<string, unknown>;
   if (!count(rank, 0) || rank >= def.ranks.length || !count(day, 1) || !count(coins, 0) || !count(timesPinched, 0)) return null;
   if (!words(belongings) || !words(clues)) return null;
-  return { rank, day, coins, belongings: [...belongings], clues: [...clues], timesPinched };
+  return { rank, day, coins, belongings: [...belongings], clues: [...clues], timesPinched, ...((party === 'invited' || party === 'over') && { party }) };
 }
 
 /** A line in the butler's book. */
@@ -623,6 +625,7 @@ export class House {
     const top = Math.min(def.days.length, def.ranks.length - 1);
     const rank = good ? Math.min(Math.max(top, state.rank), state.rank + 1) : Math.max(0, state.rank - 1);
     const pay = good ? today.pay : 0;
+    const finished = good && state.rank >= def.days.length - 1;
     return {
       good,
       jobs: this.world.jobs.map((job) => ({ title: job.title, done: !undone.includes(job) })),
@@ -632,9 +635,9 @@ export class House {
       to: def.ranks[rank]!,
       move: rank > state.rank ? 'up' : rank < state.rank ? 'down' : 'same',
       outOfTime: this.outOfTime,
-      finished: good && state.rank >= def.days.length - 1,
+      finished,
       musing,
-      next: { ...state, rank, day: state.day + 1, coins: coins + pay, belongings: [...belongings], clues: [...clues], timesPinched: this.timesPinched },
+      next: { ...state, rank, day: state.day + 1, coins: coins + pay, belongings: [...belongings], clues: [...clues], timesPinched: this.timesPinched, ...(finished && !state.party && { party: 'invited' }) },
     };
   }
 }

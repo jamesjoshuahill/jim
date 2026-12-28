@@ -61,6 +61,8 @@ To set the table, read the menu, which is different every time and says what eac
 
 To carry the tea, lean left and right with the arrows to keep the tray level. Hold Space to stand still and steady it, though the tea goes on cooling. To dress the gentleman, listen to what he wants, choose with the arrows and press Space to offer it to him.
 
+After your first good day as the gentleman's helper, he sends for you. Press Space to go on to the next line, and hold it to light the fire. Nothing in the finale can be failed, and it does not change your rank or wages.
+
 ## Work on it
 
 `npm run typecheck`, `npm test` and `npm run build`. The design is in [docs/DESIGN.md](docs/DESIGN.md).

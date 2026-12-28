@@ -323,6 +323,19 @@ test('being promoted past the last day there is ends the story so far', () => {
   assert.deepEqual([verdictIn(sleep(again)).next.rank], [2]);
 });
 
+test('the first good day at the top gets him invited to the study, and only the first', () => {
+  const day = (state: HouseState, work: boolean): HouseState => {
+    const w = new World(larder(), state);
+    if (work) doJobs(w);
+    else sleep(w);
+    return verdictIn(sleep(w)).next;
+  };
+  assert.equal(day({ ...rich, rank: 0 }, true).party, undefined, 'not from lower down');
+  assert.equal(day(rich, false).party, undefined, 'not after a bad day');
+  assert.equal(day(rich, true).party, 'invited');
+  assert.equal(day({ ...rich, party: 'over' }, true).party, 'over');
+});
+
 test('each day has its own jobs, only where he may go', () => {
   assert.deepEqual(new World(larder()).spots.map((s) => s.job.id), ['scrub']);
   assert.deepEqual(new World(larder(), rich).spots.map((s) => s.job.id), ['scrub', 'stir']);

@@ -22,7 +22,7 @@ const RED = '#96302a';
 
 export interface BedtimeStart {
   verdict: Verdict;
-  /** On to the next day. */
+  /** On to the next day, or down to the study if he has been sent for. */
   morning: () => void;
   title: () => void;
 }
@@ -43,7 +43,7 @@ export class BedtimeScene extends Phaser.Scene {
   create(): void {
     const { width, height } = VIEW;
     const { verdict } = this.start;
-    const { next, marks, jobs, good, pay, from, to, move, finished, musing } = verdict;
+    const { next, marks, jobs, good, pay, from, to, move, musing } = verdict;
     if (!this.textures.exists('attic')) {
       draw(this, 'attic', width, height, DETAIL, (c) => paintAttic(c, width, height));
       draw(this, 'book', BOOK.width, BOOK.height, DETAIL, (c) => paintBook(c, BOOK.width, BOOK.height));
@@ -82,8 +82,8 @@ export class BedtimeScene extends Phaser.Scene {
     lines.forEach((line, i) => this.tweens.add({ targets: line, alpha: 1, duration: 200, delay: 350 + i * 210, onStart: () => sound.scratch() }));
     const after = 350 + lines.length * 210;
     this.time.delayedCall(after, () => (good ? sound.win() : sound.caught()));
-    const foot = label(this, VIEW.width / 2, height - 16, finished
-      ? `That is as far as the story goes for now.     Space: work another day     T: title`
+    const foot = label(this, VIEW.width / 2, height - 16, next.party === 'invited'
+      ? 'A knock at the door! The master wants you, by the study fire.     Space: go down     T: title'
       : 'Space: get up for another day     T: title', 22, { color: GOLD, stroke: DARK, strokeThickness: 6 }).setOrigin(0.5, 1).setAlpha(0);
     // Nobody should skip the verdict by leaning on the key that sent him to bed.
     this.time.delayedCall(700, () => {

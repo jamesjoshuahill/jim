@@ -206,7 +206,7 @@ The ending (`src/scenes/SupperScene.ts`) is supper with Jem, Mags, Sprat and Bis
 
 `src/save.ts` remembers which levels are open, and the title offers them. It still reads progress saved under the old names, `oliver.open` and `oliver.house`, when there is none under `jim.open` and `jim.house`.
 
-## Phase 3: Larkspur House (all four days built, but not the finale)
+## Phase 3: Larkspur House (built)
 
 The whole plan is in [HOUSE.md](HOUSE.md). Jim starts in the yard, does the jobs for his rank in any order, and climbs to the attic to bed. The floors are bands of one map, joined by the back stairs.
 
@@ -225,7 +225,7 @@ The whole plan is in [HOUSE.md](HOUSE.md). Jim starts in the yard, does the jobs
 | Crispin Sneed, footman | Hall, stairs, library and drawing room | The rival. Tells the butler if he sees Jim somewhere forbidden. Food keeps him quiet for a while |
 | Dilly, scullery maid | Scullery | A friend: porridge and tips |
 | Bert | Yard | A friend: makes a racket |
-| The gentleman | Bedroom and study | Minds bad manners but not trespassing, and says odd things. Stays by his mirror until he is dressed. Jim has not been told his name |
+| The gentleman | Bedroom and study | Minds bad manners but not trespassing, and says odd things. Stays by his mirror until he is dressed. Jim is not told his name, Barnaby Larkspur, until the finale |
 | Peg Tuppence, pedlar | Yard | Comes when the day's jobs are done. On the first morning she is there already, to say who she is |
 
 How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
@@ -260,10 +260,19 @@ Carrying the tea (`src/sim/tray.ts`, `src/scenes/TrayScene.ts`) starts at the tr
 
 Dressing the gentleman (`src/sim/wardrobe.ts`, `src/scenes/WardrobeScene.ts`): he hints, and the player offers a hat, a coat and boots. Each thing has traits, each wish wants some and not others, and exactly one thing on each rack suits. There are three wishes, a different one each day. Refusals are the only penalty.
 
+### The finale
+
+- **It starts** after the first good day at the top rank. `HouseState.party` becomes `invited` at bedtime, so a reload does not lose it, and `over` at the end screen. `enterLevel()` (`src/scenes/enter.ts`) goes to the finale while he is invited. Afterwards he can go on working at the house as before, and only R on the end screen plays the party again.
+- **The order and the words** are data in `src/sim/finale.ts`: a list of beats, each a line of talk, the fire, or a small game. It only goes forwards, so nothing can be failed, and it never touches rank or wages. `src/scenes/FinaleScene.ts` plays it over four pictures from `src/art/finale.ts`.
+- **By the study fire** Jim brings up each clue he found, and then the secret is told whatever he found. Mr Larkspur was number 27 at Grimstone, named after the flowers he was found under, and he left in a basket of washing.
+- **The party** has the fire (hold Space), then dressing him, two places at the grand table, and the Great Trifle. They are the same small games, with no clock.
+- **The trifle** is the tray game with `TrayDef.load`, and Sneed's foot as a hazard that trips like the rug. At the table he falls over the cat and wears it. Mrs Suet made two.
+- **The kidnap** is Signor Bombazine's, in a black carriage that turns out to be striped. The mouse goes too, in Jim's pocket, if he has her. Mr Larkspur's last words are that Jim can get out of anything, so that it ends hopefully.
+- **To see it at once** with `npm run dev`, type `jim.scene.stop('title').start('finale')` in the browser console on the title screen.
+
 ## Later phases (not built)
 
-1. **The finale of Larkspur House.** The secret, the party and the kidnap, planned in [HOUSE.md](HOUSE.md). Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
-2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
+1. **The circus.** Signor Bombazine has carried Jim off at the end of the house, and he escapes from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:
 

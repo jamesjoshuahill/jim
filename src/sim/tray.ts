@@ -1,6 +1,7 @@
 /** Something in the way. `push` is which way it tips the tray: -1 is left, 1 is right. */
 export interface Hazard {
-  kind: 'rug' | 'cat';
+  /** The foot is Sneed's, and trips Jim just as a rug does. */
+  kind: 'rug' | 'cat' | 'foot';
   /** How far along the way it is. */
   at: number;
   push: -1 | 1;
@@ -8,6 +9,8 @@ export interface Hazard {
 
 /** The way from the kitchen to wherever the tea is wanted. */
 export interface TrayDef {
+  /** What is on the tray, if it is not tea. */
+  load?: 'trifle';
   way: readonly { kind: 'passage' | 'stairs'; length: number }[];
   hazards: readonly Hazard[];
 }
@@ -37,7 +40,7 @@ export interface TrayInput {
   steady: boolean;
 }
 
-export type TrayEvent = { type: 'rug' | 'cat' | 'spilt' | 'served' };
+export type TrayEvent = { type: Hazard['kind'] | 'spilt' | 'served' };
 
 /**
  * Carrying the tea. Jim walks on by himself, and leans to keep the tray level.
@@ -109,7 +112,7 @@ export class Tray {
       if (this.at < h.at || this.met.has(h)) continue;
       this.met.add(h);
       events.push({ type: h.kind });
-      if (h.kind === 'rug') this.spin += TRAY.trip * h.push;
+      if (h.kind !== 'cat') this.spin += TRAY.trip * h.push;
     }
     this.spin += (push - TRAY.damping * this.spin) * dt;
     this.tilt += this.spin * dt;

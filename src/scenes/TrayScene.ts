@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { LURKER, paintLurker, trifle } from '../art/finale.ts';
 import { teaThings } from '../art/furniture.ts';
 import { FRAMES, sleeveOf } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
@@ -17,8 +18,13 @@ const KEYS = { left: 'LEFT', right: 'RIGHT', a: 'A', d: 'D', space: 'SPACE', p: 
 const WORDS: Record<TrayEvent['type'], readonly string[]> = {
   rug: ['Whoops! Rug!', 'Who rucked that up?'],
   cat: ['Not now, puss!', 'Shoo! Lovely cat. Shoo!'],
+  foot: ['Mind my foot, do.', 'Oh! Were you walking there?', 'So sorry. I am not.'],
   spilt: ['Oh, crumbs. And tea.', 'It was too full anyway.', 'The carpet was thirsty.', 'Mop, mop, mop.'],
   served: ['Your tea is served!'],
+};
+const TRIFLE_WORDS: Partial<typeof WORDS> = {
+  spilt: ['Splop. Scoop, scoop. Nobody saw.', 'Back in the bowl. Pat, pat.', 'It has ten layers now. One is fluff.'],
+  served: ['Make way for the trifle!'],
 };
 
 export interface TrayStart {
@@ -99,21 +105,33 @@ export class TrayScene extends Phaser.Scene {
       draw(this, 'cat', 130, 104, 2, paintCat);
       draw(this, 'rucked-rug', 156, 50, 2, paintRug);
     }
+    if (def.load === 'trifle' && !this.textures.exists('trifle-things')) {
+      draw(this, 'trifle-things', 160, 90, 2, (c) => {
+        c.translate(80, 74);
+        trifle(c);
+      });
+      draw(this, 'lurker', LURKER.width, LURKER.height, 2, paintLurker);
+    }
     if (!this.textures.exists(`waiter-${look}-0`)) {
       for (let f = 0; f < FRAMES; f++) draw(this, `waiter-${look}-${f}`, WAITER_SIZE.width, WAITER_SIZE.height, DETAIL, (c) => paintWaiter(c, look, f));
     }
     this.sleeve = Phaser.Display.Color.HexStringToColor(sleeveOf(look)).darken(25).color;
     for (const h of def.hazards) {
+      if (h.kind === 'foot') {
+        // Sneed himself, who always seems to have got there first. The toe of his shoe is at the hazard.
+        this.way.add(this.add.image(h.at * PACE - 48, this.floorAt(h.at) + 5, 'lurker').setOrigin(0, 317 / LURKER.height).setScale(1 / 2));
+        continue;
+      }
       const pic = this.add.image(h.at * PACE, this.floorAt(h.at) + 5, h.kind === 'cat' ? 'cat' : 'rucked-rug').setOrigin(0.5, 0.92).setScale(1 / 2);
       if (h.kind === 'cat') this.cats.push({ pic, at: h.at });
       this.way.add(pic);
     }
     this.waiter = this.add.image(FEET.x, FEET.y, `waiter-${look}-0`).setOrigin(0.5, 138 / 150).setScale(1 / DETAIL);
     this.arms = this.add.graphics();
-    this.pot = this.add.image(0, 0, 'tea-things').setOrigin(0.5, 66 / 90).setScale(1 / 2);
+    this.pot = this.add.image(0, 0, def.load === 'trifle' ? 'trifle-things' : 'tea-things').setOrigin(0.5, (def.load === 'trifle' ? 74 : 66) / 90).setScale(1 / 2);
 
     panel(this, 16, 14, 560, 48);
-    label(this, 34, 26, 'Carry up the tea, and keep the tray level', 21);
+    label(this, 34, 26, def.load === 'trifle' ? 'Carry up the Great Trifle. Mind the foot!' : 'Carry up the tea, and keep the tray level', 21);
     this.clock = this.start.day ? dayClock(this, 588, 14) : null;
     panel(this, VIEW.width - 396, 14, 380, 48);
     this.tea = label(this, VIEW.width - 378, 26, '', 21);
@@ -161,11 +179,12 @@ export class TrayScene extends Phaser.Scene {
   }
 
   private react({ type }: TrayEvent): void {
-    this.say(Phaser.Utils.Array.GetRandom([...WORDS[type]]));
+    const { load } = this.start.def;
+    this.say(Phaser.Utils.Array.GetRandom([...((load && TRIFLE_WORDS[type]) ?? WORDS[type])]));
     if (type === 'spilt') {
       sound.clatter();
       this.splash();
-    } else if (type === 'rug') sound.thump();
+    } else if (type === 'rug' || type === 'foot') sound.thump();
     else if (type === 'cat') sound.miaow();
     else {
       sound.done();
@@ -179,7 +198,7 @@ export class TrayScene extends Phaser.Scene {
 
   private splash(): void {
     for (let i = 0; i < 14; i++) {
-      const drop = this.add.circle(this.pot.x + (i - 7) * 6, this.pot.y - 10, 4 + (i % 3) * 2, 0x9a6534);
+      const drop = this.add.circle(this.pot.x + (i - 7) * 6, this.pot.y - 10, 4 + (i % 3) * 2, this.start.def.load === 'trifle' ? 0xf0cf7a : 0x9a6534);
       this.tweens.add({ targets: drop, x: drop.x + (i - 7) * 9, y: FEET.y + 8, duration: 380 + (i % 4) * 60, ease: 'Quad.in', onComplete: () => drop.destroy() });
     }
   }
@@ -219,7 +238,11 @@ export class TrayScene extends Phaser.Scene {
     level.fillStyle(0x7f9a4c, 0.55).fillRoundedRect(cx - 45, cy - 11, 90, 22, 11);
     level.fillStyle(danger ? 0xd9542a : 0xf0e6c4, 1).fillCircle(cx + tray.tilt * 150, cy, 11);
 
-    const { bell } = this.start;
+    const { bell, def } = this.start;
+    if (def.load === 'trifle') {
+      this.tea.setText(tray.mopping > 0 ? 'Trifle: on the carpet' : danger ? 'Trifle: leaning!' : 'Trifle: standing tall').setColor(danger || tray.mopping > 0 ? '#f0a08a' : CREAM);
+      return;
+    }
     const left = bell ? bell.left - tray.time : 0;
     const heat = bell ? left / bell.limit : 0;
     this.tea.setText(left <= 0 ? 'Tea: stone cold. Keep going!' : `Tea: ${heat > 0.55 ? 'piping hot' : heat > 0.25 ? 'nice and warm' : 'going cold!'}   ${clockTime(left)}`)

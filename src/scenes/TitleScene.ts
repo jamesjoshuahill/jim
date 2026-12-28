@@ -4,6 +4,7 @@ import { DETAIL } from '../art/shapes.ts';
 import { houseState, openLevels } from '../save.ts';
 import type { JimLook } from '../sim/level.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
+import { enterLevel } from './enter.ts';
 import { LIGHT_DETAIL, draw, lightKey, mapKey } from './pictures.ts';
 import { CREAM, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
@@ -84,16 +85,16 @@ export class TitleScene extends Phaser.Scene {
       chosen = Phaser.Math.Clamp(i, 0, levels.length - 1);
       const id = levels[chosen]!;
       const { name: title, story: words, start: prompt } = TITLES[id];
-      const { rank, day, coins } = houseState();
+      const { rank, day, coins, party } = houseState();
       name.setText(id === 'house' && day > 1 ? `${title}:  ${LEVELS.house.house.ranks[rank]}, day ${day}, ${coins} coin${coins === 1 ? '' : 's'}` : title);
       story.setText(words);
       child.setTexture(this.portrait((id === 'house' && LEVELS.house.house.days[rank]?.wears) || 'child'));
-      go.setText(prompt);
+      go.setText(id === 'house' && party === 'invited' ? 'Press Enter or Space: the master is waiting by the study fire' : prompt);
       options.forEach((o, k) => o.setColor(k === chosen ? '#241c1c' : CREAM).setBackgroundColor(k === chosen ? GOLD : '#15110f'));
     };
     choose(chosen);
     const start = (): void => {
-      this.scene.start('play', { level: levels[chosen]! });
+      enterLevel(this, levels[chosen]!);
     };
     const keyboard = this.input.keyboard!;
     keyboard.once('keydown-ENTER', start);
