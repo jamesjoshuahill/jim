@@ -1,6 +1,8 @@
 # Jim
 
-Read [docs/DESIGN.md](docs/DESIGN.md) before changing anything. It has what the user asked for, the decisions the user made, the decisions agents made, how the level works, and the later phases. When the user decides something new, record it there in the same commit.
+Read [docs/DESIGN.md](docs/DESIGN.md) before changing anything. It has what the user asked for, the decisions about the whole game, the rules the levels share, and the later phases. Before changing a level, read its file in [docs/levels](docs/levels) too.
+
+When the user decides something new, record it in the same commit: in the level's file if it is about one level, otherwise in DESIGN.md. Keep the user's decisions apart from the agents'. Give reasons there, not numbers that are already in the code. A new level gets a file of its own.
 
 - Game rules go in `src/sim`, which must not import Phaser. Drawing and input go in `src/scenes` and `src/art`.
 - Draw art in code; do not add asset files.
