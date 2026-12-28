@@ -95,6 +95,7 @@ export type HouseEvent =
   | { type: 'spoonMissed'; guard: Guard }
   | { type: 'foundClue'; clue: ClueDef }
   | { type: 'pedlarCame'; cry: string }
+  | { type: 'pedlarMet'; line: string }
   | { type: 'openShop'; shop: ShopDef }
   | { type: 'bedtime'; verdict: Verdict };
 
@@ -109,6 +110,8 @@ const WARNING = 8;
 const LULL = 3;
 /** The rival's sneaking speed, how long he takes to spoil something, and how near Oliver has to be to catch him. */
 const SNEAK = { speed: 1.9, spoils: 5, near: 3.5 } as const;
+/** On the first morning the pedlar lets Oliver speak first, talks to him when he is near, and goes once he is indoors and too far off to see it. */
+const MEETING = { after: 3.6, near: 8, gone: 13 } as const;
 /** How near the butler has to pass to see that a spoon has gone. */
 const COUNTS = 4.5;
 /** Seconds of running in somebody's sight that earn a mark, and how long before it can earn another. */
@@ -144,6 +147,8 @@ export class House {
   /** The butler knows that a spoon is missing, and has a good idea where it is. */
   private spoonHunt = false;
   pedlarHere = false;
+  /** The first morning, until the pedlar has said who she is and gone on her way. */
+  private meeting: 'waiting' | 'met' | 'over' = 'over';
   private musing: string | null = null;
   private readonly mischief: { over: boolean; wait: number; spot: JobSpot | null; progress: number } = { over: false, wait: 0, spot: null, progress: 0 };
   private lastIn: RoomDef | null = null;
@@ -161,6 +166,10 @@ export class House {
     this.belongings = [...state.belongings];
     this.clues = [...state.clues];
     this.bellsToCome = [...this.today.bells ?? []];
+    if (def.pedlar && state.day === 1) {
+      this.pedlarHere = true;
+      this.meeting = 'waiting';
+    }
   }
 
   get rank(): string {
@@ -330,6 +339,7 @@ export class House {
     this.updateBells(dt);
     this.countSpoons();
     this.watchForRunning(dt);
+    this.meetPedlar();
     if (this.def.pedlar && !this.pedlarHere && this.undone().length === 0) {
       this.pedlarHere = true;
       this.world.emit({ type: 'pedlarCame', cry: this.def.pedlar.cry });
@@ -341,6 +351,22 @@ export class House {
     }
     if (room) this.lastIn = room;
     if (this.sentToBed) this.goToBed();
+  }
+
+  /** Otherwise he might never know that she comes, as nothing else brings him to the yard after work. */
+  private meetPedlar(): void {
+    const { pedlar } = this.def;
+    if (!pedlar || this.meeting === 'over') return;
+    const { pos } = this.world.player;
+    const away = dist(pos, pedlar);
+    if (this.meeting === 'met') {
+      if (away < MEETING.gone || this.roomAt(pos) === this.roomAt(pedlar)) return;
+      this.meeting = 'over';
+      this.pedlarHere = false;
+    } else if (this.clock >= MEETING.after && away < MEETING.near && this.world.place.clearView(pedlar, pos)) {
+      this.meeting = 'met';
+      this.world.emit({ type: 'pedlarMet', line: pedlar.meets });
+    }
   }
 
   private updateBells(dt: number): void {

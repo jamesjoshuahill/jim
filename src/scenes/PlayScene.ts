@@ -547,6 +547,9 @@ export class PlayScene extends Phaser.Scene {
         sound.whistle();
         this.say(event.cry, () => this.world.house!.def.pedlar!, 4);
         break;
+      case 'pedlarMet':
+        this.say(event.line, () => this.world.house!.def.pedlar!, 9);
+        break;
       case 'openShop':
         this.goShopping(event.shop);
         break;

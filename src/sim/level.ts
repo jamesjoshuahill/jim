@@ -275,8 +275,8 @@ export interface HouseDef {
   clues?: readonly ClueDef[];
   /** The kid who sneaks off once a day to undo a finished job, this long after it is done. */
   rival?: { kid: string; after: number; sets: string; foiled: string };
-  /** She comes to the yard when the day's work is done. */
-  pedlar?: Vec & { shop: ShopDef; cry: string };
+  /** She comes to the yard when the day's work is done. On the very first morning she is there already, and `meets` him. */
+  pedlar?: Vec & { shop: ShopDef; cry: string; meets: string };
   /** A guard who sells food all day. */
   cook?: { guard: string; shop: ShopDef };
 }

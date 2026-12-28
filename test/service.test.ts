@@ -178,7 +178,7 @@ test('a deep pocket hides one thing, best things first', () => {
 });
 
 test('the pedlar comes only when the work is done, and buys spoons', () => {
-  const w = new World(place({ pedlar: { x: 10, y: 2.5, shop: pedlar, cry: '' } }), rich({ coins: 2 }));
+  const w = new World(place({ pedlar: { x: 10, y: 2.5, shop: pedlar, cry: '', meets: '' } }), rich({ coins: 2, day: 2 }));
   w.player.pos = { x: 10, y: 3 };
   assert.notEqual(w.interaction()?.kind, 'shop');
   work(w, 'scrub');
@@ -200,6 +200,24 @@ test('the pedlar comes only when the work is done, and buys spoons', () => {
   assert.deepEqual(w.player.food, ['jam tart', 'jam tart']);
   const { next } = h.verdict();
   assert.deepEqual([next.coins, next.belongings], [9, ['mouse']]);
+});
+
+test('the pedlar says who she is on the first morning, then goes until the work is done', () => {
+  const level = place({ pedlar: { x: 5, y: 2.5, shop: pedlar, cry: '', meets: 'Peg!' } });
+  const w = new World(level);
+  const h = w.house!;
+  assert.ok(h.pedlarHere);
+  w.player.pos = { x: 15, y: 2.5 };
+  assert.ok(!types(run(w, 5)).includes('pedlarMet'), 'he is too far off to hear');
+  w.player.pos = { x: 4, y: 2.5 };
+  assert.equal(types(run(w, 5)).filter((t) => t === 'pedlarMet').length, 1);
+  assert.ok(h.pedlarHere, 'she does not vanish before his eyes');
+  w.player.pos = { x: 22, y: 2.5 };
+  run(w, 0.1);
+  assert.ok(!h.pedlarHere);
+  work(w, 'scrub');
+  assert.ok(types(work(w, 'stir')).includes('pedlarCame'));
+  assert.ok(!new World(level, rich({ day: 2 })).house!.pedlarHere);
 });
 
 test('belongings and clues survive a bad day', () => {

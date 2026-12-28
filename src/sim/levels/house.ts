@@ -509,7 +509,10 @@ const service: HouseDef = {
     },
   ],
   rival: { kid: 'sneed', after: 12, sets: 'Nothing to see here. I am merely tiptoeing.', foiled: 'I was only looking at it! With my hands!' },
-  pedlar: { x: 25, y: 30.6, cry: 'Pretty things! Useful things! Things!', shop: pedlar },
+  pedlar: {
+    x: 25, y: 30.6, cry: 'Pretty things! Useful things! Things!', shop: pedlar,
+    meets: 'New milk boy, are you? I am Peg Tuppence, pedlar. When your jobs are done, find me here in the yard. I sell mice, I buy silver spoons, and I never ask questions.',
+  },
   cook: { guard: 'cook', shop: cook },
 };
 

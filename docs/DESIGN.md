@@ -82,6 +82,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - Being seen running is a black mark too. How many marks he has must be easy to see at a glance.
 - A snooty footman is his rival: he hides things, blames Oliver and is never sorry. He gets his comeuppance with a trifle.
 - The gentleman is mysterious. His secret is that he was a workhouse boy too.
+- Oliver meets the pedlar outside on his first morning as milk boy, as nothing else would lead him past her after work.
 - Wages buy things that help, things for Oliver's attic room (above all a pet mouse), and food from the cook.
 - It ends with the secret, then a grand dinner party that uses every job and cannot demote him. A guest who talks of the circus sends him to a carriage for a present, and kidnaps him.
 
@@ -219,7 +220,7 @@ The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the j
 | Dilly, scullery maid | Scullery | A friend: porridge and tips |
 | Bert | Yard | A friend: makes a racket |
 | The gentleman | Bedroom and study | Minds nobody, and says odd things. Stays by his mirror until he is dressed. Oliver has not been told his name |
-| Peg Tuppence, pedlar | Yard | Comes when the day's jobs are done |
+| Peg Tuppence, pedlar | Yard | Comes when the day's jobs are done. On the first morning she is there already, to say who she is |
 
 How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 
@@ -237,6 +238,7 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 - **Sneed** sneaks off once a day, 12 seconds after a job is finished, to undo the part of it furthest from Oliver. Being near him with a clear view stops him for the day. He never touches timed jobs, and never spoils anything once all the work is done, so nobody is dragged back from bed. A table he has muddled needs one place setting, not all of them.
 - **Silver spoons** sell for 3. When the butler passes where one was, he misses it, and then he chases Oliver anywhere until the spoon is sold or taken back. So it is safest to pinch them last.
 - **The pedlar and the cook** sell in `src/scenes/ShopScene.ts`, with prices in `src/sim/levels/house.ts`. Today's wages arrive at bedtime, so they are spent from the next day. The mouse costs 5, which is the first two days' wages.
+- **Meeting the pedlar** (`House.meetPedlar`): on day 1 she waits in the yard, speaks once Oliver has had his first words and is near, and goes when he is indoors and too far off to see it. She comes back when the jobs are done, as on every day.
 - **The soft slippers** halve the noise of running, and the deep pocket keeps one pinched thing when he is caught, a spoon first.
 - **Clues** twinkle, one for each rank, in rooms he may enter. The one found today is what he thinks about at bedtime.
 - **The spectacles** are in one of three places, a different one each day, with a hint and no arrow.
