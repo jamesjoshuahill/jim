@@ -76,6 +76,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
 - The attic is cut up into bedrooms, one for each servant, and Oliver's is the smallest. At bedtime the others are seen asleep in theirs, and the bedtime picture shows Oliver in his bed.
 - Oliver's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper.
+- The gentleman's things are all what a Victorian gentleman would wear: nothing modern, and nothing that looks like a woman's. The first outfit for the duchess, in plum with fluffy trimmings, did.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
 - Being seen running is a black mark too. How many marks he has must be easy to see at a glance.

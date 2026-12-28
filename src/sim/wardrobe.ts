@@ -17,30 +17,31 @@ export interface Wish {
   not: readonly Trait[];
 }
 
+/** All of it is what a Victorian gentleman would wear: nothing modern, and nothing of a lady's. */
 export const GARMENTS: Readonly<Record<Rack, readonly Garment[]>> = {
   hat: [
     { id: 'hat-topper', name: 'Silk top hat', traits: ['smart'] },
     { id: 'hat-gloom', name: 'Black oilskin hat', traits: ['rain', 'gloomy'] },
-    { id: 'hat-bells', name: 'Straw hat with bells', traits: ['sun', 'noisy'] },
-    { id: 'hat-fur', name: 'Fine fur hat', traits: ['smart', 'warm'] },
-    { id: 'hat-rain', name: 'Yellow oilskin hat', traits: ['rain'] },
-    { id: 'hat-straw', name: 'Plain straw hat', traits: ['sun'] },
+    { id: 'hat-bells', name: 'Straw boater with bells', traits: ['sun', 'noisy'] },
+    { id: 'hat-winter', name: 'Thick beaver top hat', traits: ['smart', 'warm'] },
+    { id: 'hat-rain', name: 'Rainproof deerstalker', traits: ['rain'] },
+    { id: 'hat-straw', name: 'Plain straw boater', traits: ['sun'] },
   ],
   coat: [
     { id: 'coat-linen', name: 'Cream linen jacket', traits: ['sun'] },
-    { id: 'coat-rain', name: 'Yellow raincoat', traits: ['rain'] },
-    { id: 'coat-tails', name: 'Coat with tails', traits: ['smart'] },
+    { id: 'coat-rain', name: 'Mackintosh with a cape', traits: ['rain'] },
+    { id: 'coat-tails', name: 'Black tailcoat', traits: ['smart'] },
     { id: 'coat-bells', name: 'Jacket with jingling buttons', traits: ['sun', 'noisy'] },
-    { id: 'coat-fur', name: 'Velvet coat, fur collar', traits: ['smart', 'warm'] },
+    { id: 'coat-winter', name: 'Thick wool overcoat, velvet collar', traits: ['smart', 'warm'] },
     { id: 'coat-gloom', name: 'Long black rain cape', traits: ['rain', 'gloomy'] },
   ],
   boots: [
-    { id: 'boots-gloom', name: 'Black rubber boots', traits: ['rain', 'gloomy'] },
-    { id: 'boots-fur', name: 'Fur-lined shiny boots', traits: ['smart', 'warm'] },
-    { id: 'boots-canvas', name: 'Canvas shoes', traits: ['sun'] },
-    { id: 'boots-rain', name: 'Red rubber boots', traits: ['rain'] },
-    { id: 'boots-squeak', name: 'Squeaky sandals', traits: ['sun', 'noisy'] },
-    { id: 'boots-dance', name: 'Dancing shoes', traits: ['smart'] },
+    { id: 'boots-gloom', name: 'Tall black rain boots', traits: ['rain', 'gloomy'] },
+    { id: 'boots-winter', name: 'Shiny boots, warm wool spats', traits: ['smart', 'warm'] },
+    { id: 'boots-summer', name: 'Light summer shoes', traits: ['sun'] },
+    { id: 'boots-rain', name: 'Rainproof walking boots', traits: ['rain'] },
+    { id: 'boots-squeak', name: 'Squeaky summer shoes', traits: ['sun', 'noisy'] },
+    { id: 'boots-dance', name: 'Patent evening shoes', traits: ['smart'] },
   ],
 };
 
