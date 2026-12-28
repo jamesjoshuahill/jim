@@ -25,8 +25,8 @@ export type Beat =
 export const KINDLING = 2.6;
 
 export const PARTY_MENU: Menu = {
-  starter: { name: 'Smoked trout', cutlery: ['fishKnife', 'fishFork'] },
-  main: { name: 'Roast goose', cutlery: ['knife', 'fork'] },
+  starter: { name: 'Smoked trout', cutlery: ['fishFork', 'fishKnife'] },
+  main: { name: 'Roast goose', cutlery: ['fork', 'knife'] },
   pudding: { name: 'The Great Trifle', cutlery: ['dessertFork', 'dessertSpoon'] },
 };
 export const PARTY_WISH: Wish = {

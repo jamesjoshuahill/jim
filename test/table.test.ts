@@ -6,12 +6,12 @@ import { COURSES, DISHES, type Menu, PIECES, SPOTS, type Spot, TABLE, Table, pla
 import { DT, setTable } from './helpers.ts';
 
 const def = { places: 2 };
-const menuOf = (starter: string, main: string, pudding: string): Menu => {
+const menuOf = (starter: string | null, main: string, pudding: string): Menu => {
   const find = (course: keyof Menu, name: string) => DISHES[course].find((d) => d.name === name)!;
-  return { starter: find('starter', starter), main: find('main', main), pudding: find('pudding', pudding) };
+  return { ...(starter && { starter: find('starter', starter) }), main: find('main', main), pudding: find('pudding', pudding) };
 };
 const menu = menuOf('Carrot soup', 'Roast chicken', 'Sticky toffee pudding');
-const everyMenu = DISHES.starter.flatMap((starter) => DISHES.main.flatMap((main) => DISHES.pudding.map((pudding): Menu => ({ starter, main, pudding }))));
+const everyMenu = [undefined, ...DISHES.starter].flatMap((starter) => DISHES.main.flatMap((main) => DISHES.pudding.map((pudding): Menu => ({ ...(starter && { starter }), main, pudding }))));
 const still = { dx: 0, dy: 0, drop: false };
 const spotFor = (t: Table): Spot => (Object.keys(t.setting) as Spot[]).find((s) => t.setting[s] === t.holding)!;
 
@@ -32,7 +32,7 @@ test('cutlery works inwards to the plate, with the wine above the main course kn
 test('every menu can be laid, with everything it needs and no gaps', () => {
   for (const m of everyMenu) {
     const setting = settingFor(m);
-    const needs = [...COURSES.flatMap((c) => m[c].cutlery), 'wineGlass', 'waterGlass'];
+    const needs = [...COURSES.flatMap((c) => m[c]?.cutlery ?? []), 'wineGlass', 'waterGlass'];
     assert.deepEqual(Object.values(setting).sort(), needs.sort());
     for (const spot of Object.keys(setting)) assert.ok(spot in SPOTS, spot);
     const t = new Table(def, m);
@@ -50,10 +50,19 @@ test('no dish is on two menus running', () => {
   for (let i = 0; i < 500; i++) {
     const next = planMenu(random, last);
     for (const c of COURSES) assert.notEqual(next[c], last[c]);
-    for (const c of COURSES) seen.add(next[c].name);
+    for (const c of COURSES) seen.add(next[c]!.name);
     last = next;
   }
   assert.equal(seen.size, COURSES.reduce((n, c) => n + DISHES[c].length, 0), 'every dish turns up');
+});
+
+test('the first table Jim sets has two courses, and the later ones have three', () => {
+  const tables = house.jobs.flatMap((j) => (j.game?.kind === 'table' ? [j.game.table] : []));
+  assert.deepEqual(tables.map((t) => Object.keys(planMenu(() => 0, null, t.courses)).length), [2, 3]);
+  // The main course is then on the outside.
+  assert.deepEqual(settingFor(menuOf(null, 'Roast chicken', 'Lemon ice')), {
+    left1: 'fork', right1: 'dessertSpoon', right2: 'knife', above2: 'wineGlass', above3: 'waterGlass',
+  });
 });
 
 test('when two courses share cutlery, either knife will do', () => {
@@ -105,7 +114,7 @@ test('there is room for everything at every place', () => {
 test('every table in the house can be set without hurrying, even while famished', (t) => {
   for (const job of house.jobs) {
     if (job.game?.kind !== 'table') continue;
-    const table = new Table(job.game.table, menuOf('Smoked trout', 'Roast chicken', 'Apple pie'), pace(0));
+    const table = new Table(job.game.table, menuOf(job.game.table.courses === 2 ? null : 'Smoked trout', 'Roast chicken', 'Apple pie'), pace(0));
     const seconds = setTable(table);
     t.diagnostic(`${job.id}: ${seconds.toFixed(0)}s`);
     assert.ok(table.done && table.mistakes === 0 && seconds < 60);

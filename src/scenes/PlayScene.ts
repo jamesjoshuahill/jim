@@ -617,7 +617,7 @@ export class PlayScene extends Phaser.Scene {
     const day = world.house?.dayTime ?? null;
     const done = (seconds: number): void => world.wonGame(spot, seconds);
     if (game.kind === 'table') {
-      this.menu = planMenu(Math.random, this.menu);
+      this.menu = planMenu(Math.random, this.menu, game.table.courses);
       this.playSmallGame('table', { def: game.table, menu: this.menu, pace: quick, day, done } satisfies TableStart);
     } else if (game.kind === 'wardrobe') {
       this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, day, done } satisfies WardrobeStart);

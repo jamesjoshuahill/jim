@@ -21,18 +21,30 @@ export function paintTable(c: Ctx, w: number, h: number, cloth: { x: number; y: 
   c.strokeRect(cloth.x + 8, cloth.y + 8, cloth.w - 16, cloth.h - 16);
   // Creases from the linen cupboard.
   for (const t of [0.25, 0.5, 0.75]) line(c, [cloth.x + cloth.w * t, cloth.y, cloth.x + cloth.w * t, cloth.y + cloth.h], 'rgba(120,110,95,0.14)', 2);
-  for (const { x, y } of plates) {
-    oval(c, x + 4, y + 7, 62, 62, 'rgba(60,45,35,0.28)');
-    oval(c, x, y, 62, 62, fade(c, x - 60, y - 60, x + 60, y + 60, '#ffffff', '#e4dfd4'));
-    c.strokeStyle = '#3c5a86';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(x, y, 55, 0, Math.PI * 2);
-    c.stroke();
-    oval(c, x, y, 40, 40, '#efebe1');
-    oval(c, x, y, 38, 38, '#fdfbf6');
-    for (let i = 0; i < 12; i++) oval(c, x + Math.cos(i * 0.5236) * 48, y + Math.sin(i * 0.5236) * 48, 2.6, 2.6, '#3c5a86');
-  }
+  for (const { x, y } of plates) paintPlate(c, x, y);
+}
+
+function paintPlate(c: Ctx, x: number, y: number): void {
+  oval(c, x + 4, y + 7, 62, 62, 'rgba(60,45,35,0.28)');
+  oval(c, x, y, 62, 62, fade(c, x - 60, y - 60, x + 60, y + 60, '#ffffff', '#e4dfd4'));
+  c.strokeStyle = '#3c5a86';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.arc(x, y, 55, 0, Math.PI * 2);
+  c.stroke();
+  oval(c, x, y, 40, 40, '#efebe1');
+  oval(c, x, y, 38, 38, '#fdfbf6');
+  for (let i = 0; i < 12; i++) oval(c, x + Math.cos(i * 0.5236) * 48, y + Math.sin(i * 0.5236) * 48, 2.6, 2.6, '#3c5a86');
+}
+
+/** A corner of the same cloth with one plate on it, for showing how a place is laid. */
+export function paintExample(c: Ctx, w: number, h: number, plate: { x: number; y: number }): void {
+  box(c, 6, 8, w - 8, h - 8, 8, 'rgba(10,5,5,0.4)');
+  box(c, 0, 0, w - 8, h - 8, 8, fade(c, 0, 0, w, h, '#f7f3ea', '#ece6d9', '#d9d2c2'));
+  c.strokeStyle = 'rgba(142,47,58,0.5)';
+  c.lineWidth = 3;
+  c.strokeRect(12, 12, w - 32, h - 32);
+  paintPlate(c, plate.x, plate.y);
 }
 
 export function paintPiece(c: Ctx, piece: Piece): void {

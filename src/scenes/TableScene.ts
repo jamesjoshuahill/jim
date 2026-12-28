@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { PIECE_SIZE, SCALE, paintMenu, paintPiece, paintTable } from '../art/table.ts';
+import { PIECE_SIZE, SCALE, paintExample, paintMenu, paintPiece, paintTable } from '../art/table.ts';
 import { DETAIL } from '../art/shapes.ts';
 import type { Vec } from '../sim/geometry.ts';
-import { COURSES, type Menu, NAMES, PIECES, TABLE, Table, type TableDef, type TableEvent } from '../sim/table.ts';
+import { COURSES, type Menu, NAMES, PIECES, type Piece, SPOTS, type Spot, TABLE, Table, type TableDef, type TableEvent } from '../sim/table.ts';
 import { setMood } from '../music.ts';
 import { sound, toggleMute } from '../sound.ts';
 import { draw } from './pictures.ts';
@@ -11,6 +11,12 @@ import { DARK, GOLD, VIEW, type DayTime, dayClock, fitCamera, label, panel } fro
 const STEP = 1 / 60;
 const CLOTH = { x: (VIEW.width - TABLE.width * SCALE) / 2, y: 126, w: TABLE.width * SCALE, h: TABLE.height * SCALE } as const;
 const CARD = { x: (VIEW.width - 620) / 2, y: 84, width: 620, height: 600 } as const;
+/** One place laid properly, seen beside the menu before he starts. */
+const EXAMPLE = { width: 540, height: 400, gap: 32, plate: { x: 266, y: 236 } } as const;
+/** How far the menu moves over to leave room for it. */
+const ASIDE = (EXAMPLE.width + EXAMPLE.gap) / 2;
+/** How big the cutlery on the menu is, next to the real thing. */
+const SMALL = 0.58;
 const INK = '#3a3040';
 const RULES = [
   'Start at the outside and work in, one course at a time.',
@@ -49,8 +55,12 @@ export class TableScene extends Phaser.Scene {
   private title!: Phaser.GameObjects.Text;
   private count!: Phaser.GameObjects.Text;
   private words!: Phaser.GameObjects.Text;
+  /** The menu itself, without the shade behind it. */
+  private menuOnly!: Phaser.GameObjects.Container;
   private card!: Phaser.GameObjects.Container;
-  /** Up at the start, and whenever Jim asks to see it again. */
+  /** Only until he starts: after that he has the menu to go by. */
+  private example: Phaser.GameObjects.Container | null = null;
+  /** The menu is up at the start, and whenever Jim asks to see it again. */
   private looking = true;
   private paused: Phaser.GameObjects.Container | null = null;
   private leaving = false;
@@ -87,37 +97,62 @@ export class TableScene extends Phaser.Scene {
     label(this, VIEW.width / 2, VIEW.height - 16, 'Move: arrows / WASD    Put down: Space    Look at the menu: E    Pause: P', 18, { stroke: DARK, strokeThickness: 5 }).setOrigin(0.5, 1);
 
     this.card = this.menuCard();
+    this.example = this.examplePlace();
+    this.card.add(this.example);
+    this.menuOnly.x = -ASIDE;
     this.listen();
     this.cameras.main.fadeIn(350);
   }
 
-  /** Tonight's menu, with what each dish is eaten with, and Mr Starch's rules. */
+  /** Tonight's menu, with pictures of what each dish is eaten with, and Mr Starch's rules. */
   private menuCard(): Phaser.GameObjects.Container {
     const { menu } = this.start;
     const middle = CARD.x + (CARD.width - 8) / 2;
     const write = (y: number, text: string, size: number, style: Phaser.Types.GameObjects.Text.TextStyle = {}): Phaser.GameObjects.Text =>
       label(this, middle, CARD.y + y, text, size, { color: INK, ...style }).setOrigin(0.5);
-    const courses = [
-      ...COURSES.map((course) => ({ name: menu[course].name, needs: menu[course].cutlery })),
-      { name: 'Wine and water', needs: ['wineGlass', 'waterGlass'] as const },
-    ];
-    return this.add.container(0, 0, [
-      this.add.rectangle(0, 0, VIEW.width, VIEW.height, 0x0d0a14, 0.5).setOrigin(0),
+    const rows: { name: string; needs: readonly Piece[] }[] = COURSES.flatMap((course) => {
+      const dish = menu[course];
+      return dish ? [{ name: dish.name, needs: dish.cutlery }] : [];
+    });
+    rows.push({ name: 'Wine and water', needs: ['wineGlass', 'waterGlass'] });
+    const pitch = 336 / rows.length;
+    this.menuOnly = this.add.container(0, 0, [
       this.add.image(CARD.x, CARD.y, 'menu-card').setOrigin(0).setScale(1 / DETAIL),
       write(62, 'Menu', 42, { fontStyle: 'bold italic', color: '#8e2f3a' }),
-      ...courses.flatMap(({ name, needs }, i) => [
-        write(126 + i * 82, name, 29, { fontStyle: 'bold' }),
-        write(156 + i * 82, needs.map((p) => NAMES[p]).join(' and '), 20, { fontStyle: 'italic', color: '#6b5a4a' }),
-      ]),
+      ...rows.flatMap(({ name, needs }, i) => {
+        const y = CARD.y + 100 + (i + 0.5) * pitch;
+        return [
+          label(this, CARD.x + 60, y, name, 29, { color: INK, fontStyle: 'bold' }).setOrigin(0, 0.5),
+          // Silver hardly shows on cream, so it lies on dark velvet.
+          this.add.rectangle(CARD.x + CARD.width - 130, y, 136, 76, 0x43283a).setRounded(8),
+          ...needs.map((piece, k) => this.add.image(CARD.x + CARD.width - 130 + (k - (needs.length - 1) / 2) * 56, y, `piece-${piece}`).setScale(SMALL / DETAIL)),
+        ];
+      }),
       ...RULES.map((rule, i) => write(462 + i * 32, rule, 18)),
+    ]);
+    return this.add.container(0, 0, [
+      this.add.rectangle(0, 0, VIEW.width, VIEW.height, 0x0d0a14, 0.5).setOrigin(0),
+      this.menuOnly,
       label(this, VIEW.width / 2, CARD.y + CARD.height + 28, 'Have a good look, then press Space', 26, { color: GOLD, stroke: DARK, strokeThickness: 6 }).setOrigin(0.5),
     ]).setDepth(10);
+  }
+
+  /** What one place should look like when it is done, for tonight's menu. */
+  private examplePlace(): Phaser.GameObjects.Container {
+    const { height, gap, plate } = EXAMPLE;
+    const pieces = Object.entries(this.table.setting) as [Spot, Piece][];
+    return this.add.container(CARD.x + CARD.width - ASIDE + gap, CARD.y + (CARD.height - height) / 2, [
+      this.add.image(0, 0, 'table-example').setOrigin(0).setScale(1 / DETAIL),
+      label(this, plate.x, 48, 'Make every place look like this', 27, { color: '#8e2f3a', fontStyle: 'bold italic' }).setOrigin(0.5),
+      ...pieces.map(([spot, piece]) => this.add.image(plate.x + SPOTS[spot].x * SCALE, plate.y + SPOTS[spot].y * SCALE, `piece-${piece}`).setScale(1 / DETAIL)),
+    ]);
   }
 
   private paint(): void {
     const { def } = this.start;
     const key = `table-${def.places}`;
     if (!this.textures.exists(key)) draw(this, key, VIEW.width, VIEW.height, DETAIL, (c) => paintTable(c, VIEW.width, VIEW.height, CLOTH, this.table.plates.map(at)));
+    if (!this.textures.exists('table-example')) draw(this, 'table-example', EXAMPLE.width, EXAMPLE.height, DETAIL, (c) => paintExample(c, EXAMPLE.width, EXAMPLE.height, EXAMPLE.plate));
     if (!this.textures.exists('menu-card')) draw(this, 'menu-card', CARD.width, CARD.height, DETAIL, (c) => paintMenu(c, CARD.width, CARD.height));
     for (const piece of PIECES) if (!this.textures.exists(`piece-${piece}`)) draw(this, `piece-${piece}`, PIECE_SIZE, PIECE_SIZE, DETAIL, (c) => paintPiece(c, piece));
   }
@@ -141,6 +176,11 @@ export class TableScene extends Phaser.Scene {
   private look(up: boolean): void {
     this.looking = up;
     this.card.setVisible(up);
+    if (!up && this.example) {
+      this.example.destroy();
+      this.example = null;
+      this.menuOnly.x = 0;
+    }
     sound.rustle();
   }
 

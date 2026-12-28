@@ -8,7 +8,9 @@ These came from the user, mostly after playing. Ask before changing one.
 
 - The next level is the posh house. Jim starts as milk boy at the back door and works four days, with a verdict from the butler each bedtime.
 - A good day means promotion, with better jobs and more pay. A bad day means going down a rank.
-- Setting the table is different each time. The clue is a menu, not a picture of a place laid out: for example carrot soup (soup spoon), roast chicken (knife and fork), sticky toffee pudding (dessert fork and dessert spoon).
+- Setting the table is different each time. The clue is a menu: for example carrot soup (soup spoon), roast chicken (knife and fork), sticky toffee pudding (dessert fork and dessert spoon).
+- A menu alone, in words, was too hard to learn from. So the game starts by showing one place properly laid, and after that there is only the menu to look at. The menu shows small pictures of each course's cutlery, not its names.
+- The first table Jim sets has two courses, so that it is easier.
 - Cutlery is laid working inwards towards the plate, course by course, so the pudding's is nearest the plate. Forks go on the left, knives and spoons on the right.
 - There is always wine and water. The wine glass goes above the main course knife, and the water glass to the right of it.
 - Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
@@ -87,7 +89,7 @@ The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`
 
 `PlayScene.playSmallGame()` launches them, and the chimney in the streets. The house stands still meanwhile, none of them can be failed, and Jim cannot start one while being chased.
 
-**Setting the table** (`src/sim/table.ts`, `src/scenes/TableScene.ts`): `planMenu()` picks three dishes, never one from the menu before, and `settingFor()` works out the one right setting. Some puddings need only a fork or a spoon, and a starter may use the same cutlery as the main course, so the menu has to be read. The sides of a plate offer only as many spots as they need, so there is never a gap to puzzle over. Wrong pieces wobble and come back.
+**Setting the table** (`src/sim/table.ts`, `src/scenes/TableScene.ts`): `planMenu()` picks three dishes, never one from the menu before, and `settingFor()` works out the one right setting. Some puddings need only a fork or a spoon, and a starter may use the same cutlery as the main course, so the menu has to be read. The hall boy's table leaves out the starter (`TableDef.courses`): the agent chose that course because a main and a pudding never share cutlery, and the wine glass needs the main course's knife. The picture of a laid place is for that very menu, and goes for good once he starts. Mr Starch's three rules stay on the menu. The sides of a plate offer only as many spots as they need, so there is never a gap to puzzle over. Wrong pieces wobble and come back.
 
 **Carrying the tea** (`src/sim/tray.ts`, `src/scenes/TrayScene.ts`) starts at the tray in the kitchen and ends with Jim upstairs. He walks by himself and the player leans to keep the tray level, past a rug and a cat. On the last day, and with the trifle, a soapy puddle sends him skidding. Holding Space stands still and steadies it. A spill only costs time.
 

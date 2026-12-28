@@ -18,11 +18,12 @@ export interface Dish {
 
 export const COURSES = ['starter', 'main', 'pudding'] as const;
 export type Course = (typeof COURSES)[number];
-/** What is for dinner. There is always wine and water too. */
-export type Menu = Readonly<Record<Course, Dish>>;
+/** What is for dinner. A plain dinner has no starter. There is always wine and water too. */
+export type Menu = Readonly<Record<Exclude<Course, 'starter'>, Dish> & { starter?: Dish }>;
 
-const KNIFE_AND_FORK = ['knife', 'fork'] as const;
-const FISH = ['fishKnife', 'fishFork'] as const;
+// In the order they lie on the table, as the menu shows them.
+const KNIFE_AND_FORK = ['fork', 'knife'] as const;
+const FISH = ['fishFork', 'fishKnife'] as const;
 const FORK_AND_SPOON = ['dessertFork', 'dessertSpoon'] as const;
 
 /** Every main course needs a knife, because the wine glass goes above it. */
@@ -52,12 +53,13 @@ export const DISHES: Readonly<Record<Course, readonly Dish[]>> = {
 };
 
 /** A new menu, with nothing on it from the `last` one. `random` is like Math.random. */
-export function planMenu(random: () => number, last: Menu | null = null): Menu {
+export function planMenu(random: () => number, last: Menu | null = null, courses: TableDef['courses'] = 3): Menu {
   const choose = (course: Course): Dish => {
     const dishes = DISHES[course].filter((d) => d !== last?.[course]);
     return dishes[Math.floor(random() * dishes.length)]!;
   };
-  return { starter: choose('starter'), main: choose('main'), pudding: choose('pudding') };
+  const menu = { main: choose('main'), pudding: choose('pudding') };
+  return courses === 2 ? menu : { starter: choose('starter'), ...menu };
 }
 
 /** Where each spot is, from the middle of its plate. The sides count outwards from the plate. */
@@ -87,7 +89,7 @@ export function settingFor(menu: Menu): Setting {
   const setting: Partial<Record<Spot, Piece>> = {};
   let [left, right, knife] = [0, 0, 0];
   for (const course of ['pudding', 'main', 'starter'] as const) {
-    for (const piece of menu[course].cutlery) {
+    for (const piece of menu[course]?.cutlery ?? []) {
       if (isFork(piece)) setting[`left${++left}` as Spot] = piece;
       else setting[`right${++right}` as Spot] = piece;
     }
@@ -101,6 +103,8 @@ export function settingFor(menu: Menu): Setting {
 /** Which table to set. What goes on it depends on the menu. */
 export interface TableDef {
   places: number;
+  /** Two leaves out the starter, for a beginner. Three if not given. */
+  courses?: 2 | 3;
 }
 
 /** Every number worth tuning. The table has its own units: a plate is about 1.4 across. */
@@ -163,9 +167,10 @@ export class Table {
       y: (TABLE.height * (Math.floor(i / inRow) + 0.5)) / rows + 0.3,
     }));
     // Muddled up, so that each thing sends him somewhere new.
-    // There are 6 to 8 things in a place, and stepping by 5 reaches all of them.
+    // There are 5 to 8 things in a place, and the stride must share no factor with that to reach all of them.
     const pieces = Object.values(this.setting);
-    this.tray = Array.from({ length: def.places }, (_, i) => pieces.map((_, k) => pieces[(k * 5 + i * 2 + 1) % pieces.length]!)).flat();
+    const stride = pieces.length % 5 ? 5 : 3;
+    this.tray = Array.from({ length: def.places }, (_, i) => pieces.map((_, k) => pieces[(k * stride + i * 2 + 1) % pieces.length]!)).flat();
   }
 
   get holding(): Piece | null {
