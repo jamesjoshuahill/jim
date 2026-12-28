@@ -7,7 +7,7 @@ export const FLUE = {
   climbSpeed: 1.5,
   downSpeed: 2.2,
   sideSpeed: 3,
-  /** Half as wide as Oliver, and how tall he is with his arms up. */
+  /** Half as wide as Jim, and how tall he is with his arms up. */
   half: 0.38,
   tall: 1.35,
   /** How near a patch he has to be to brush it, and how long one takes. */
@@ -72,7 +72,7 @@ const PATCHES: readonly Vec[] = [
 ];
 
 /**
- * The inside of one chimney, seen from the side. `y` is how high Oliver's feet
+ * The inside of one chimney, seen from the side. `y` is how high Jim's feet
  * are: 0 is the hearth. A slip only costs height, so it can always be finished.
  */
 export class Chimney {

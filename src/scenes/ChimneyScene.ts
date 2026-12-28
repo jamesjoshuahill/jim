@@ -20,7 +20,7 @@ const OUCH = ['Bleurgh!', 'Not in my ear!', 'Whoops!', 'I meant to do that.', 'P
 const BRUSHED = ['Clean as a whistle!', 'That one is done!', 'Take that, soot!', 'Lovely.'];
 
 export interface ChimneyStart {
-  /** From hunger: how fast Oliver climbs. */
+  /** From hunger: how fast Jim climbs. */
   pace: number;
   /** Told how many seconds it took. */
   done: (seconds: number) => void;

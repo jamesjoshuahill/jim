@@ -87,7 +87,7 @@ export type WardrobeEvent =
 /** Dressing the gentleman. He only ever refuses, so everybody gets there in the end. */
 export class Wardrobe {
   readonly wish: Wish;
-  /** The rack Oliver is at, and what he has his hand on in each. */
+  /** The rack Jim is at, and what he has his hand on in each. */
   rack: Rack = 'hat';
   readonly hand: Record<Rack, number> = { hat: 0, coat: 0, boots: 0 };
   readonly worn: Partial<Record<Rack, Garment>> = {};

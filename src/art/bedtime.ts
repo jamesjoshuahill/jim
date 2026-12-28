@@ -1,7 +1,7 @@
 import { drawSleepingHead } from './people.ts';
 import { type Ctx, blob, box, chance, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
 
-/** Oliver's little room at night: bed, moon and rafters. The butler's book goes on the right. */
+/** Jim's little room at night: bed, moon and rafters. The butler's book goes on the right. */
 export function paintAttic(c: Ctx, w: number, h: number): void {
   box(c, 0, 0, w, h, 0, fade(c, 0, 0, 0, h, '#2b2a3c', '#3c3444'));
   // Sloping boards.

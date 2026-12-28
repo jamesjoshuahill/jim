@@ -137,7 +137,7 @@ export function teaThings(c: Ctx): void {
   }
 }
 
-/** How these look once Oliver has seen to them. */
+/** How these look once Jim has seen to them. */
 export const SEEN_TO: Partial<Record<PropKind, (c: Ctx, b: Block, seed: number) => void>> = {
   fireplace: (c, b) => hearth(c, b, true),
   brass: (c) => urn(c, true),

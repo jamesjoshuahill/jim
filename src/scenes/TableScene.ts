@@ -26,7 +26,7 @@ export interface TableStart {
   def: TableDef;
   /** What is for dinner, which decides where everything goes. */
   menu: Menu;
-  /** From hunger: how quick Oliver's hands are. */
+  /** From hunger: how quick Jim's hands are. */
   pace: number;
   /** The time until bedtime when it began, if there is one. */
   day: DayTime | null;
@@ -50,7 +50,7 @@ export class TableScene extends Phaser.Scene {
   private count!: Phaser.GameObjects.Text;
   private words!: Phaser.GameObjects.Text;
   private card!: Phaser.GameObjects.Container;
-  /** Up at the start, and whenever Oliver asks to see it again. */
+  /** Up at the start, and whenever Jim asks to see it again. */
   private looking = true;
   private paused: Phaser.GameObjects.Container | null = null;
   private leaving = false;

@@ -29,7 +29,7 @@ const map = [
   '#;;;;;;;;;###oooooooooooooooooooo###;;##', // 19
   '#;;;;;;;;;###oooooooooooooooooooo###;;##', // 20
   '########;;###oooooooooooooooooooo###;;##', // 21
-  'f--------------------------------------f', // 22 Grimstone Road, where Oliver comes in
+  'f--------------------------------------f', // 22 Grimstone Road, where Jim comes in
   'f======================================f', // 23
   'f======================================f', // 24
   'f======================================f', // 25
@@ -296,7 +296,7 @@ const guards: GuardDef[] = [
       { x: 9, y: 24.2, wait: 1.5, face: RIGHT },
     ],
     caughtLines: [
-      "'Ello again, Oliver! I never forget a cheeky face.",
+      "'Ello again, Jim! I never forget a cheeky face.",
       'Those are not your coins, are they? I can hear them blushing.',
       'I chased you all this way in these boots. The cheek!',
     ],

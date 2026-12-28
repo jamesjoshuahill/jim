@@ -1,4 +1,4 @@
-import type { OliverLook } from '../sim/level.ts';
+import type { JimLook } from '../sim/level.ts';
 import type { TrayDef } from '../sim/tray.ts';
 import { PERSON, drawPerson } from './people.ts';
 import { type Ctx, blob, box, chance, curve, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
@@ -72,8 +72,8 @@ function portrait(c: Ctx, x: number, y: number, seed: number): void {
   curve(c, [x - 6, y + 5], [x, y], [x + 6, y + 5], '#7a3a34', 2);
 }
 
-/** Oliver from the side, without his arms, which are busy. */
-export function paintWaiter(c: Ctx, look: OliverLook, frame: number): void {
+/** Jim from the side, without his arms, which are busy. */
+export function paintWaiter(c: Ctx, look: JimLook, frame: number): void {
   c.scale(WAITER, WAITER);
   drawPerson(c, look, 'side', frame);
 }

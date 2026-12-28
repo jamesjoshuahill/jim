@@ -6,7 +6,7 @@ import { objective, verdictWords } from '../src/sim/story.ts';
 import { type GameEvent, World } from '../src/sim/world.ts';
 import { guardDef, kidDef, level, run, types } from './helpers.ts';
 
-// Oliver's room on the left, and one he may not enter on the right, with an open doorway between.
+// Jim's room on the left, and one he may not enter on the right, with an open doorway between.
 const map = [
   '################',
   '#......#.......#',
@@ -51,7 +51,7 @@ const verdictIn = (events: GameEvent[]): Verdict => {
   return bed.verdict;
 };
 
-/** Lets the watcher catch Oliver in the room he may not enter. */
+/** Lets the watcher catch Jim in the room he may not enter. */
 function getCaught(w: World): GameEvent[] {
   w.player.pos = { x: 10, y: 2.5 };
   const events: GameEvent[] = [];
@@ -73,7 +73,7 @@ const sleep = (w: World): GameEvent[] => {
   return run(w, 0.1, { interact: true });
 };
 
-test('nobody minds Oliver where he is allowed', () => {
+test('nobody minds Jim where he is allowed', () => {
   const w = new World(larder({ guards: [watcher] }));
   const events = run(w, 20);
   assert.ok(!types(events).includes('noticed'));
@@ -145,7 +145,7 @@ test('a few steps that are only heard get him told off, and looked round at', ()
   assert.ok(types(run(w, 0.2, { dx: 1, run: true })).includes('nags'));
   run(w, 0.8);
   assert.ok(Math.abs(w.guards[0]!.facing) > 2, 'he has turned round');
-  assert.equal(w.house!.marks.length, 0, 'but Oliver has stopped');
+  assert.equal(w.house!.marks.length, 0, 'but Jim has stopped');
   run(w, 3);
   assert.ok(Math.abs(w.guards[0]!.facing) < 0.1, 'and he goes back to what he was doing');
 });

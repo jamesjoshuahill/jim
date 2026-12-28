@@ -67,7 +67,7 @@ export class BedtimeScene extends Phaser.Scene {
       lines.push(line);
       down += line.height + gap;
     };
-    write(`Oliver, ${from}. Day ${next.day - 1}.`, 26, 12, { fontStyle: 'italic bold' });
+    write(`Jim, ${from}. Day ${next.day - 1}.`, 26, 12, { fontStyle: 'italic bold' });
     for (const job of jobs) write(`${job.done ? '✓' : '✗'}  ${job.title}`, 20, 4, { color: job.done ? INK : RED });
     down += 8;
     write(marks.length === 0 ? 'No black marks.' : `Black marks: ${'●'.repeat(marks.length)}`, 20, 4);

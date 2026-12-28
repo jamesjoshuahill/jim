@@ -10,8 +10,8 @@ export type FolkLook =
   | 'loveday' | 'inkpen' | 'buttons' | 'brisket' | 'puddleby' | 'flue' | 'barnacle'
   | 'quill' | 'tansy' | 'fipps' | 'plume' | 'posy' | 'wheeze' | 'crumb' | 'spud' | 'pippin' | 'pedlar';
 
-/** Oliver in his own old clothes, and in what each better job gives him to wear. */
-export type OliverLook = 'child' | 'hallboy' | 'livery' | 'suit';
+/** Jim in his own old clothes, and in what each better job gives him to wear. */
+export type JimLook = 'child' | 'hallboy' | 'livery' | 'suit';
 
 export interface Cone {
   range: number;
@@ -93,7 +93,7 @@ export interface KidDef {
 export type SmallGame =
   /** A different menu every time. */
   | { kind: 'table'; table: TableDef }
-  /** `to` is where Oliver has got to by the end of it. */
+  /** `to` is where Jim has got to by the end of it. */
   | { kind: 'tray'; tray: TrayDef; to: Vec }
   /** A different wish each day. */
   | { kind: 'wardrobe'; wishes: readonly Wish[] };
@@ -123,9 +123,9 @@ export interface JobDef {
   pay?: string;
   /** A small game, played in its own scene, instead of holding Space. */
   game?: SmallGame;
-  /** What Oliver says on finding that his rival has undone it. Left out if that cannot happen. */
+  /** What Jim says on finding that his rival has undone it. Left out if that cannot happen. */
   spoilt?: string;
-  /** What Oliver says when it is done, if it is worth saying. */
+  /** What Jim says when it is done, if it is worth saying. */
   done?: string;
   /** Someone with something to say when it is done, if they are about. */
   afterwards?: { guard: string; lines: readonly string[] };
@@ -228,7 +228,7 @@ export interface ClueDef extends Vec {
   id: string;
   /** What Space does. */
   look: string;
-  /** What Oliver makes of it, there and then and again at bedtime. */
+  /** What Jim makes of it, there and then and again at bedtime. */
   words: string;
   musing: string;
 }
@@ -248,7 +248,7 @@ export interface GoodDef {
 export interface ShopDef {
   id: 'pedlar' | 'cook';
   name: string;
-  /** Said when Oliver comes to buy, buys, cannot, and sells a spoon. */
+  /** Said when Jim comes to buy, buys, cannot, and sells a spoon. */
   hello: string;
   sold: string;
   poor: string;
@@ -269,9 +269,9 @@ export interface DayDef {
   length?: number;
   /** In the order they ring. One at a time. */
   bells?: readonly BellDef[];
-  /** What Oliver wears for this job. His own old clothes if it comes with none. */
-  wears?: OliverLook;
-  /** Oliver's first words of the day. */
+  /** What Jim wears for this job. His own old clothes if it comes with none. */
+  wears?: JimLook;
+  /** Jim's first words of the day. */
   hello: string;
 }
 
@@ -281,7 +281,7 @@ export interface HouseDef {
   /** One for each rank, from the bottom up. */
   days: readonly DayDef[];
   rooms: readonly RoomDef[];
-  /** Beside Oliver's bed, where every day but the first begins. */
+  /** Beside Jim's bed, where every day but the first begins. */
   wakeAt: Vec;
   /** Where he is marched to when he is caught. */
   sentTo: Vec;

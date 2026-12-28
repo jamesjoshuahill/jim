@@ -14,18 +14,18 @@ import { type GameEvent, type Guard, type Input, type JobSpot, type Kid, TUNING,
 import { currentMood, setMood } from '../music.ts';
 import { houseState, openLevel, saveHouse } from '../save.ts';
 import { sound, toggleMute } from '../sound.ts';
-import type { OliverLook, ShopDef } from '../sim/level.ts';
+import type { JimLook, ShopDef } from '../sim/level.ts';
 import type { ChimneyStart } from './ChimneyScene.ts';
 import type { ShopStart } from './ShopScene.ts';
 import type { TableStart } from './TableScene.ts';
 import type { TrayStart } from './TrayScene.ts';
 import type { WardrobeStart } from './WardrobeScene.ts';
-import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, paintOliver, personKey, propKey, sleeperIn } from './pictures.ts';
+import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, paintJim, personKey, propKey, sleeperIn } from './pictures.ts';
 import { DARK, label } from './ui.ts';
 
 const STEP = 1 / 60;
 const NOTHING_PRESSED = { interact: false, throwFood: false, raspberry: false, eat: false };
-/** Colours Oliver in after the chimney. */
+/** Colours Jim in after the chimney. */
 const SOOTY = 0x968c8c;
 const FEET = PERSON.feetY / PERSON.height;
 
@@ -77,8 +77,8 @@ export class PlayScene extends Phaser.Scene {
   private keys!: Keys;
   private spare = 0;
   private readonly pressed = { ...NOTHING_PRESSED };
-  /** What Oliver has on. */
-  private look: OliverLook = 'child';
+  /** What Jim has on. */
+  private look: JimLook = 'child';
   private child!: Phaser.GameObjects.Image;
   private eyes!: Phaser.GameObjects.Image;
   private people!: Map<Guard | Kid | Folk, Phaser.GameObjects.Image>;
@@ -165,7 +165,7 @@ export class PlayScene extends Phaser.Scene {
     if (house) this.furnish(house);
 
     this.look = house?.wears ?? 'child';
-    paintOliver(this, this.look);
+    paintJim(this, this.look);
     this.child = this.personPic(this.look);
     this.bundle = this.add.image(0, 0, 'firewood').setScale(1 / 3).setVisible(false);
     this.eyes = this.add.image(0, 0, 'eyes').setScale(0.9 / 3).setVisible(false).setDepth(80_000);
@@ -649,7 +649,7 @@ export class PlayScene extends Phaser.Scene {
     this.scene.pause();
   }
 
-  /** Coins jump out over Oliver's head. */
+  /** Coins jump out over Jim's head. */
   private popCoins(count: number): void {
     const { x, y } = px(this.world.player.pos);
     for (let i = 0; i < count; i++) {

@@ -274,7 +274,7 @@ export class World {
   /** A small game that has just been won. */
   private gameWon: { spot: JobSpot; seconds: number } | null = null;
 
-  /** `service` is how far Oliver has got at the house, for a level in service. */
+  /** `service` is how far Jim has got at the house, for a level in service. */
   constructor(level: LevelDef, service: HouseState = NEW_SERVANT) {
     this.level = level;
     this.place = new Place(level.map, level.props);
@@ -411,7 +411,7 @@ export class World {
     return TUNING.runNoiseIndoors * (this.house.belongings.includes(SLIPPERS) ? TUNING.slippers : 1);
   }
 
-  /** Whether the staff would object to Oliver as he is. In service that depends on the room, elsewhere on looking busy. */
+  /** Whether the staff would object to Jim as he is. In service that depends on the room, elsewhere on looking busy. */
   private get minded(): boolean {
     return this.house ? !this.house.allowed : !this.safe;
   }

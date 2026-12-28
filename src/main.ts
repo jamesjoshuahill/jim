@@ -25,4 +25,4 @@ const game = new Phaser.Game({
 });
 
 // Lets a browser console (or an automated check) look inside the running game.
-if (import.meta.env.DEV) Object.assign(window, { oliver: game });
+if (import.meta.env.DEV) Object.assign(window, { jim: game });

@@ -4,7 +4,7 @@ import { FRAMES, sleeveOf } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { ABOVE, BELOW, PACE, RISE, WAITER, WAITER_SIZE, paintCat, paintRug, paintStretch, paintWaiter } from '../art/tray.ts';
 import { setMood } from '../music.ts';
-import type { OliverLook } from '../sim/level.ts';
+import type { JimLook } from '../sim/level.ts';
 import { clockTime } from '../sim/story.ts';
 import { TRAY, Tray, type TrayDef, type TrayEvent } from '../sim/tray.ts';
 import { sound, toggleMute } from '../sound.ts';
@@ -23,8 +23,8 @@ const WORDS: Record<TrayEvent['type'], readonly string[]> = {
 
 export interface TrayStart {
   def: TrayDef;
-  /** What Oliver has on. */
-  look: OliverLook;
+  /** What Jim has on. */
+  look: JimLook;
   pace: number;
   /** Seconds until the tea is late, out of how many. Null if it already is. */
   bell: { left: number; limit: number } | null;

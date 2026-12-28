@@ -39,14 +39,28 @@ test('blocked storage still lasts for the visit', async () => {
 });
 
 test('storage that can be read but not written does not bring an old day back', async () => {
-  const save = await visit({ ...shelf({ 'oliver.house': JSON.stringify(DAY_TWO) }), setItem: refuse });
+  const save = await visit({ ...shelf({ 'jim.house': JSON.stringify(DAY_TWO) }), setItem: refuse });
   assert.equal(save.houseState().day, 2);
   save.saveHouse({ ...DAY_TWO, day: 3, coins: 5 });
   assert.equal(save.houseState().coins, 5);
 });
 
 test('nonsense in storage is ignored', async () => {
-  const save = await visit(shelf({ 'oliver.open': '{"a":', 'oliver.house': '{"rank":"king"}' }));
+  const save = await visit(shelf({ 'jim.open': '{"a":', 'jim.house': '{"rank":"king"}' }));
   assert.deepEqual(save.openLevels(), ['workhouse']);
   assert.equal(save.houseState().rank, 0);
+});
+
+test('progress from when the game was called Oliver is not lost', async () => {
+  const storage = shelf({ 'oliver.open': '["workhouse","streets"]', 'oliver.house': JSON.stringify(DAY_TWO) });
+  const first = await visit(storage);
+  assert.deepEqual(first.openLevels(), ['workhouse', 'streets']);
+  assert.deepEqual(first.houseState(), DAY_TWO);
+  first.openLevel('house');
+  first.saveHouse({ ...DAY_TWO, day: 3 });
+  // From now on the new names count, though the old ones are still there.
+  const second = await visit(storage);
+  assert.deepEqual(second.openLevels(), ['workhouse', 'streets', 'house']);
+  assert.equal(second.houseState().day, 3);
+  assert.equal(storage.getItem!('oliver.house'), JSON.stringify(DAY_TWO));
 });

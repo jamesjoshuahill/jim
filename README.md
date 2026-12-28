@@ -1,4 +1,4 @@
-# Oliver
+# Jim
 
 A cheeky 2D sneaking game set in Victorian England. You are ten years old and you are leaving the workhouse tonight. After that, there is all of London, and then a place in a very posh house.
 

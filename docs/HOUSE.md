@@ -4,7 +4,7 @@
 
 ## Context
 
-The streets end with a letter offering Oliver a place as a servant at Larkspur House. This level is that place: he starts as milk boy, works four days, is promoted for good work, and finds out why the mysterious gentleman of the house takes an interest in him. It ends with a kidnap that sets up the circus. It also adds the first progress that lasts beyond one visit (rank, wages, belongings).
+The streets end with a letter offering Jim a place as a servant at Larkspur House. This level is that place: he starts as milk boy, works four days, is promoted for good work, and finds out why the mysterious gentleman of the house takes an interest in him. It ends with a kidnap that sets up the circus. It also adds the first progress that lasts beyond one visit (rank, wages, belongings).
 
 ## What the user decided
 
@@ -19,8 +19,8 @@ The streets end with a letter offering Oliver a place as a servant at Larkspur H
 | Caught | A black mark in the butler's book, and you lose what you pinched. Three make a bad day |
 | Rival | A snooty footman who hides your things and blames you. Never sorry; he gets his comeuppance with a trifle at the party |
 | Gentleman | Mysterious. His secret is that he was a workhouse boy too. Clues turn up as rooms open |
-| Wages | Things that help, things for Oliver's attic room (above all a pet mouse), and food from the cook |
-| Ending | After day four he tells his secret and arranges a grand dinner party that uses every job. The party is a finale and cannot demote you. A guest talks of the circus, asks Oliver to fetch a present from the carriage, and kidnaps him |
+| Wages | Things that help, things for Jim's attic room (above all a pet mouse), and food from the cook |
+| Ending | After day four he tells his secret and arranges a grand dinner party that uses every job. The party is a finale and cannot demote you. A guest talks of the circus, asks Jim to fetch a present from the carriage, and kidnaps him |
 
 ## How it plays
 
@@ -35,7 +35,7 @@ The names, numbers and details from here on are the agent's choices, not the use
 
 - **Good day:** every job done and fewer than three black marks. The third mark sends you straight to bed. The butler warns you before you go to bed with jobs undone. A milk boy cannot go lower. Wages already earned and belongings are always kept.
 - **Black marks** come from being caught in a forbidden room, being caught pinching, being seen running, eating or blowing a raspberry (two marks in front of the gentleman), or being late with a timed job (one mark at most per job). They are cleared each morning and always on screen.
-- **Staff ignore Oliver where he is allowed.** In a forbidden room, or if they see him pinch, they chase as in the workhouse, and hiding works the same way.
+- **Staff ignore Jim where he is allowed.** In a forbidden room, or if they see him pinch, they chase as in the workhouse, and hiding works the same way.
 - **The rival, Crispin Sneed,** tells the butler if he sees you somewhere forbidden. Once a day he sneaks off to undo a finished job. Catch him in the act and he stops; otherwise you do that bit again. He can never give you a black mark by spoiling work.
 - **Pinching:** cakes to eat, silver spoons to sell. The spoons fetch good money, and the butler counts them.
 - **The pedlar** comes to the yard once the day's jobs are done. She sells soft slippers (quieter running), a deep apron pocket (keeps one pinched thing if caught), and for the attic a blanket, candle, picture and mouse. The cook sells food all day.
@@ -47,7 +47,7 @@ The names, numbers and details from here on are the agent's choices, not the use
 - **Tea tray:** seen from the side. Walk along the passage and up the stairs, leaning left and right to keep the tray level, past the cat and the rucked-up rug. Spills slow you down, and the tea cools as you go.
 - **Dressing:** the gentleman hints at what he wants ("something for rain, but not gloomy"), and you choose hat, coat and boots. Wrong choices get a funny refusal.
 
-**Finale.** The secret by the fire, then the party: a short run of light the fire, dress him, set the grand table and carry the trifle. Sneed tries to trip you and wears the trifle. A guest, Signor Bombazine, raves about the circus and asks Oliver to fetch the host's present from his carriage. The door shuts, the paint is striped, and off it trots: "To be continued". Keep it quick and absurd, not frightening. If he owns the mouse, it is in his pocket.
+**Finale.** The secret by the fire, then the party: a short run of light the fire, dress him, set the grand table and carry the trifle. Sneed tries to trip you and wears the trifle. A guest, Signor Bombazine, raves about the circus and asks Jim to fetch the host's present from his carriage. The door shuts, the paint is striped, and off it trots: "To be continued". Keep it quick and absurd, not frightening. If he owns the mouse, it is in his pocket.
 
 ## How to build it
 
@@ -67,7 +67,7 @@ Work on a new branch, `house-level`, not `main`. Three stages, each playable.
 
 ### Stage 2: days 3 and 4, and the wages (built)
 
-What changed from the plan: day 4 has an extra job, winding the clocks, because Sneed had nothing there he could spoil. The tray game starts at the kitchen and leaves Oliver upstairs. For stage 3, `HouseState.clues` says which clues were found, `belongings` includes `mouse` if he has her, and `Verdict.finished` is true after a good day at the top rank: that is where the fireside talk goes. The gentleman is a `KidDef` with no name yet.
+What changed from the plan: day 4 has an extra job, winding the clocks, because Sneed had nothing there he could spoil. The tray game starts at the kitchen and leaves Jim upstairs. For stage 3, `HouseState.clues` says which clues were found, `belongings` includes `mouse` if he has her, and `Verdict.finished` is true after a good day at the top rank: that is where the fireside talk goes. The gentleman is a `KidDef` with no name yet.
 
 9. Bells and timed jobs, `src/sim/tray.ts` with `TrayScene`, and `src/sim/wardrobe.ts` with `WardrobeScene`.
 10. Sneed's spoiling, the spoons, the pedlar, and the attic filling up with what you buy.

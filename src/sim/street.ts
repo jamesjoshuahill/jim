@@ -53,7 +53,7 @@ export class Street {
   readonly folk: Folk[];
   readonly dog: Dog | null;
   readonly done = new Set<string>();
-  /** Jobs Oliver has heard about. The rest show as "?". */
+  /** Jobs Jim has heard about. The rest show as "?". */
   readonly known = new Set<string>();
   active: StreetJobDef | null = null;
   earned = 0;
@@ -93,7 +93,7 @@ export class Street {
     return this.earned + this.stolen;
   }
 
-  /** Whoever is waiting for Oliver to bring them something he has got. */
+  /** Whoever is waiting for Jim to bring them something he has got. */
   expecting(): Folk | null {
     const job = this.active;
     const ready = job && (job.kind === 'deliver' || (job.kind === 'find' && this.dog?.mode === 'following') || (job.kind === 'sell' && this.sold >= job.count));

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ITEMS, drawGate, drawKeyOnHook } from '../art/items.ts';
 import { DETAIL, TILE } from '../art/shapes.ts';
-import { draw, paintLevel, paintOliver } from './pictures.ts';
+import { draw, paintLevel, paintJim } from './pictures.ts';
 
 /** Draws what every level needs, and the first level, then hands over to the title. */
 export class BootScene extends Phaser.Scene {
@@ -10,7 +10,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    paintOliver(this, 'child');
+    paintJim(this, 'child');
     draw(this, 'key-on-hook', 96, 128, 2, (c) => drawKeyOnHook(c, 96, 128));
     for (const [name, paint] of Object.entries(ITEMS)) draw(this, name, 40, 40, 3, paint);
     draw(this, 'gate-shut', TILE * 2, 92, DETAIL, (c) => drawGate(c, false));

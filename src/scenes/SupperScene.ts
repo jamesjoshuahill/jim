@@ -18,7 +18,7 @@ const TALK: readonly (readonly [keyof typeof SEATS, string])[] = [
 const LETTER = { width: 720, height: 700 } as const;
 
 export interface SupperStart {
-  /** How many times Oliver pinched something on the streets. */
+  /** How many times Jim pinched something on the streets. */
   timesPinched: number;
   done: () => void;
 }

@@ -5,7 +5,7 @@ import type { World } from './world.ts';
 
 export interface Objective {
   text: string;
-  /** Where the hint arrow points, or null when Oliver has to find it himself. */
+  /** Where the hint arrow points, or null when Jim has to find it himself. */
   at: Vec | null;
 }
 
@@ -24,7 +24,7 @@ export function objective(world: World): Objective {
   return { text: 'Slip past the constable to the end of the street', at: place.middleOf('exit') };
 }
 
-/** The arrow helps only when Oliver knows where to go: the rest is asking about. */
+/** The arrow helps only when Jim knows where to go: the rest is asking about. */
 function streetObjective(street: Street, world: World): Objective {
   const { active, done, def } = street;
   const next = street.expecting();

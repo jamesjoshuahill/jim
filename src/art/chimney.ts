@@ -125,7 +125,7 @@ function softGlow(c: Ctx, x: number, y: number, r: number, rgb: string): void {
   c.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-/** The near side of the stack, to hide Oliver's legs when he pops out. */
+/** The near side of the stack, to hide Jim's legs when he pops out. */
 export function paintLip(c: Ctx, w: number, h: number): void {
   bricks(c, 14, 10, w - 28, h - 10, '#7a5648', 44);
   box(c, 0, 0, w, 28, 3, fade(c, 0, 0, 0, 28, '#a89e9b', '#5f5757'));

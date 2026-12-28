@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { PERSON, drawPerson } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { houseState, openLevels } from '../save.ts';
-import type { OliverLook } from '../sim/level.ts';
+import type { JimLook } from '../sim/level.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
 import { LIGHT_DETAIL, draw, lightKey, mapKey } from './pictures.ts';
 import { CREAM, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
@@ -41,8 +41,8 @@ export class TitleScene extends Phaser.Scene {
     super('title');
   }
 
-  /** Oliver, large, in whatever he would be wearing. Drawn the first time it is wanted. */
-  private portrait(look: OliverLook): string {
+  /** Jim, large, in whatever he would be wearing. Drawn the first time it is wanted. */
+  private portrait(look: JimLook): string {
     const key = `${look}-big`;
     if (!this.textures.exists(key)) draw(this, key, PERSON.width * 3.6, PERSON.height * 3.6, DETAIL, (c) => {
       c.scale(3.6, 3.6);
@@ -60,7 +60,8 @@ export class TitleScene extends Phaser.Scene {
     const child = this.add.image(290, 690, this.portrait('child')).setOrigin(0.5, 1).setScale(1 / DETAIL);
     this.tweens.add({ targets: child, scaleY: 1.012 / DETAIL, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
-    label(this, width / 2, 96, 'Oliver', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic' }).setOrigin(0.5);
+    // The J leans out past its own width, so without the padding its tail is cut off.
+    label(this, width / 2, 96, 'Jim', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic', padding: { x: 14 } }).setOrigin(0.5);
     const name = label(this, width / 2, 178, '', 30, { stroke: '#2a1a24', strokeThickness: 6 }).setOrigin(0.5);
 
     panel(this, 520, 230, 640, 440);

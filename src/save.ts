@@ -1,8 +1,10 @@
 import { type HouseState, NEW_SERVANT, readState } from './sim/house.ts';
 import { LEVELS, type LevelId } from './sim/levels/index.ts';
 
-const OPEN = 'oliver.open';
-const HOUSE = 'oliver.house';
+const OPEN = 'jim.open';
+const HOUSE = 'jim.house';
+/** What these were called when the game was called Oliver. Read, never written, so nobody loses their progress. */
+const OLD_NAMES: Record<string, string> = { [OPEN]: 'oliver.open', [HOUSE]: 'oliver.house' };
 
 // Remembered here too, in case the browser will not let us keep anything.
 const open = new Set<LevelId>(['workhouse']);
@@ -10,7 +12,7 @@ let service: HouseState | null = null;
 
 function load(key: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null');
+    return JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(OLD_NAMES[key]!) ?? 'null');
   } catch {
     // Storage is blocked or full of nonsense: play on without it.
     return null;
@@ -37,7 +39,7 @@ export function openLevel(id: LevelId): void {
   keep(OPEN, openLevels());
 }
 
-/** How far Oliver has got in service at Larkspur House. */
+/** How far Jim has got in service at Larkspur House. */
 export function houseState(): HouseState {
   // What happened on this visit comes first, as the browser may have refused to keep it.
   return service ?? readState(load(HOUSE), LEVELS.house.house) ?? NEW_SERVANT;

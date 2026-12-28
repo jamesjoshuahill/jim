@@ -6,7 +6,7 @@ import { objective } from '../src/sim/story.ts';
 import { type GameEvent, TUNING, World } from '../src/sim/world.ts';
 import { guardDef, kidDef, level, run, types } from './helpers.ts';
 
-// One long room where Oliver may be, and one at the far end where he may not.
+// One long room where Jim may be, and one at the far end where he may not.
 const map = [
   '########################',
   '#...............#......#',
@@ -154,7 +154,7 @@ test('a table he has muddled needs only one place setting again', () => {
 
 const spoons = { counter: 'butler', at: [{ x: 4.6, y: 2.5 }] };
 
-test('a missing spoon is noticed, and then the butler wants it back wherever Oliver is', () => {
+test('a missing spoon is noticed, and then the butler wants it back wherever Jim is', () => {
   const w = new World(place({ spoons }, { guards: [butler({ route: [{ x: 8, y: 1.6, wait: 1e9, face: -Math.PI / 2 }] })] }));
   run(w, 2);
   const events = [...run(w, 0.1, { interact: true }), ...run(w, 1)];

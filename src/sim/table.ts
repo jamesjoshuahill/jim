@@ -129,7 +129,7 @@ export type TableEvent =
   | { type: 'missed' | 'finished' };
 
 /**
- * Setting the table. Oliver holds one thing at a time and puts it down where the
+ * Setting the table. Jim holds one thing at a time and puts it down where the
  * menu says it should go. Anything in the wrong place comes back to the tray, so
  * it can always be finished.
  */
@@ -142,7 +142,7 @@ export class Table {
   /** The middle of each plate. */
   readonly plates: readonly Vec[];
   readonly hand: Vec = { x: TABLE.width / 2, y: TABLE.height / 2 };
-  /** What is still to be put out. The first is in Oliver's hand. */
+  /** What is still to be put out. The first is in Jim's hand. */
   readonly tray: Piece[];
   readonly laid: { piece: Piece; plate: number; at: Vec }[] = [];
   wobbling: { piece: Piece; at: Vec; left: number } | null = null;
@@ -150,7 +150,7 @@ export class Table {
   mistakes = 0;
   private readonly pace: number;
 
-  /** `pace` is how quick Oliver is on his feet: hunger slows his hands too. */
+  /** `pace` is how quick Jim is on his feet: hunger slows his hands too. */
   constructor(def: TableDef, menu: Menu, pace = 1) {
     this.menu = menu;
     this.setting = settingFor(menu);

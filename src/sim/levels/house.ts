@@ -88,7 +88,7 @@ const props: PropDef[] = [
     { name: 'Mr Starch', from: 1, to: 3.6 },
     { name: 'Mrs Bundle', from: 3.76, to: 6.16 },
     { name: 'Mrs Suet', from: 6.32, to: 8.72 },
-    { name: 'Oliver', from: 8.88, to: 10.5, front: 3.8 },
+    { name: 'Jim', from: 8.88, to: 10.5, front: 3.8 },
     { name: 'C. Sneed', from: 10.66, to: 12.79 },
     { name: 'Dilly', from: 12.95, to: 14.9 },
     { name: 'Bert', from: 15.06, to: 17 },
@@ -332,7 +332,7 @@ const kids: KidDef[] = [
     sneers: ['Mind the paint, small person.', 'Is that a servant or a smudge?', 'Do drop it. I should so enjoy that.', 'I never carry things. I have a face for not carrying things.'],
   },
   {
-    // Nobody has told Oliver his name.
+    // Nobody has told Jim his name.
     id: 'gentleman',
     name: 'the gentleman',
     look: 'gentleman',
@@ -465,7 +465,7 @@ const BELOW_STAIRS = ['attic', 'kitchen', 'servants', 'scullery', 'yard'];
 const service: HouseDef = {
   ranks: ['Milk boy', 'Hall boy', 'Footman', 'Gentleman’s helper'],
   days: [
-    { jobs: ['milk', 'scullery', 'boots'], rooms: BELOW_STAIRS, pay: 2, length: 150, hello: 'Larkspur House! Wipe your boots, Oliver.' },
+    { jobs: ['milk', 'scullery', 'boots'], rooms: BELOW_STAIRS, pay: 2, length: 150, hello: 'Larkspur House! Wipe your boots, Jim.' },
     { jobs: ['fires', 'brass', 'table'], rooms: [...BELOW_STAIRS, 'dining', 'hall'], pay: 3, length: 240, wears: 'hallboy', hello: 'Hall boy! Decent clothes, and every button matches. I am allowed in the hall now.' },
     {
       jobs: ['guests', 'tea', 'door'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library'], pay: 5, length: 180, wears: 'livery',

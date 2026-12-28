@@ -40,7 +40,7 @@ export interface TrayInput {
 export type TrayEvent = { type: 'rug' | 'cat' | 'spilt' | 'served' };
 
 /**
- * Carrying the tea. Oliver walks on by himself, and leans to keep the tray level.
+ * Carrying the tea. Jim walks on by himself, and leans to keep the tray level.
  * A spill only costs time, so he always gets there in the end.
  */
 export class Tray {
@@ -58,7 +58,7 @@ export class Tray {
   private readonly pace: number;
   private readonly met = new Set<Hazard>();
 
-  /** `pace` is how quick Oliver is on his feet. */
+  /** `pace` is how quick Jim is on his feet. */
   constructor(def: TrayDef, pace = 1) {
     this.def = def;
     this.pace = pace;

@@ -1,5 +1,5 @@
 import { type Vec, dist, edge } from './geometry.ts';
-import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JobDef, OliverLook, Rudeness, RoomDef, ShopDef } from './level.ts';
+import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JimLook, JobDef, Rudeness, RoomDef, ShopDef } from './level.ts';
 import { type Prop, followPath, turnTowards } from './place.ts';
 import { TUNING, type Guard, type JobSpot, type Kid, type World } from './world.ts';
 
@@ -114,13 +114,13 @@ export const SPOON = 'silver spoon';
 
 /** How long the butler's warning lasts: Space again within it means bed. */
 const WARNING = 8;
-/** Seconds before bedtime that Oliver starts to worry. */
+/** Seconds before bedtime that Jim starts to worry. */
 export const NEARLY_BEDTIME = 30;
 /** With nothing else left to do, a bell rings after this long. */
 const LULL = 3;
-/** The rival's sneaking speed, how long he takes to spoil something, and how near Oliver has to be to catch him. */
+/** The rival's sneaking speed, how long he takes to spoil something, and how near Jim has to be to catch him. */
 const SNEAK = { speed: 1.9, spoils: 5, near: 3.5 } as const;
-/** On the first morning the pedlar lets Oliver speak first, talks to him when he is near, and goes once he is indoors and too far off to see it. */
+/** On the first morning the pedlar lets Jim speak first, talks to him when he is near, and goes once he is indoors and too far off to see it. */
 const MEETING = { after: 3.6, near: 8, gone: 13 } as const;
 /** How near the butler has to pass to see that a spoon has gone. */
 const COUNTS = 4.5;
@@ -153,7 +153,7 @@ export class House {
   private worried = false;
   private lull = 0;
   private readonly run = { seen: 0, again: 0 };
-  /** Seconds until the gentleman has more to say about a noise, and how often he has told Oliver off. */
+  /** Seconds until the gentleman has more to say about a noise, and how often he has told Jim off. */
   private readonly grand = { quiet: 0, said: 0 };
   /** Silver spoons up his sleeve. */
   silver = 0;
@@ -193,7 +193,7 @@ export class House {
   }
 
   /** His clothes go with the job, so a demotion takes them away again. */
-  get wears(): OliverLook {
+  get wears(): JimLook {
     return this.today.wears ?? 'child';
   }
 
@@ -214,7 +214,7 @@ export class House {
     return !room || this.today.rooms.includes(room.id);
   }
 
-  /** Whether Oliver is somewhere his rank allows, so that nobody minds him. */
+  /** Whether Jim is somewhere his rank allows, so that nobody minds him. */
   get allowed(): boolean {
     return this.mayEnter(this.world.player.pos);
   }
@@ -245,14 +245,14 @@ export class House {
     return places[this.state.day % places.length] ?? null;
   }
 
-  /** The butler, or whoever counts the spoons, looking for the one up Oliver's sleeve. */
+  /** The butler, or whoever counts the spoons, looking for the one up Jim's sleeve. */
   isHunting(guard: Guard): boolean {
     return this.spoonHunt && this.silver > 0 && guard.def.id === this.def.spoons?.counter;
   }
 
   bed(): Prop {
     const bed = this.world.place.props.find((p) => p.kind === 'cot');
-    if (!bed) throw new Error('No bed for Oliver');
+    if (!bed) throw new Error('No bed for Jim');
     return bed;
   }
 
@@ -371,7 +371,7 @@ export class House {
     if (this.sentToBed || this.outOfTime) this.goToBed();
   }
 
-  /** Bedtime comes to everybody, but the evening is Oliver's own once the work is done. */
+  /** Bedtime comes to everybody, but the evening is Jim's own once the work is done. */
   private watchTheClock(dt: number): void {
     if (this.timeLeft === null || this.undone().length === 0) return;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -477,7 +477,7 @@ export class House {
     return who;
   }
 
-  /** The gentleman looks round at a noise from Oliver, and says so. The staff do it in World. */
+  /** The gentleman looks round at a noise from Jim, and says so. The staff do it in World. */
   overheard(why: 'running' | 'raspberry', radius: number): void {
     const { world, grand } = this;
     const { pos } = world.player;
@@ -541,7 +541,7 @@ export class House {
     return true;
   }
 
-  /** A finished job, as far from Oliver as possible. Nothing is spoilt once all the work is done. */
+  /** A finished job, as far from Jim as possible. Nothing is spoilt once all the work is done. */
   private spoilable(): JobSpot | null {
     const undone = this.undone();
     if (undone.length === 0) return null;
