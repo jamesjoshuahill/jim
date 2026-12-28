@@ -14,13 +14,13 @@ import { type GameEvent, type Guard, type Input, type JobSpot, type Kid, TUNING,
 import { currentMood, setMood } from '../music.ts';
 import { houseState, openLevel, saveHouse } from '../save.ts';
 import { sound, toggleMute } from '../sound.ts';
-import type { ShopDef } from '../sim/level.ts';
+import type { OliverLook, ShopDef } from '../sim/level.ts';
 import type { ChimneyStart } from './ChimneyScene.ts';
 import type { ShopStart } from './ShopScene.ts';
 import type { TableStart } from './TableScene.ts';
 import type { TrayStart } from './TrayScene.ts';
 import type { WardrobeStart } from './WardrobeScene.ts';
-import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, personKey, propKey, sleeperIn } from './pictures.ts';
+import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, paintOliver, personKey, propKey, sleeperIn } from './pictures.ts';
 import { DARK, label } from './ui.ts';
 
 const STEP = 1 / 60;
@@ -72,6 +72,8 @@ export class PlayScene extends Phaser.Scene {
   private keys!: Keys;
   private spare = 0;
   private readonly pressed = { ...NOTHING_PRESSED };
+  /** What Oliver has on. */
+  private look: OliverLook = 'child';
   private child!: Phaser.GameObjects.Image;
   private eyes!: Phaser.GameObjects.Image;
   private people!: Map<Guard | Kid | Folk, Phaser.GameObjects.Image>;
@@ -157,7 +159,9 @@ export class PlayScene extends Phaser.Scene {
     this.mouse = null;
     if (house) this.furnish(house);
 
-    this.child = this.personPic('child');
+    this.look = house?.wears ?? 'child';
+    paintOliver(this, this.look);
+    this.child = this.personPic(this.look);
     this.bundle = this.add.image(0, 0, 'firewood').setScale(1 / 3).setVisible(false);
     this.eyes = this.add.image(0, 0, 'eyes').setScale(0.9 / 3).setVisible(false).setDepth(80_000);
     this.people = new Map([...this.world.guards, ...this.world.kids, ...(street?.folk ?? [])].map((p) => [p, this.personPic(p.def.look)]));
@@ -599,7 +603,7 @@ export class PlayScene extends Phaser.Scene {
       this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, done } satisfies WardrobeStart);
     } else {
       const bell = world.house?.bell;
-      this.playSmallGame('tray', { def: game.tray, pace: quick, bell: bell?.def.job === spot.job.id ? { left: bell.left, limit: bell.def.limit } : null, done } satisfies TrayStart);
+      this.playSmallGame('tray', { def: game.tray, look: this.look, pace: quick, bell: bell?.def.job === spot.job.id ? { left: bell.left, limit: bell.def.limit } : null, done } satisfies TrayStart);
     }
   }
 
@@ -710,7 +714,7 @@ export class PlayScene extends Phaser.Scene {
     const clock = this.time.now / 1000;
     const step = (who: { moving: boolean }, pace: number): number | null => (who.moving ? clock * pace : null);
     const chore = this.world.working?.job.pose ?? 'stand';
-    pose(this.child, 'child', player.pos, player.facing, chore !== 'stand' ? clock * (chore === 'mend' ? 5 : 7) : step(player, player.running ? 13 : 8), chore);
+    pose(this.child, this.look, player.pos, player.facing, chore !== 'stand' ? clock * (chore === 'mend' ? 5 : 7) : step(player, player.running ? 13 : 8), chore);
     if (player.carrying && this.bundle.texture.key !== player.carrying) this.bundle.setTexture(player.carrying);
     this.bundle.setVisible(!!player.carrying && !player.hiddenIn).setPosition(player.pos.x * TILE, player.pos.y * TILE - 26).setDepth(player.pos.y * TILE + 1);
     this.child.setVisible(!player.hiddenIn);

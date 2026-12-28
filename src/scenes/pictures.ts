@@ -4,7 +4,7 @@ import { FACINGS, FRAMES, type Facing, type Look, PERSON, type Pose, drawBust, d
 import { CHANGES, paintAsleep, paintDone, paintProp, propBounds } from '../art/props.ts';
 import { SCENERY } from '../art/scenery.ts';
 import { type Ctx, DETAIL, TILE } from '../art/shapes.ts';
-import type { LevelDef } from '../sim/level.ts';
+import type { LevelDef, OliverLook } from '../sim/level.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
 import { Place, type Prop } from '../sim/place.ts';
 
@@ -39,6 +39,15 @@ export function paintPerson(scene: Phaser.Scene, look: Look, facing: Facing, pos
     const key = personKey(look, facing, frame, pose);
     if (!scene.textures.exists(key)) draw(scene, key, PERSON.width, PERSON.height, DETAIL, (c) => drawPerson(c, look, facing, frame, pose));
   }
+}
+
+/** Oliver walking about and doing every kind of chore, in one set of clothes. */
+export function paintOliver(scene: Phaser.Scene, look: OliverLook): void {
+  for (const facing of FACINGS) paintPerson(scene, look, facing);
+  paintPerson(scene, look, 'side', 'scrub');
+  paintPerson(scene, look, 'up', 'wash');
+  paintPerson(scene, look, 'side', 'mend');
+  paintPerson(scene, look, 'up', 'beat');
 }
 
 /** Draws everybody and everything in one level, the first time it is needed. */

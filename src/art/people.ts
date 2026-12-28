@@ -1,8 +1,8 @@
-import type { FolkLook, GuardLook, KidLook } from '../sim/level.ts';
+import type { FolkLook, GuardLook, KidLook, OliverLook } from '../sim/level.ts';
 import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded, softShadow, tone } from './shapes.ts';
 
 /** `undressed` is the gentleman before Oliver has helped him: shirt, trousers and stockinged feet. */
-export type Look = GuardLook | KidLook | FolkLook | 'child' | 'undressed';
+export type Look = GuardLook | KidLook | FolkLook | OliverLook | 'undressed';
 export type Facing = 'down' | 'up' | 'side';
 export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash' | 'mend' | 'beat' | 'climb' | 'brush';
 
@@ -31,6 +31,8 @@ interface Style {
   scarf?: string;
   waistcoat?: string;
   buttons?: string;
+  /** A bow tie. */
+  bow?: string;
   skin: string;
   hair: string;
   long?: boolean;
@@ -52,8 +54,15 @@ const kid = (over: Partial<Style>): Style => ({
   tall: 72, shoulders: 10.5, waist: 9.5, head: 9.6, coat: '#5b5f66', hem: 0.74, legs: '#3f3c3e', skin: '#dcb193', hair: '#4a3224', hat: 'none', ...over,
 });
 
+/** Oliver himself, whatever he has on. */
+const oliver = (clothes: Partial<Style>): Style => kid({ hair: '#6f4122', freckles: true, tall: 74, ...clothes });
+
 const STYLES: Record<Look, Style> = {
-  child: kid({ coat: '#7d4a35', scarf: '#b08a3e', legs: '#434853', hair: '#6f4122', hat: 'bigcap', hatColour: '#59604a', freckles: true, tall: 74 }),
+  child: oliver({ coat: '#7d4a35', scarf: '#b08a3e', legs: '#434853', hat: 'bigcap', hatColour: '#59604a' }),
+  hallboy: oliver({ coat: '#4a6076', waistcoat: '#b3a688', buttons: '#5a4632', legs: '#3b3f49', hat: 'cap', hatColour: '#3f5264' }),
+  // The same livery as Sneed's, but without the wig.
+  livery: oliver({ coat: '#8e2f3a', hem: 0.62, waistcoat: '#c9a557', buttons: '#ffe9a8', legs: '#efe9da' }),
+  suit: oliver({ coat: '#2a2c3a', hem: 0.6, waistcoat: '#b9bcc4', buttons: '#4a4c58', bow: '#7a2f4a', legs: '#565863' }),
   pip: kid({ skin: '#8a5c42', hair: '#1f1a1b', hat: 'cap', hatColour: '#4b4440' }),
   dot: kid({ tall: 60, shoulders: 9, waist: 9, head: 9.4, skirt: true, hem: 0.3, coat: '#69727c', apron: '#b9b2a2', hair: '#a5713a', long: true, hat: 'none' }),
   tuck: kid({ tall: 70, shoulders: 12.5, waist: 13.5, head: 10.4, coat: '#66604f', skin: '#e2b99c', hair: '#8d4c26', freckles: true }),
@@ -104,6 +113,9 @@ const STYLES: Record<Look, Style> = {
 };
 
 export const LOOKS = Object.keys(STYLES) as Look[];
+
+/** The colour of someone's sleeves, for arms drawn separately. */
+export const sleeveOf = (look: Look): string => STYLES[look].coat;
 
 /** How each step of the walk swings the legs: -1 back, 1 forward. */
 const SWING = [0, 0.95, 0.1, -0.95, -0.1] as const;
@@ -265,6 +277,11 @@ function torso(c: Ctx, s: Style, facing: Facing, shoulder: number, hip: number, 
     if (facing !== 'up') blob(c, [[2, -shoulder + 2], [7, -shoulder + 3], [8, -shoulder + 16], [3, -shoulder + 17]], tone(s.scarf, -0.12));
   } else if (facing !== 'up') {
     poly(c, [[-5 + front * 0.3, -shoulder - 2], [5 + front * 0.3, -shoulder - 2], [front * 0.5, -shoulder + 4]], s.skirt ? '#c9c2b2' : '#b7b0a2');
+  }
+  if (s.bow && facing !== 'up') {
+    const x = front * 0.6;
+    for (const d of [-1, 1]) poly(c, [[x, -shoulder + 1], [x + d * 6, -shoulder - 2.5], [x + d * 6, -shoulder + 4.5]], tone(s.bow, d * -0.12));
+    oval(c, x, -shoulder + 1, 1.8, 2, tone(s.bow, 0.15));
   }
 }
 

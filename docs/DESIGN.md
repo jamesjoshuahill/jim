@@ -75,6 +75,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
 - The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
 - The attic is cut up into bedrooms, one for each servant, and Oliver's is the smallest. At bedtime the others are seen asleep in theirs, and the bedtime picture shows Oliver in his bed.
+- Oliver's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
 - Being seen running is a black mark too. How many marks he has must be easy to see at a glance.
@@ -222,6 +223,7 @@ The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the j
 How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 
 - **The jobs go with the rank, not the number of the day.** A demoted Oliver does the lower rank's jobs again, and the days keep counting.
+- **His clothes** are `DayDef.wears`, so they change in the morning with the rank, and a demotion takes them away. A milk boy still wears his own old clothes. The footman's uniform is the same livery as Sneed's, without the wig. Each outfit is a style in `src/art/people.ts`, used in the house, the tea tray game and on the title screen. In bed he always wears a nightcap.
 - **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
 - **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
 - **Seen running** by the staff, for a third of a second or more, is a black mark on the spot, with no chase (`watchForRunning`). At most one every 6 seconds. Only being heard gets him told off, which is a warning. It does not count during a chase or in a forbidden room, where being caught already costs a mark, and Sneed does not count as staff.

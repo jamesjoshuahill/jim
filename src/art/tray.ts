@@ -1,3 +1,4 @@
+import type { OliverLook } from '../sim/level.ts';
 import type { TrayDef } from '../sim/tray.ts';
 import { PERSON, drawPerson } from './people.ts';
 import { type Ctx, blob, box, chance, curve, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
@@ -72,9 +73,9 @@ function portrait(c: Ctx, x: number, y: number, seed: number): void {
 }
 
 /** Oliver from the side, without his arms, which are busy. */
-export function paintWaiter(c: Ctx, frame: number): void {
+export function paintWaiter(c: Ctx, look: OliverLook, frame: number): void {
   c.scale(WAITER, WAITER);
-  drawPerson(c, 'child', 'side', frame);
+  drawPerson(c, look, 'side', frame);
 }
 export const WAITER_SIZE = { width: PERSON.width * WAITER, height: PERSON.height * WAITER } as const;
 

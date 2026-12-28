@@ -1,5 +1,5 @@
 import { type Vec, dist, edge } from './geometry.ts';
-import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JobDef, RoomDef, ShopDef } from './level.ts';
+import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JobDef, OliverLook, RoomDef, ShopDef } from './level.ts';
 import { type Prop, followPath, turnTowards } from './place.ts';
 import { TUNING, type Guard, type JobSpot, type Kid, type World } from './world.ts';
 
@@ -165,6 +165,11 @@ export class House {
 
   get rank(): string {
     return this.def.ranks[this.state.rank]!;
+  }
+
+  /** His clothes go with the job, so a demotion takes them away again. */
+  get wears(): OliverLook {
+    return this.today.wears ?? 'child';
   }
 
   get startsAt(): Vec {

@@ -50,6 +50,13 @@ test('every job, room, hiding place, supper and person can be reached each day',
   });
 });
 
+test('his clothes go with his rank, up and down', () => {
+  const wears = (rank: number): string => new World(house, onDay(rank)).house!.wears;
+  assert.deepEqual(days.map((_, rank) => wears(rank)), ['child', 'hallboy', 'livery', 'suit']);
+  // Demoted on a later day, he is back in the lower rank's clothes.
+  assert.equal(new World(house, { ...onDay(1), day: 9 }).house!.wears, 'hallboy');
+});
+
 test('everything edible fills you up by a known amount', () => {
   const given = house.kids.flatMap((k) => (k.role.friend && k.role.favour.kind === 'food' ? [k.role.favour.food] : []));
   for (const name of [...house.food.map((f) => f.name), ...given]) assert.ok(FOOD_FILLS[name], name);

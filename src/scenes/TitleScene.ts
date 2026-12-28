@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
+import { PERSON, drawPerson } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { houseState, openLevels } from '../save.ts';
+import type { OliverLook } from '../sim/level.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
-import { LIGHT_DETAIL, lightKey, mapKey } from './pictures.ts';
+import { LIGHT_DETAIL, draw, lightKey, mapKey } from './pictures.ts';
 import { CREAM, GOLD, VIEW, fitCamera, label, panel } from './ui.ts';
 
 const CONTROLS: readonly (readonly [string, string])[] = [
@@ -39,13 +41,23 @@ export class TitleScene extends Phaser.Scene {
     super('title');
   }
 
+  /** Oliver, large, in whatever he would be wearing. Drawn the first time it is wanted. */
+  private portrait(look: OliverLook): string {
+    const key = `${look}-big`;
+    if (!this.textures.exists(key)) draw(this, key, PERSON.width * 3.6, PERSON.height * 3.6, DETAIL, (c) => {
+      c.scale(3.6, 3.6);
+      drawPerson(c, look, 'down', 0);
+    });
+    return key;
+  }
+
   create(): void {
     const { width, height } = VIEW;
     fitCamera(this);
     this.add.image(-560, -1420, mapKey('workhouse')).setOrigin(0).setScale(1 / DETAIL);
     this.add.image(-560, -1420, lightKey('workhouse')).setOrigin(0).setScale(1 / LIGHT_DETAIL).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.add.rectangle(0, 0, width, height, 0x0d0a14, 0.35).setOrigin(0);
-    const child = this.add.image(290, 690, 'child-big').setOrigin(0.5, 1).setScale(1 / DETAIL);
+    const child = this.add.image(290, 690, this.portrait('child')).setOrigin(0.5, 1).setScale(1 / DETAIL);
     this.tweens.add({ targets: child, scaleY: 1.012 / DETAIL, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     label(this, width / 2, 96, 'Oliver', 110, { color: GOLD, stroke: '#2a1a24', strokeThickness: 12, fontStyle: 'bold italic' }).setOrigin(0.5);
@@ -74,6 +86,7 @@ export class TitleScene extends Phaser.Scene {
       const { rank, day, coins } = houseState();
       name.setText(id === 'house' && day > 1 ? `${title}:  ${LEVELS.house.house.ranks[rank]}, day ${day}, ${coins} coin${coins === 1 ? '' : 's'}` : title);
       story.setText(words);
+      child.setTexture(this.portrait((id === 'house' && LEVELS.house.house.days[rank]?.wears) || 'child'));
       go.setText(prompt);
       options.forEach((o, k) => o.setColor(k === chosen ? '#241c1c' : CREAM).setBackgroundColor(k === chosen ? GOLD : '#15110f'));
     };

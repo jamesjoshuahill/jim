@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { teaThings } from '../art/furniture.ts';
-import { FRAMES } from '../art/people.ts';
+import { FRAMES, sleeveOf } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { ABOVE, BELOW, PACE, RISE, WAITER, WAITER_SIZE, paintCat, paintRug, paintStretch, paintWaiter } from '../art/tray.ts';
 import { setMood } from '../music.ts';
+import type { OliverLook } from '../sim/level.ts';
 import { clockTime } from '../sim/story.ts';
 import { TRAY, Tray, type TrayDef, type TrayEvent } from '../sim/tray.ts';
 import { sound, toggleMute } from '../sound.ts';
@@ -22,6 +23,8 @@ const WORDS: Record<TrayEvent['type'], readonly string[]> = {
 
 export interface TrayStart {
   def: TrayDef;
+  /** What Oliver has on. */
+  look: OliverLook;
   pace: number;
   /** Seconds until the tea is late, out of how many. Null if it already is. */
   bell: { left: number; limit: number } | null;
@@ -37,6 +40,7 @@ export class TrayScene extends Phaser.Scene {
   private way!: Phaser.GameObjects.Container;
   private waiter!: Phaser.GameObjects.Image;
   private pot!: Phaser.GameObjects.Image;
+  private sleeve = 0;
   private arms!: Phaser.GameObjects.Graphics;
   private level!: Phaser.GameObjects.Graphics;
   private tea!: Phaser.GameObjects.Text;
@@ -57,7 +61,7 @@ export class TrayScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { def, pace } = this.start;
+    const { def, look, pace } = this.start;
     this.tray = new Tray(def, pace);
     this.spare = 0;
     this.paused = null;
@@ -91,14 +95,17 @@ export class TrayScene extends Phaser.Scene {
       });
       draw(this, 'cat', 130, 104, 2, paintCat);
       draw(this, 'rucked-rug', 156, 50, 2, paintRug);
-      for (let f = 0; f < FRAMES; f++) draw(this, `waiter-${f}`, WAITER_SIZE.width, WAITER_SIZE.height, DETAIL, (c) => paintWaiter(c, f));
     }
+    if (!this.textures.exists(`waiter-${look}-0`)) {
+      for (let f = 0; f < FRAMES; f++) draw(this, `waiter-${look}-${f}`, WAITER_SIZE.width, WAITER_SIZE.height, DETAIL, (c) => paintWaiter(c, look, f));
+    }
+    this.sleeve = Phaser.Display.Color.HexStringToColor(sleeveOf(look)).darken(25).color;
     for (const h of def.hazards) {
       const pic = this.add.image(h.at * PACE, this.floorAt(h.at) + 5, h.kind === 'cat' ? 'cat' : 'rucked-rug').setOrigin(0.5, 0.92).setScale(1 / 2);
       if (h.kind === 'cat') this.cats.push({ pic, at: h.at });
       this.way.add(pic);
     }
-    this.waiter = this.add.image(FEET.x, FEET.y, 'waiter-0').setOrigin(0.5, 138 / 150).setScale(1 / DETAIL);
+    this.waiter = this.add.image(FEET.x, FEET.y, `waiter-${look}-0`).setOrigin(0.5, 138 / 150).setScale(1 / DETAIL);
     this.arms = this.add.graphics();
     this.pot = this.add.image(0, 0, 'tea-things').setOrigin(0.5, 66 / 90).setScale(1 / 2);
 
@@ -184,7 +191,7 @@ export class TrayScene extends Phaser.Scene {
     const clock = this.time.now / 1000;
     this.way.setPosition(FEET.x - tray.at * PACE, FEET.y - this.floorAt(tray.at));
     const still = !this.ready || this.leaving || tray.mopping > 0 || keys.space.isDown;
-    this.waiter.setTexture(`waiter-${still ? 0 : 1 + (Math.floor(clock * 7) % 4)}`);
+    this.waiter.setTexture(`waiter-${this.start.look}-${still ? 0 : 1 + (Math.floor(clock * 7) % 4)}`);
     const leaning = still ? 0 : Number(keys.right.isDown || keys.d.isDown) - Number(keys.left.isDown || keys.a.isDown);
     this.waiter.setAngle(leaning * 5);
     // The cat keeps him company for as long as it is a nuisance.
@@ -196,7 +203,7 @@ export class TrayScene extends Phaser.Scene {
     const [x, y] = [FEET.x + 66 + leaning * 5, FEET.y - 100 + (still ? 0 : Math.sin(clock * 14) * 1.5)];
     pot.setPosition(x, y).setAngle(tray.tilt * 32);
     const shoulder = { x: FEET.x + 4 + leaning * 7, y: FEET.y - 49 * WAITER };
-    arms.clear().lineStyle(13, 0x5e3626, 1).beginPath().moveTo(shoulder.x, shoulder.y).lineTo(shoulder.x + 12, y + 16).lineTo(x - 22, y + 9 - tray.tilt * 12).strokePath();
+    arms.clear().lineStyle(13, this.sleeve, 1).beginPath().moveTo(shoulder.x, shoulder.y).lineTo(shoulder.x + 12, y + 16).lineTo(x - 22, y + 9 - tray.tilt * 12).strokePath();
     arms.fillStyle(0xdcb193, 1).fillCircle(x - 18, y + 8 - tray.tilt * 11, 8);
 
     // A spirit level, for anyone who would rather watch that.

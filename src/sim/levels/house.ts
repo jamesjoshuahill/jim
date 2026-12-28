@@ -455,18 +455,18 @@ const service: HouseDef = {
   ranks: ['Milk boy', 'Hall boy', 'Footman', 'Gentleman’s helper'],
   days: [
     { jobs: ['milk', 'scullery', 'boots'], rooms: BELOW_STAIRS, pay: 2, hello: 'Larkspur House! Wipe your boots, Oliver.' },
-    { jobs: ['fires', 'brass', 'table'], rooms: [...BELOW_STAIRS, 'dining', 'hall'], pay: 3, hello: 'Hall boy! I am allowed in the hall. It is in the name.' },
+    { jobs: ['fires', 'brass', 'table'], rooms: [...BELOW_STAIRS, 'dining', 'hall'], pay: 3, wears: 'hallboy', hello: 'Hall boy! Decent clothes, and every button matches. I am allowed in the hall now.' },
     {
-      jobs: ['guests', 'tea', 'door'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library'], pay: 5,
-      hello: 'Footman! When a bell rings, I run. But not so that anybody notices.',
+      jobs: ['guests', 'tea', 'door'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library'], pay: 5, wears: 'livery',
+      hello: 'Footman! Look at this uniform! When a bell rings, I hurry. But not so that anybody notices.',
       bells: [
         { job: 'tea', at: 25, limit: 100, ring: 'The drawing room bell! They want their tea, and they want it hot. The tray is in the kitchen.' },
         { job: 'door', at: 80, limit: 45, ring: 'The front door bell! I had better answer it.' },
       ],
     },
     {
-      jobs: ['dress', 'studytea', 'spectacles', 'clocks'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library', 'bedroom', 'study'], pay: 8,
-      hello: 'Gentleman’s helper! I can go anywhere. Even the study.',
+      jobs: ['dress', 'studytea', 'spectacles', 'clocks'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library', 'bedroom', 'study'], pay: 8, wears: 'suit',
+      hello: 'Gentleman’s helper! In a suit this smart I can go anywhere. Even the study.',
       bells: [{ job: 'studytea', at: 60, limit: 115, ring: 'The study bell! He wants his tea. The tray is in the kitchen.' }],
     },
   ],

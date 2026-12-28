@@ -10,6 +10,9 @@ export type FolkLook =
   | 'loveday' | 'inkpen' | 'buttons' | 'brisket' | 'puddleby' | 'flue' | 'barnacle'
   | 'quill' | 'tansy' | 'fipps' | 'plume' | 'posy' | 'wheeze' | 'crumb' | 'spud' | 'pippin' | 'pedlar';
 
+/** Oliver in his own old clothes, and in what each better job gives him to wear. */
+export type OliverLook = 'child' | 'hallboy' | 'livery' | 'suit';
+
 export interface Cone {
   range: number;
   halfAngle: number;
@@ -251,6 +254,8 @@ export interface DayDef {
   pay: number;
   /** In the order they ring. One at a time. */
   bells?: readonly BellDef[];
+  /** What Oliver wears for this job. His own old clothes if it comes with none. */
+  wears?: OliverLook;
   /** Oliver's first words of the day. */
   hello: string;
 }
