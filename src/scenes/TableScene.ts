@@ -250,7 +250,8 @@ export class TableScene extends Phaser.Scene {
 
   private drawAll(): void {
     const { day } = this.start;
-    if (day) this.clock?.({ ...day, left: day.left - this.table.time });
+    // No time passes while he reads the menu, and the clock says so.
+    if (day) this.clock?.({ ...day, left: day.left - this.table.time }, this.looking ? 'Bedtime can wait' : undefined);
     const { table, held, hand, wobbler } = this;
     const left = table.tray.length;
     this.count.setText(left ? `Still to put out: ${left}` : 'All done!');

@@ -165,7 +165,7 @@ export class HudScene extends Phaser.Scene {
 
   private showMarks(house: House): void {
     this.purse?.setText(`Coins:  ${house.coins}`);
-    if (house.dayTime) this.clock?.(house.dayTime, house.undone().length === 0);
+    if (house.dayTime) this.clock?.(house.dayTime, house.undone().length === 0 ? 'Work done for today' : undefined);
     const marks = house.marks.length;
     this.markCount.setText(`${marks} of ${TOO_MANY_MARKS}`).setColor(marks === 0 ? CREAM : marks < TOO_MANY_MARKS - 1 ? GOLD : '#f0a08a');
     this.blots.forEach((pic, i) => {

@@ -466,9 +466,9 @@ const service: HouseDef = {
   ranks: ['Milk boy', 'Hall boy', 'Footman', 'Gentleman’s helper'],
   days: [
     { jobs: ['milk', 'scullery', 'boots'], rooms: BELOW_STAIRS, pay: 2, length: 150, hello: 'Larkspur House! Wipe your boots, Jim.' },
-    { jobs: ['fires', 'brass', 'table'], rooms: [...BELOW_STAIRS, 'dining', 'hall'], pay: 3, length: 240, wears: 'hallboy', hello: 'Hall boy! Decent clothes, and every button matches. I am allowed in the hall now.' },
+    { jobs: ['fires', 'brass', 'table'], rooms: [...BELOW_STAIRS, 'dining', 'hall'], pay: 3, length: 300, wears: 'hallboy', hello: 'Hall boy! Decent clothes, and every button matches. I am allowed in the hall now.' },
     {
-      jobs: ['guests', 'tea', 'door'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library'], pay: 5, length: 180, wears: 'livery',
+      jobs: ['guests', 'tea', 'door'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library'], pay: 5, length: 240, wears: 'livery',
       hello: 'Footman! Look at this uniform! When a bell rings, I hurry. But not so that anybody notices.',
       bells: [
         { job: 'tea', at: 25, limit: 100, ring: 'The drawing room bell! They want their tea, and they want it hot. The tray is in the kitchen.' },

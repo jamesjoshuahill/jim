@@ -34,20 +34,20 @@ export interface DayTime {
   length: number;
 }
 
-/** The time until bedtime, on a clock whose hand reaches the top as the day ends. Returns a way to set it. */
-export function dayClock(scene: Phaser.Scene, x: number, y: number): (day: DayTime, workDone?: boolean) => void {
+/** The time until bedtime, on a clock whose hand reaches the top as the day ends. Returns a way to set it, with what to say if it has stopped. */
+export function dayClock(scene: Phaser.Scene, x: number, y: number): (day: DayTime, stopped?: string) => void {
   panel(scene, x, y, 284, 48);
   const face = scene.add.graphics({ x: x + 32, y: y + 24 });
   const words = label(scene, x + 58, y + 12, '', 21);
-  return ({ left, length }, workDone = false) => {
-    const late = !workDone && left <= NEARLY_BEDTIME;
+  return ({ left, length }, stopped) => {
+    const late = !stopped && left <= NEARLY_BEDTIME;
     const colour = late ? 0xf0a08a : 0xdcb765;
     const hand = -Math.PI / 2 - (left / length) * Math.PI * 2;
     face.clear().fillStyle(0xe9dcc0, 1).fillCircle(0, 0, 17);
     // What is left of the day.
     if (left > 0) face.fillStyle(colour, 1).slice(0, 0, 15, hand, -Math.PI / 2).fillPath();
     face.lineStyle(2.5, 0x241c1c, 1).lineBetween(0, 0, Math.cos(hand) * 13, Math.sin(hand) * 13).strokeCircle(0, 0, 17);
-    words.setText(workDone ? 'Work done for today' : left <= 0 ? 'Bedtime!' : `Bedtime in ${clockTime(left)}`).setColor(late ? '#f0a08a' : CREAM);
+    words.setText(stopped ?? (left <= 0 ? 'Bedtime!' : `Bedtime in ${clockTime(left)}`)).setColor(late ? '#f0a08a' : CREAM);
   };
 }
 
