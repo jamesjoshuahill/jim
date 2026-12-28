@@ -413,7 +413,7 @@ export class World {
     let bestScore = 1;
     // Scores compare small things and furniture fairly: 1 is just out of reach.
     const offer = (score: number, option: Interaction): void => {
-      if (score >= bestScore) return;
+      if (score >= bestScore || this.place.walledOff(pos, option.at)) return;
       best = option;
       bestScore = score;
     };

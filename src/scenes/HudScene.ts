@@ -214,8 +214,25 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: note, alpha: 0, delay: 600, duration: 400, onComplete: () => note.destroy() });
   }
 
-  /** The butler's verdict, then up again for another day. */
+  /** Everybody asleep in the attic, the butler's verdict, then up again for another day. */
   private goToBed(verdict: Verdict): void {
+    this.play.lightsOut();
+    this.scene.setVisible(false);
+    const keyboard = this.input.keyboard!;
+    const hurry = (event: KeyboardEvent): void => {
+      if (!event.repeat) next();
+    };
+    const next = (): void => {
+      wait.remove();
+      keyboard.off('keydown-SPACE', hurry);
+      this.showVerdict(verdict);
+    };
+    const wait = this.time.delayedCall(LIGHTS_OUT, next);
+    // Not the key press that sent him to bed.
+    this.time.delayedCall(400, () => keyboard.on('keydown-SPACE', hurry));
+  }
+
+  private showVerdict(verdict: Verdict): void {
     this.scene.pause('play');
     const leave = (go: () => void) => (): void => {
       this.scene.stop('play');
@@ -336,6 +353,9 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
     case 'dropped': return `Space:  Pick up the ${action.food.name}`;
   }
 }
+
+/** How long the look at everybody asleep lasts, in milliseconds. */
+const LIGHTS_OUT = 3800;
 
 const pocketOf = (name: string): string => `${name}'s pocket`;
 

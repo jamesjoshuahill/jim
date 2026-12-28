@@ -7,7 +7,7 @@ export type PropKind =
   | 'bell' | 'keyhook' | 'rug' | 'bucket'
   | 'stall' | 'carpet' | 'bootbox' | 'doorstep' | 'den' | 'organ'
   | 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter'
-  | 'teatray' | 'doormat' | 'mirror' | 'spectacles';
+  | 'teatray' | 'doormat' | 'mirror' | 'spectacles' | 'partition';
 
 /** One object, standing anywhere. `x, y` is the middle of its footprint. */
 export interface PropDef {
@@ -19,8 +19,10 @@ export interface PropDef {
   h?: number;
   /** Turned by this many radians. */
   angle?: number;
-  /** Names one particular prop, such as a stall. */
+  /** Names one particular prop, such as a stall, or whose bed it is. */
   id?: string;
+  /** Painted on a partition: whose door it is. */
+  name?: string;
   /** The food set out on a stall. */
   goods?: string;
 }
@@ -95,6 +97,7 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   doormat: flat(1.4, 0.5),
   mirror: box(0.9, 0.3),
   spectacles: flat(0.4, 0.2),
+  partition: box(2, 0.5, true),
 };
 
 export function shapeOf(prop: PropDef): Shape {

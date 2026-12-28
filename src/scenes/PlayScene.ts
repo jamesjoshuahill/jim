@@ -19,7 +19,7 @@ import type { ShopStart } from './ShopScene.ts';
 import type { TableStart } from './TableScene.ts';
 import type { TrayStart } from './TrayScene.ts';
 import type { WardrobeStart } from './WardrobeScene.ts';
-import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, personKey, propKey } from './pictures.ts';
+import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, personKey, propKey, sleeperIn } from './pictures.ts';
 import { DARK, label } from './ui.ts';
 
 const STEP = 1 / 60;
@@ -95,6 +95,8 @@ export class PlayScene extends Phaser.Scene {
   private workSound = 0;
   private footstep = 0;
   private snore = 0;
+  /** The beds with somebody asleep in them, once it is bedtime. */
+  private sleepers: Vec[] | null = null;
 
   constructor() {
     super('play');
@@ -110,6 +112,7 @@ export class PlayScene extends Phaser.Scene {
     this.spare = 0;
     Object.assign(this.pressed, NOTHING_PRESSED);
     this.bubbles = [];
+    this.sleepers = null;
     const { place, level, street, house } = this.world;
     const { day } = SCENERY[this.levelId];
 
@@ -194,7 +197,7 @@ export class PlayScene extends Phaser.Scene {
     }
     for (const { id, place } of pedlar?.shop.goods ?? []) {
       if (!place) continue;
-      const pic = add(place, id, id === 'blanket' ? 1.35 : id === 'picture' ? 1.1 : 0.8, id === 'blanket' ? 3.2 * TILE : place.y * TILE, () => house.belongings.includes(id));
+      const pic = add(place, id, id === 'blanket' ? 1.35 : id === 'picture' ? 1.1 : 0.8, (place.y + (id === 'blanket' ? 0.45 : 0)) * TILE, () => house.belongings.includes(id));
       if (id === 'mouse') this.mouse = pic;
       if (id === 'candle') this.extras.push({ pic: this.add.image(pic.x, pic.y, 'glow').setScale(0.9).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD).setDepth(50_002), shown: () => house.belongings.includes(id) });
     }
@@ -210,6 +213,11 @@ export class PlayScene extends Phaser.Scene {
   }
 
   override update(_time: number, deltaMs: number): void {
+    if (this.sleepers) {
+      setMood('silent');
+      this.makeSnores(deltaMs / 1000);
+      return;
+    }
     const { keys } = this;
     // Fixed steps keep the rules the same on fast and slow screens.
     const delta = Math.min(deltaMs / 1000, 0.1);
@@ -226,6 +234,8 @@ export class PlayScene extends Phaser.Scene {
       Object.assign(this.pressed, NOTHING_PRESSED);
       for (const event of this.world.step(input, STEP)) this.react(event);
     }
+    // Gone to bed: nobody is up to be drawn.
+    if (this.world.phase === 'bed') return;
 
     this.drawPeople();
     this.drawCones();
@@ -548,6 +558,27 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /** Bedtime: a look along the attic, with everybody asleep in their own rooms. */
+  lightsOut(): void {
+    const { place, level } = this.world;
+    this.sleepers = [];
+    place.props.forEach((prop, i) => {
+      if (!sleeperIn(level, prop)) return;
+      this.propPics[i]!.setTexture(`${propKey(level.id, i)}-asleep`);
+      this.sleepers!.push(prop);
+    });
+    for (const pic of [this.child, this.eyes, this.bundle, this.busy, ...this.people.values(), ...this.bubbles.map((b) => b.text)]) pic.setVisible(false);
+    this.cones.clear();
+    this.marks.clear();
+    this.snore = 0.5;
+    const { width, height } = place;
+    this.add.rectangle(0, -2 * TILE, width * TILE, (height + 4) * TILE, 0x141a38, 0.5).setOrigin(0).setDepth(50_001);
+    const house = this.world.house!;
+    const attic = house.roomAt(house.bed());
+    const middle = (attic ? attic.x + attic.w / 2 : house.bed().x) * TILE;
+    this.cameras.main.stopFollow().setZoom(DETAIL * 1.22).centerOn(middle, 3 * TILE).fadeIn(500);
+  }
+
   private goUpChimney(): void {
     this.playSmallGame('chimney', { pace: pace(this.world.player.energy), done: (seconds) => this.world.street!.chimneySwept(seconds) } satisfies ChimneyStart);
   }
@@ -701,9 +732,9 @@ export class PlayScene extends Phaser.Scene {
     if (this.dog && street?.dog) pose(this.dog, 'dog', street.dog.pos, street.dog.facing, step(street.dog, 12));
 
     for (const { pic, shown } of this.extras) pic.setVisible(shown());
-    // She has a great deal of attic to see to.
+    // It is not much of a room, but she sees to all of it.
     const at = this.world.house?.def.pedlar?.shop.goods.find((g) => g.id === 'mouse')?.place;
-    if (this.mouse && at) this.mouse.setPosition((at.x + Math.sin(clock * 0.5) * 1.6) * TILE, at.y * TILE - Math.abs(Math.sin(clock * 9)) * 2).setFlipX(Math.cos(clock * 0.5) < 0);
+    if (this.mouse && at) this.mouse.setPosition((at.x + Math.sin(clock * 0.5) * 0.35) * TILE, at.y * TILE - Math.abs(Math.sin(clock * 9)) * 2).setFlipX(Math.cos(clock * 0.5) < 0);
 
     const lying = new Set(dropped.map((f) => f.id));
     for (const [id, pic] of this.droppedPics) {
@@ -814,13 +845,26 @@ export class PlayScene extends Phaser.Scene {
   private makeSnores(delta: number): void {
     this.snore -= delta;
     if (this.snore > 0) return;
+    if (this.sleepers) {
+      // One after another, along the passage and back again.
+      this.snore = 0.22;
+      const bed = this.sleepers.shift()!;
+      this.sleepers.push(bed);
+      const { x, y } = px(bed);
+      this.snoreAt(x + 8, y - 70);
+      return;
+    }
     this.snore = 0.9;
     for (const guard of this.world.guards) {
       if (guard.mode !== 'asleep' || dist(guard.pos, this.world.player.pos) > 14) continue;
       const { x, y } = px(guard.pos);
-      const z = label(this, x + 20, y - 80, 'Z', 26, { fontStyle: 'bold italic', stroke: DARK, strokeThickness: 4 }).setDepth(95_000);
-      this.tweens.add({ targets: z, x: x + 50, y: y - 140, alpha: 0, scale: 1.4, duration: 1800, onComplete: () => z.destroy() });
+      this.snoreAt(x + 20, y - 80);
     }
+  }
+
+  private snoreAt(x: number, y: number): void {
+    const z = label(this, x, y, 'Z', 26, { fontStyle: 'bold italic', stroke: DARK, strokeThickness: 4 }).setDepth(95_000);
+    this.tweens.add({ targets: z, x: x + 30, y: y - 60, alpha: 0, scale: 1.4, duration: 1800, onComplete: () => z.destroy() });
   }
 }
 

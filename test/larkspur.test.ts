@@ -97,3 +97,29 @@ test('the pet mouse can be bought by the end of the third day on wages alone', (
   const mouse = house.house.pedlar!.shop.goods.find((g) => g.id === 'mouse')!;
   assert.ok(mouse.price <= days[0]!.pay + days[1]!.pay);
 });
+
+test('every servant has a bed in a room of their own, and nobody can get into one through the wall', () => {
+  const { place } = new World(house);
+  const beds = place.props.filter((p) => p.kind === 'cot' || (p.kind === 'bed' && p.id));
+  assert.deepEqual(beds.map((p) => p.id ?? 'oliver').sort(), ['bert', 'butler', 'cook', 'dilly', 'housekeeper', 'oliver', 'sneed']);
+  for (const a of beds) for (const b of beds) if (a !== b) assert.ok(place.walledOff(a, b), `${a.id} can reach ${b.id}`);
+  for (const bed of beds) {
+    const w = new World(house);
+    const end = w.place.findPath(w.player.pos, bed, 'player').at(-1)!;
+    w.player.pos = end;
+    assert.ok(!w.place.walledOff(end, bed), `${bed.id ?? 'oliver'}: got to ${end.x},${end.y}`);
+    if (bed.kind === 'cot') assert.equal(w.interaction()?.kind, 'sleep');
+  }
+  // In the cook's room, right up against the wall Oliver sleeps behind.
+  const w = new World(house);
+  w.player.pos = { x: 8.4, y: 2.9 };
+  assert.equal(w.interaction(), null);
+});
+
+test('Oliver has the smallest room of all', () => {
+  // Every room is as wide as the gap between the long walls on either side of it.
+  const walls = [1, ...house.props.filter((p) => p.kind === 'partition' && p.h! > 1).map((p) => p.x), 17];
+  const widths = walls.slice(1).map((x, i) => x - walls[i]!);
+  const mine = walls.findIndex((x) => x > house.house.wakeAt.x) - 1;
+  assert.ok(widths.every((w, i) => i === mine || w > widths[mine]!), widths.join(', '));
+});

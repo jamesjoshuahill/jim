@@ -1,7 +1,7 @@
-import { PERSON, drawPerson } from './people.ts';
-import { type Ctx, blob, box, chance, curve, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
+import { drawSleepingHead } from './people.ts';
+import { type Ctx, blob, box, chance, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
 
-/** Oliver's attic at night: bed, moon and rafters. The butler's book goes on the right. */
+/** Oliver's little room at night: bed, moon and rafters. The butler's book goes on the right. */
 export function paintAttic(c: Ctx, w: number, h: number): void {
   box(c, 0, 0, w, h, 0, fade(c, 0, 0, 0, h, '#2b2a3c', '#3c3444'));
   // Sloping boards.
@@ -31,6 +31,9 @@ export function paintAttic(c: Ctx, w: number, h: number): void {
   box(c, 0, 556, w, h - 556, 0, fade(c, 0, 556, 0, h, '#4b3a34', '#291e1f'));
   for (let i = 0; i < 6; i++) line(c, [0, 580 + i * 42, w, 580 + i * 42], 'rgba(15,8,10,0.5)', 2);
   grain(c, 0, 556, w, h - 556, 9, 1);
+  // It is a very small room: the wall is right beside his candle.
+  box(c, 640, 0, w - 640, h, 0, fade(c, 640, 0, w, 0, '#2c2530', '#231d28'));
+  box(c, 630, 0, 13, h, 0, fade(c, 630, 0, 643, 0, '#6b4f3a', '#3c2a20'));
   bed(c);
   // A box for a table, with a candle on it.
   softShadow(c, 562, 690, 74, 16, 0.6);
@@ -48,20 +51,20 @@ function bed(c: Ctx): void {
   box(c, 60, 626, 418, 44, 4, '#5a4030');
   box(c, 62, 588, 414, 46, 12, '#cfc8b8');
   blob(c, [[70, 590], [76, 552], [120, 540], [180, 552], [186, 588], [130, 600]], '#ece6d8');
-  // Somebody small and tired, his cap still on.
+  // Somebody small and tired, on his side with his face to us.
   c.save();
-  c.translate(150, 742);
-  c.scale(2.6, 2.6);
-  c.beginPath();
-  c.rect(-60, -110, 120, 52);
-  c.clip();
-  c.translate(-PERSON.width / 2, -PERSON.feetY);
-  drawPerson(c, 'child', 'down', 0, 'asleep');
+  c.translate(140, 552);
+  c.rotate(-1.05);
+  c.scale(3.7, 3.7);
+  drawSleepingHead(c, 'child');
   c.restore();
-  blob(c, [[92, 612], [120, 584], [200, 580], [300, 560], [400, 578], [474, 590], [482, 660], [300, 668], [96, 664]], '#4c6a6b');
+  blob(c, [[128, 612], [168, 566], [215, 552], [300, 546], [400, 572], [474, 590], [482, 660], [300, 668], [120, 664]], '#4c6a6b');
   const patches = ['#8a4038', '#c9a45c', '#4c6a6b', '#7a5f86', '#6d7f45', '#b9b09a'];
   for (let x = 0; x < 9; x++) for (let y = 0; y < 2; y++) box(c, 112 + x * 40, 592 + y * 36, 38, 34, 3, patches[Math.floor(chance(x, y, 3) * 6)]!);
-  curve(c, [96, 612], [180, 592], [470, 590], 'rgba(255,255,255,0.18)', 5);
+  // The sheet turned down under his chin, and a hand on top of it.
+  blob(c, [[158, 566], [182, 552], [206, 556], [196, 600], [184, 652], [150, 662], [138, 640], [150, 604]], fade(c, 140, 0, 206, 0, '#efeae0', '#bdb5a6'));
+  blob(c, [[186, 588], [216, 580], [240, 586], [240, 604], [214, 610], [186, 606]], '#e2dccd');
+  blob(c, [[236, 585], [252, 584], [261, 593], [254, 605], [238, 605]], '#e2b99c');
 }
 
 /** The butler's book, open at today. */

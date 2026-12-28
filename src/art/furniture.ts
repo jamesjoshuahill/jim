@@ -1,12 +1,13 @@
 import type { PropKind } from '../sim/props.ts';
 import { ITEMS } from './items.ts';
+import { type Look, drawSleepingHead } from './people.ts';
 import { type Block, type Ctx, TILE as T, blob, block, box, chance, curve, drum, fade, grain, line, oval, poly, rounded, tone } from './shapes.ts';
 
 /** The furniture of Larkspur House. Everything else is in props.ts. */
-export type HouseProp = Extract<PropKind, 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter' | 'teatray' | 'doormat' | 'mirror' | 'spectacles'>;
+export type HouseProp = Extract<PropKind, 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter' | 'teatray' | 'doormat' | 'mirror' | 'spectacles' | 'partition'>;
 
 export const HOUSE_TALL: Record<HouseProp, number> = {
-  cot: 80, churn: 80, crock: 60, coalheap: 60, fireplace: 125, brass: 80, banquet: 90, curtain: 130, sofa: 90, piano: 90, plant: 110, fourposter: 150, teatray: 90, doormat: 20, mirror: 135, spectacles: 20,
+  cot: 80, churn: 80, crock: 60, coalheap: 60, fireplace: 125, brass: 80, banquet: 90, curtain: 130, sofa: 90, piano: 90, plant: 110, fourposter: 150, teatray: 90, doormat: 20, mirror: 135, spectacles: 20, partition: 60,
 };
 
 const MAHOGANY = '#5a2f22';
@@ -178,6 +179,15 @@ export const HOUSE_PAINT: Record<HouseProp, (c: Ctx, b: Block, seed: number, r: 
     ITEMS.spectacles!(c);
   },
 
+  /** A thin wall with its top cut away, to match the thick ones. */
+  partition(c, b) {
+    block(c, { ...b, tall: 42 }, '#8a8c76', '#3a333b', (_, w, h) => {
+      if (w < 20) return;
+      box(c, 0, h * 0.62, w, h * 0.38, 0, fade(c, 0, h * 0.62, 0, h, '#594536', '#3d2e26'));
+      box(c, 0, h * 0.6, w, 2.4, 0, '#735a45');
+    });
+  },
+
   cot(c, b, seed) {
     block(c, { ...b, tall: 15 }, '#2a1d17', '#2a1d17');
     block(c, { ...b, tall: 9, lift: 14 }, '#6f5038', '#b9b09a', undefined, (_, w, h) => {
@@ -294,3 +304,19 @@ export const HOUSE_PAINT: Record<HouseProp, (c: Ctx, b: Block, seed: number, r: 
     for (let x = -w / 2; x < w / 2; x += T / 5) oval(c, x + 6, -h / 2 - 105, 6, 5, '#3c4f6e');
   },
 };
+
+/** Somebody tucked up, to go over the top end of a bed `w` by `h` that is `up` off the floor. */
+export function tuckIn(c: Ctx, look: Look, w: number, h: number, up: number, blanket: string): void {
+  c.save();
+  c.translate(0, -up);
+  // The hump of them, then the head, then a sheet folded over under the chin.
+  oval(c, 2, h * 0.14, w * 0.33, h * 0.3, fade(c, -w * 0.3, 0, w * 0.36, 0, tone(blanket, 0.24), tone(blanket, 0.02), tone(blanket, -0.35)), 0.05);
+  c.save();
+  c.translate(-1, -h * 0.31);
+  c.rotate(-0.12);
+  c.scale(1.12, 1.12);
+  drawSleepingHead(c, look);
+  c.restore();
+  blob(c, [[-w * 0.5, -h * 0.2], [-w * 0.2, -h * 0.225], [w * 0.2, -h * 0.215], [w * 0.5, -h * 0.2], [w * 0.5, -h * 0.09], [0, -h * 0.07], [-w * 0.5, -h * 0.09]], fade(c, 0, -h * 0.22, 0, -h * 0.07, '#efeae0', '#b9b2a4'));
+  c.restore();
+}

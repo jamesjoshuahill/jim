@@ -10,12 +10,12 @@ const UP = -Math.PI / 2;
 // Each floor of the house is a band, and the servants' stairs join them up.
 const map = [
   '########################################', // 0
-  '#................#...#cccccccc#cccccccc#', // 1  attic, bedroom, study
+  '#................#...#cccccccc#cccccccc#', // 1  servants' bedrooms in the attic, bedroom, study
   '#................#...#cccccccc#cccccccc#', // 2
-  '#.....................cccccccc.cccccccc#', // 3
-  '#.....................cccccccc.cccccccc#', // 4
-  '#................#sss#cccccccc#cccccccc#', // 5
-  '#................#sss#cccccccc#cccccccc#', // 6
+  '#................#....cccccccc.cccccccc#', // 3
+  '#................#....cccccccc.cccccccc#', // 4
+  '#....................#cccccccc#cccccccc#', // 5
+  '#....................#cccccccc#cccccccc#', // 6
   '##################sss###################', // 7
   '#cccccccccccccccc#sss#ccccccccccccccccc#', // 8  library, drawing room
   '#cccccccccccccccc#sss#ccccccccccccccccc#', // 9
@@ -47,18 +47,53 @@ const map = [
   '########################################', // 35
 ];
 
+interface Bedroom {
+  name: string;
+  from: number;
+  to: number;
+  /** Where its front wall stands. */
+  front?: number;
+}
+
+/** Thin walls round a row of rooms along the top of the map. Each has its doorway at the right of its front wall. */
+function bedrooms(rooms: readonly Bedroom[]): PropDef[] {
+  const [back, front, doorway, thin, thick] = [1, 4.65, 1, 0.16, 0.5];
+  return rooms.flatMap((room, i) => {
+    const left = i === 0 ? room.from : room.from - thin;
+    const right = room.to - doorway;
+    const face: PropDef = { kind: 'partition', x: (left + right) / 2, y: room.front ?? front, w: right - left, h: thick, name: room.name };
+    if (i === rooms.length - 1) return [face];
+    const end = front + thick / 2;
+    return [face, { kind: 'partition', x: room.to + thin / 2, y: (back + end) / 2, w: thin, h: end - back }];
+  });
+}
+
 const props: PropDef[] = [
-  // Attic, mostly full of things nobody has the heart to throw away
-  { kind: 'cot', x: 2.1, y: 2.1, angle: 0.02 },
-  { kind: 'cupboard', x: 5.4, y: 1.4 },
-  { kind: 'crate', x: 8.2, y: 1.5, angle: 0.12 },
-  { kind: 'crate', x: 9.3, y: 1.6, angle: -0.2 },
-  { kind: 'barrel', x: 10.5, y: 1.6 },
-  { kind: 'sheet', x: 12.8, y: 4.9, w: 3, angle: 0.05 },
-  { kind: 'crate', x: 15.8, y: 1.5, angle: 0.3 },
-  { kind: 'basket', x: 15.9, y: 6.3 },
-  { kind: 'bucket', x: 7.2, y: 5.6 },
-  { kind: 'crate', x: 1.7, y: 6.3, angle: -0.1 },
+  // Attic: a bedroom for each of the servants, side by side, with a passage along the front
+  { kind: 'bed', id: 'butler', x: 1.6, y: 2.15 },
+  { kind: 'cupboard', x: 2.95, y: 1.4 },
+  { kind: 'bed', id: 'housekeeper', x: 4.32, y: 2.15 },
+  { kind: 'shelf', x: 5.5, y: 1.35, w: 1.1 },
+  { kind: 'bed', id: 'cook', x: 6.88, y: 2.15 },
+  { kind: 'sacks', x: 8.1, y: 1.65 },
+  { kind: 'cot', x: 9.28, y: 1.93, w: 0.72, h: 1.55 },
+  { kind: 'bed', id: 'sneed', x: 11.18, y: 2.15 },
+  { kind: 'cupboard', x: 12.2, y: 1.4 },
+  { kind: 'bed', id: 'dilly', x: 13.5, y: 2.15 },
+  { kind: 'plant', x: 14.5, y: 1.5 },
+  { kind: 'bed', id: 'bert', x: 15.6, y: 2.15 },
+  { kind: 'crate', x: 16.5, y: 1.5, angle: 0.08 },
+  { kind: 'bucket', x: 1.6, y: 5.5 },
+  { kind: 'basket', x: 13.4, y: 5.5 },
+  ...bedrooms([
+    { name: 'Mr Starch', from: 1, to: 3.6 },
+    { name: 'Mrs Bundle', from: 3.76, to: 6.16 },
+    { name: 'Mrs Suet', from: 6.32, to: 8.72 },
+    { name: 'Oliver', from: 8.88, to: 10.5, front: 3.8 },
+    { name: 'C. Sneed', from: 10.66, to: 12.79 },
+    { name: 'Dilly', from: 12.95, to: 14.9 },
+    { name: 'Bert', from: 15.06, to: 17 },
+  ]),
 
   // Bedroom
   { kind: 'fireplace', x: 23.1, y: 1.3 },
@@ -250,7 +285,7 @@ const kids: KidDef[] = [
       'Three black marks and it is straight to bed. Mr Starch writes them in his book.',
       'Never let them see you run. That is a black mark! Run when nobody is looking, like I do.',
       'Nobody minds where you go on the back stairs. It is the rooms you have to watch.',
-      'Finish every job, then go up to the attic to bed. That is how you get promoted.',
+      'Finish every job, then go up to bed. Yours is the smallest room in the attic. That is how you get promoted.',
       'I have never been past the dining room. They say the master hardly sleeps.',
     ],
   },
@@ -395,12 +430,12 @@ const pedlar: ShopDef = {
   poor: 'Come back when your sock is heavier, my duck.',
   spoons: { price: 3, thanks: 'A spoon? What spoon? I never saw a spoon.' },
   goods: [
-    { id: 'mouse', name: 'A pet mouse', price: 5, note: 'Her name is Duchess. She lives in the attic, with you.', place: { x: 3.5, y: 4.3 } },
+    { id: 'mouse', name: 'A pet mouse', price: 5, note: 'Her name is Duchess. She lives in the attic, with you.', place: { x: 9.93, y: 3.1 } },
     { id: 'slippers', name: 'Soft slippers', price: 3, note: 'Running makes half the noise.' },
     { id: 'pocket', name: 'Deep apron pocket', price: 4, note: 'Hides one pinched thing if you are caught.' },
-    { id: 'blanket', name: 'A warm blanket', price: 2, note: 'For your bed. Hardly any holes.', place: { x: 2.1, y: 2.75 } },
-    { id: 'candle', name: 'A fat candle', price: 1, note: 'For the attic. Keeps off the dark.', place: { x: 3.2, y: 1.45 } },
-    { id: 'picture', name: 'A picture of a ship', price: 3, note: 'For the attic wall. It might be a cow.', place: { x: 4.1, y: 0.6 } },
+    { id: 'blanket', name: 'A warm blanket', price: 2, note: 'For your bed. Hardly any holes.', place: { x: 9.3, y: 2.45 } },
+    { id: 'candle', name: 'A fat candle', price: 1, note: 'For the attic. Keeps off the dark.', place: { x: 10.1, y: 1.4 } },
+    { id: 'picture', name: 'A picture of a ship', price: 3, note: 'For the attic wall. It might be a cow.', place: { x: 9.3, y: 0.6 } },
   ],
 };
 
@@ -451,7 +486,7 @@ const service: HouseDef = {
     { id: 'scullery', name: 'the scullery', x: 29, y: 22, w: 10, h: 6 },
     { id: 'yard', name: 'the yard', x: 1, y: 29, w: 38, h: 6 },
   ],
-  wakeAt: { x: 3.4, y: 2.6 },
+  wakeAt: { x: 10, y: 3.05 },
   sentTo: { x: 22.5, y: 27 },
   spoons: { counter: 'butler', at: [{ x: 2.4, y: 15.45 }, { x: 3.6, y: 15.45 }, { x: 26.5, y: 12.7 }] },
   clues: [
@@ -500,7 +535,7 @@ export const house: LevelDef & { house: HouseDef } = {
     { x: 26, y: 12.65, name: 'iced cake' },
   ],
   signs: [
-    { x: 17.5, y: 2.5, text: 'Attic' },
+    { x: 17.5, y: 4.5, text: 'Attic' },
     { x: 21.5, y: 2.5, text: 'Bedroom' },
     { x: 30.5, y: 2.5, text: 'Study' },
     { x: 17.5, y: 10.5, text: 'Library' },

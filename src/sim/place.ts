@@ -30,6 +30,7 @@ export class Place {
   private readonly ground: Ground[];
   private readonly solids: Shape[];
   private readonly opaques: Shape[];
+  private readonly partitions: Shape[];
   private readonly nav: { guards: Uint8Array; player: Uint8Array };
 
   constructor(rows: readonly string[], props: readonly PropDef[]) {
@@ -46,6 +47,7 @@ export class Place {
     this.props = props.map((p) => ({ ...p, shape: shapeOf(p) }));
     this.solids = this.props.filter((p) => PROPS[p.kind].solid).map((p) => p.shape);
     this.opaques = this.props.filter((p) => PROPS[p.kind].opaque).map((p) => p.shape);
+    this.partitions = this.props.filter((p) => p.kind === 'partition').map((p) => p.shape);
     this.nav = { guards: this.buildNav(false), player: this.buildNav(true) };
   }
 
@@ -147,6 +149,12 @@ export class Place {
   clearView(a: Vec, b: Vec): boolean {
     const d = dist(a, b);
     return d === 0 || this.castRay(a, Math.atan2(b.y - a.y, b.x - a.x), d) >= d;
+  }
+
+  /** Whether a thin wall stands between them. Thick ones keep things out of reach by themselves. */
+  walledOff(a: Vec, b: Vec): boolean {
+    const d = dist(a, b);
+    return d > 0 && this.partitions.some((shape) => rayHit(shape, a, (b.x - a.x) / d, (b.y - a.y) / d) < d);
   }
 
   // --- finding the way ----------------------------------------------------

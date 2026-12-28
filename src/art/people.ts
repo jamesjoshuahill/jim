@@ -346,6 +346,19 @@ function head(c: Ctx, s: Style, facing: Facing, asleep: boolean): void {
   hat(c, s, facing);
 }
 
+/** A sleeping face in a nightcap, the middle of it at the origin. For the top end of a bed. */
+export function drawSleepingHead(c: Ctx, look: Look): void {
+  const s = STYLES[look];
+  const r = s.head;
+  // Hats, wigs and spectacles come off at night.
+  head(c, { ...s, hat: 'none', wig: false, glasses: false }, 'down', true);
+  const [wool, stripe] = s.skirt ? ['#e2dccd', '#b98a94'] : ['#d8d0bd', '#6f86a3'];
+  blob(c, [[-r * 1.08, -r * 0.45], [-r * 0.8, -r * 1.35], [r * 0.1, -r * 1.9], [r * 1.25, -r * 1.75], [r * 1.75, -r * 0.7], [r * 1.35, -r * 0.75], [r * 1.05, -r * 0.45]], fade(c, -r, -r * 1.8, r, 0, tone(wool!, 0.2), tone(wool!, -0.2)));
+  for (const k of [0.95, 1.28]) curve(c, [-r * 0.85, -r * k], [0, -r * (k + 0.38)], [r * 0.98, -r * k], stripe!, r * 0.13);
+  curve(c, [-r * 1.02, -r * 0.55], [0, -r * 0.92], [r * 1.02, -r * 0.55], '#efeae0', r * 0.34);
+  oval(c, r * 1.68, -r * 0.55, r * 0.3, r * 0.3, stripe!);
+}
+
 function eye(c: Ctx, x: number, y: number, r: number, asleep: boolean): void {
   if (asleep) {
     curve(c, [x - r * 0.18, y], [x, y + r * 0.14], [x + r * 0.18, y], '#3a2520', 1.1);

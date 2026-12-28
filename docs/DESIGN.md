@@ -72,6 +72,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - At table the fork goes on the left, and the spoon on the right between the plate and the knife.
 - Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
 - The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
+- The attic is cut up into bedrooms, one for each servant, and Oliver's is the smallest. At bedtime the others are seen asleep in theirs, and the bedtime picture shows Oliver in his bed.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
 - Being seen running is a black mark too. How many marks he has must be easy to see at a glance.
@@ -222,6 +223,8 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 - **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
 - **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
 - **Seen running** by the staff, for a third of a second or more, is a black mark on the spot, with no chase (`watchForRunning`). At most one every 6 seconds. Only being heard gets him told off, which is a warning. It does not count during a chase or in a forbidden room, where being caught already costs a mark, and Sneed does not count as staff.
+- **The attic** is seven bedrooms along a passage, made by `bedrooms()` in `src/sim/levels/house.ts` from thin `partition` props, as walls a whole square thick would leave no room. Nothing can be reached through one (`Place.walledOff`). A `bed` whose `id` is a person's is theirs. All the attic is allowed, and servants work all day, so nobody is in bed until Oliver is.
+- **Bedtime** starts with `PlayScene.lightsOut()`: a few seconds looking along the dark attic with everybody asleep, which Space cuts short. Then come the picture of Oliver's room and the butler's book (`BedtimeScene`).
 - **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
 - **Going to bed with jobs undone** gets one warning first.
 - **Each day is a fresh `World`,** built from the level and the saved state (`HouseState`). It is saved at bedtime, so reloading in the middle starts that day again. Nonsense in storage is ignored, and blocked storage only means it lasts for the visit.

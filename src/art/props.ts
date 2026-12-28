@@ -1,7 +1,8 @@
 import type { Prop } from '../sim/place.ts';
 import type { PropKind } from '../sim/props.ts';
-import { HOUSE_PAINT, HOUSE_TALL, SEEN_TO } from './furniture.ts';
+import { HOUSE_PAINT, HOUSE_TALL, SEEN_TO, tuckIn } from './furniture.ts';
 import { ITEMS } from './items.ts';
+import type { Look } from './people.ts';
 import {
   type Block, type Ctx, type Point, TILE as T, blob, block, box, chance, curve, drum, fade, grain, line, oval, poly, rounded, softShadow, tone,
 } from './shapes.ts';
@@ -36,6 +37,23 @@ export function paintProp(c: Ctx, p: Prop, painter: Painter = PAINT[p.kind]): vo
   if (!FLAT.has(p.kind)) softShadow(c, 5, 5, (s.kind === 'circle' ? r : b.w / 2) + 20, (s.kind === 'circle' ? r * 0.8 : b.h / 2) + 14);
   painter(c, b, seed, r);
   if (p.goods) setOut(c, b, p.goods);
+  if (p.name) namePlate(c, b, p.name);
+}
+
+/** A bed with its owner asleep in it. */
+export function paintAsleep(c: Ctx, p: Prop, look: Look): void {
+  paintProp(c, p);
+  if (p.shape.kind === 'box') tuckIn(c, look, p.shape.w * T, p.shape.h * T, 23, p.kind === 'cot' ? '#4c6a6b' : '#5f6a72');
+}
+
+function namePlate(c: Ctx, b: Block, name: string): void {
+  c.font = 'italic bold 12px Georgia, serif';
+  c.textAlign = 'center';
+  const w = c.measureText(name).width + 10;
+  const y = b.h / 2 - 30;
+  box(c, -w / 2, y - 9, w, 17, 2, '#3c2b21');
+  c.fillStyle = '#e2cf9f';
+  c.fillText(name, 0, y + 3.5);
 }
 
 /** Heaps of whatever a stall sells, along its counter. */

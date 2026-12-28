@@ -1,12 +1,12 @@
 import type Phaser from 'phaser';
 import { paintFog, paintGround, paintLight } from '../art/ground.ts';
 import { FACINGS, FRAMES, type Facing, type Look, PERSON, type Pose, drawBust, drawDog, drawPerson } from '../art/people.ts';
-import { CHANGES, paintDone, paintProp, propBounds } from '../art/props.ts';
+import { CHANGES, paintAsleep, paintDone, paintProp, propBounds } from '../art/props.ts';
 import { SCENERY } from '../art/scenery.ts';
 import { type Ctx, DETAIL, TILE } from '../art/shapes.ts';
 import type { LevelDef } from '../sim/level.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
-import { Place } from '../sim/place.ts';
+import { Place, type Prop } from '../sim/place.ts';
 
 export const personKey = (look: string, facing: string, frame: number, pose: Pose = 'stand'): string =>
   `${look}-${pose === 'stand' ? facing : pose}-${frame}`;
@@ -16,6 +16,10 @@ export const mapKey = (levelId: string): string => `map-${levelId}`;
 export const lightKey = (levelId: string): string => `light-${levelId}`;
 export const fogKey = (levelId: string): string => `fog-${levelId}`;
 export const propKey = (levelId: string, index: number): string => `prop-${levelId}-${index}`;
+
+/** Who sleeps in a bed, if it is somebody's own. */
+export const sleeperIn = (level: LevelDef, prop: Prop): Look | null =>
+  prop.kind === 'cot' ? 'child' : prop.kind === 'bed' && prop.id ? [...level.guards, ...level.kids].find((who) => who.id === prop.id)?.look ?? null : null;
 
 /** The darkness is soft, so it can be painted small and stretched. */
 export const LIGHT_DETAIL = 0.25;
@@ -72,6 +76,8 @@ export function paintLevel(scene: Phaser.Scene, id: LevelId): void {
       painter(c, prop);
     });
     paint(propKey(id, i), (c, p) => paintProp(c, p));
+    const sleeper = sleeperIn(level, prop);
+    if (sleeper) paint(`${propKey(id, i)}-asleep`, (c, p) => paintAsleep(c, p, sleeper));
     if (CHANGES.has(prop.kind)) paint(`${propKey(id, i)}-done`, paintDone);
   });
 }
