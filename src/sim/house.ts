@@ -37,7 +37,7 @@ export function readState(saved: unknown, def: HouseDef): HouseState | null {
 
 /** A line in the butler's book. */
 export interface BlackMark {
-  why: 'pinching' | 'trespassing' | 'late';
+  why: 'pinching' | 'trespassing' | 'late' | 'running';
   /** The room, for trespassing, or the job he was late with. */
   where: string | null;
   by: string;
@@ -86,6 +86,8 @@ export type HouseEvent =
   | { type: 'notDone'; undone: readonly JobDef[] }
   | { type: 'rings'; bell: BellDef }
   | { type: 'late'; job: JobDef; marks: number }
+  /** One of the staff watched him run, and it has gone in the book. */
+  | { type: 'sawRunning'; guard: Guard }
   /** The rival sets out to undo something, is caught at it, or gets away with it. */
   | { type: 'sneaksOff' | 'foiled'; kid: Kid; line: string }
   | { type: 'spoilt'; spot: JobSpot; words: string }
@@ -109,6 +111,8 @@ const LULL = 3;
 const SNEAK = { speed: 1.9, spoils: 5, near: 3.5 } as const;
 /** How near the butler has to pass to see that a spoon has gone. */
 const COUNTS = 4.5;
+/** Seconds of running in somebody's sight that earn a mark, and how long before it can earn another. */
+export const RUNNING = { seen: 0.35, again: 6 } as const;
 
 /**
  * The rules of service at Larkspur House: ranks, rooms, black marks and bed.
@@ -132,6 +136,7 @@ export class House {
   private readonly bellsToCome: BellDef[];
   private clock = 0;
   private lull = 0;
+  private readonly run = { seen: 0, again: 0 };
   /** Silver spoons up his sleeve. */
   silver = 0;
   readonly spoonsGone = new Set<number>();
@@ -319,6 +324,7 @@ export class House {
     this.clock += dt;
     this.updateBells(dt);
     this.countSpoons();
+    this.watchForRunning(dt);
     if (this.def.pedlar && !this.pedlarHere && this.undone().length === 0) {
       this.pedlarHere = true;
       this.world.emit({ type: 'pedlarCame', cry: this.def.pedlar.cry });
@@ -360,6 +366,20 @@ export class House {
   /** A small game runs on its own clock, but the tea cools all the same. Other bells wait. */
   spent(job: JobDef, seconds: number): void {
     if (this.bell?.def.job === job.id) this.runDown(seconds);
+  }
+
+  /** Only where he is allowed, and not in a chase: there, being caught is what costs a mark. */
+  private watchForRunning(dt: number): void {
+    const { run, world } = this;
+    run.again = Math.max(0, run.again - dt);
+    const fair = world.player.running && this.allowed && run.again === 0 && !world.guards.some((g) => g.mode === 'chase');
+    const guard = fair ? world.guards.find((g) => g.def.staff && world.inSight(g)) : undefined;
+    run.seen = guard ? run.seen + dt : 0;
+    if (!guard || run.seen < RUNNING.seen) return;
+    Object.assign(run, { seen: 0, again: RUNNING.again });
+    guard.nagIn = TUNING.nagEvery;
+    this.marks.push({ why: 'running', where: null, by: guard.def.name });
+    world.emit({ type: 'sawRunning', guard });
   }
 
   private countSpoons(): void {

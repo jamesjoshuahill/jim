@@ -456,13 +456,18 @@ export class World {
 
   /** Whether this person can see the player this instant. */
   sees(guard: Guard): boolean {
-    if (this.player.hiddenIn || guard.mode === 'asleep' || guard.mode === 'waking' || this.grace > 0) return false;
     // On the streets nobody minds a child, except a constable who is after a thief.
     if (this.street && guard.wary <= 0 && guard.mode !== 'chase') return false;
     // A servant is minded only where he should not be, and there no chore is an excuse.
     if (this.house?.allowed && guard.mode !== 'chase' && !this.house.isHunting(guard)) return false;
     // A child hard at work is just what grown-ups like to see.
     if (this.safe && !this.house && (guard.def.staff || this.street) && guard.mode !== 'chase') return false;
+    return this.inSight(guard);
+  }
+
+  /** Whether the player is in front of their eyes, minded or not. */
+  inSight(guard: Guard): boolean {
+    if (this.player.hiddenIn || guard.mode === 'asleep' || guard.mode === 'waking' || this.grace > 0) return false;
     const { pos } = this.player;
     if (dist(guard.pos, pos) < TUNING.bumpDistance && this.place.clearView(guard.pos, pos)) return true;
     // Nobody keeps a lookout with a mouthful of pie.

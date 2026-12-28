@@ -74,6 +74,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
+- Being seen running is a black mark too. How many marks he has must be easy to see at a glance.
 - A snooty footman is his rival: he hides things, blames Oliver and is never sorry. He gets his comeuppance with a trifle.
 - The gentleman is mysterious. His secret is that he was a workhouse boy too.
 - Wages buy things that help, things for Oliver's attic room (above all a pet mouse), and food from the cook.
@@ -220,6 +221,7 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 - **The jobs go with the rank, not the number of the day.** A demoted Oliver does the lower rank's jobs again, and the days keep counting.
 - **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
 - **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
+- **Seen running** by the staff, for a third of a second or more, is a black mark on the spot, with no chase (`watchForRunning`). At most one every 6 seconds. Only being heard gets him told off, which is a warning. It does not count during a chase or in a forbidden room, where being caught already costs a mark, and Sneed does not count as staff.
 - **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
 - **Going to bed with jobs undone** gets one warning first.
 - **Each day is a fresh `World`,** built from the level and the saved state (`HouseState`). It is saved at bedtime, so reloading in the middle starts that day again. Nonsense in storage is ignored, and blocked storage only means it lasts for the visit.

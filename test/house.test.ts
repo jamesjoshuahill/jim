@@ -118,6 +118,47 @@ test('someone who sees him pinch gives chase even where he is allowed, and takes
   assert.deepEqual(w.player.food, ['bowl of porridge'], 'but not what he was given');
 });
 
+/** Runs up and down his own room. */
+function runAbout(w: World, seconds: number, go = true): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (let t = 0; t < seconds; t += 0.5) events.push(...run(w, 0.5, { dx: Math.round(t * 2) % 2 ? -1 : 1, run: go }));
+  return events;
+}
+const marksIn = (events: GameEvent[]): number => events.filter((e) => e.type === 'sawRunning').length;
+
+test('being seen running is a black mark, but not a chase', () => {
+  const w = new World(larder({ guards: [watcher] }));
+  assert.equal(marksIn(runAbout(w, 4, false)), 0, 'walking is fine');
+  const events = runAbout(w, 3);
+  assert.equal(marksIn(events), 1, 'one mark, not one for every step');
+  assert.deepEqual(w.house!.marks, [{ why: 'running', where: null, by: 'Test Guard' }]);
+  assert.ok(!types(events).includes('spotted'));
+  assert.equal(marksIn(runAbout(w, 6)), 1, 'but another if he keeps on');
+});
+
+test('running that is only heard, or seen by a friend, costs nothing', () => {
+  const away = guardDef({ route: [{ x: 6.4, y: 1.5, wait: 1e9, face: 0 }] });
+  const w = new World(larder({ guards: [away], kids: [kidDef({ route: [{ x: 6.4, y: 3.4, face: Math.PI }] })] }));
+  w.player.pos = { x: 3, y: 2.5 };
+  const events = runAbout(w, 5);
+  assert.ok(types(events).includes('nags'));
+  assert.equal(w.house!.marks.length, 0);
+});
+
+test('running from a chase is not a second offence', () => {
+  const w = new World(larder({ guards: [watcher] }));
+  w.guards[0]!.mode = 'chase';
+  w.guards[0]!.target = { x: 4, y: 2.5 };
+  assert.equal(marksIn(runAbout(w, 1)), 0);
+});
+
+test('the third mark for running means straight to bed', () => {
+  const w = new World(larder({ guards: [watcher] }));
+  const events = runAbout(w, 25);
+  assert.equal(marksIn(events), TOO_MANY_MARKS);
+  assert.equal(verdictIn(events).good, false);
+});
+
 test('three black marks end the day, and it is a bad one', () => {
   const w = new World(larder({ guards: [watcher] }));
   doJobs(w);

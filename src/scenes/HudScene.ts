@@ -23,6 +23,9 @@ export class HudScene extends Phaser.Scene {
   private chores: Phaser.GameObjects.Text[] = [];
   private choreList!: Phaser.GameObjects.Container;
   private tummy!: Phaser.GameObjects.Text;
+  private markCount!: Phaser.GameObjects.Text;
+  /** One ink blot for each black mark there can be. */
+  private blots: Phaser.GameObjects.Graphics[] = [];
   private purse: Phaser.GameObjects.Text | null = null;
   private bars!: Phaser.GameObjects.Graphics;
   private overlay: Phaser.GameObjects.Container | null = null;
@@ -53,8 +56,15 @@ export class HudScene extends Phaser.Scene {
     const { jobs: chores, street, house } = this.play.world;
     this.purse = null;
     if (house) {
-      panel(this, VIEW.width - 356, 160, 340, 40);
-      label(this, VIEW.width - 340, 170, 'Black marks:', 17);
+      panel(this, VIEW.width - 356, 160, 340, 64);
+      label(this, VIEW.width - 340, 170, 'Black marks', 17);
+      this.markCount = label(this, VIEW.width - 340, 191, '', 20, { fontStyle: 'bold' });
+      this.blots = Array.from({ length: TOO_MANY_MARKS }, (_, i) => {
+        const [x, y] = [VIEW.width - 176 + i * 56, 192];
+        this.add.graphics({ x, y }).fillStyle(0xe9dcc0, 1).fillRoundedRect(-22, -22, 44, 44, 4)
+          .lineStyle(1.5, 0x8d7443, 1).strokeRoundedRect(-19, -19, 38, 38, 2);
+        return blot(this, x, y).setVisible(i < house.marks.length);
+      });
     }
     if (street || house) {
       panel(this, VIEW.width - 356, 114, 340, 40);
@@ -152,11 +162,14 @@ export class HudScene extends Phaser.Scene {
 
   private showMarks(house: House): void {
     this.purse?.setText(`Coins:  ${house.coins}`);
-    for (let i = 0; i < TOO_MANY_MARKS; i++) {
-      const [x, y] = [VIEW.width - 196 + i * 32, 180];
-      if (i < house.marks.length) this.bars.fillStyle(0xb8452f, 1).fillCircle(x, y, 9).fillStyle(0x0d0a0c, 1).fillCircle(x, y, 7);
-      else this.bars.lineStyle(2, 0xdcb765, 0.75).strokeCircle(x, y, 8);
-    }
+    const marks = house.marks.length;
+    this.markCount.setText(`${marks} of ${TOO_MANY_MARKS}`).setColor(marks === 0 ? CREAM : marks < TOO_MANY_MARKS - 1 ? GOLD : '#f0a08a');
+    this.blots.forEach((pic, i) => {
+      if (i >= marks || pic.visible) return;
+      // Splat.
+      pic.setVisible(true).setScale(2.6);
+      this.tweens.add({ targets: pic, scale: 1, duration: 320, ease: 'Bounce.out' });
+    });
   }
 
   private onSim(event: GameEvent): void {
@@ -283,6 +296,13 @@ export class HudScene extends Phaser.Scene {
     this.overlay?.destroy();
     this.overlay = null;
   }
+}
+
+/** A fat blot of ink, with a few splashes. */
+function blot(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Graphics {
+  const ink = scene.add.graphics({ x, y }).fillStyle(0x0d0a0c, 1).fillCircle(0, 0, 12);
+  for (const [dx, dy, r] of [[-9, -6, 5], [8, -8, 5], [10, 6, 5], [-5, 10, 5], [-15, 5, 2], [14, -14, 2], [3, 16, 2]] as const) ink.fillCircle(dx, dy, r);
+  return ink;
 }
 
 function promptFor(action: Interaction, hasKey: boolean, snack: string | undefined, street: Street | null): string {

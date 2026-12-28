@@ -42,6 +42,7 @@ const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
   bullyTold: ['They went that way!', 'It was them! I saw!'],
   forgotYou: ['Now, what was I after?', 'Must have been a pigeon.', 'My feet hurt. Never mind.'],
   spoonMissed: ['One, two... TWO? Where is the other spoon?', 'A spoon is missing! Nobody leave the house!'],
+  sawRunning: ['No running! That is a black mark!', 'Running! In THIS house! Black mark!', 'I saw that! Black mark!'],
   bribed: ['Mmf. I saw nuffink.', 'Pleasure doing business.'],
 };
 
@@ -490,6 +491,9 @@ export class PlayScene extends Phaser.Scene {
       case 'rings':
         sound.bell();
         this.say(event.bell.ring, child, 5);
+        break;
+      case 'sawRunning':
+        sound.caught();
         break;
       case 'late':
         sound.caught();

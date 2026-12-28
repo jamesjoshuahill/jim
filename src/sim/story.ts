@@ -56,6 +56,7 @@ function houseObjective(house: House, { spots, place, player }: World): Objectiv
 /** One black mark, as it stands in the butler's book. */
 export function markLine({ why, where, by }: BlackMark): string {
   if (why === 'late') return `Late: ${where?.toLowerCase()}.`;
+  if (why === 'running') return `Seen running, by ${by}.`;
   return why === 'pinching' ? `Caught with sticky fingers, by ${by}.` : `Found in ${where}, by ${by}.`;
 }
 

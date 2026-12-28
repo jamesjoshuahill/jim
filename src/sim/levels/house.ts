@@ -248,6 +248,7 @@ const kids: KidDef[] = [
     lines: [
       'New, are you? I saved you some porridge. It is only a bit burnt.',
       'Three black marks and it is straight to bed. Mr Starch writes them in his book.',
+      'Never let them see you run. That is a black mark! Run when nobody is looking, like I do.',
       'Nobody minds where you go on the back stairs. It is the rooms you have to watch.',
       'Finish every job, then go up to the attic to bed. That is how you get promoted.',
       'I have never been past the dining room. They say the master hardly sleeps.',

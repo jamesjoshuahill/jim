@@ -34,7 +34,7 @@ The names, numbers and details from here on are the agent's choices, not the use
 | 4 Gentleman's helper | 8 | **Dress the gentleman**, tea in the study (timed), find his lost spectacles, wind the clocks | Bedroom, study |
 
 - **Good day:** every job done and fewer than three black marks. The third mark sends you straight to bed. The butler warns you before you go to bed with jobs undone. A milk boy cannot go lower. Wages already earned and belongings are always kept.
-- **Black marks** come from being caught in a forbidden room, being caught pinching, or being late with a timed job (one mark at most per job). They are cleared each morning and always on screen.
+- **Black marks** come from being caught in a forbidden room, being caught pinching, being seen running, or being late with a timed job (one mark at most per job). They are cleared each morning and always on screen.
 - **Staff ignore Oliver where he is allowed.** In a forbidden room, or if they see him pinch, they chase as in the workhouse, and hiding works the same way.
 - **The rival, Crispin Sneed,** tells the butler if he sees you somewhere forbidden. Once a day he sneaks off to undo a finished job. Catch him in the act and he stops; otherwise you do that bit again. He can never give you a black mark by spoiling work.
 - **Pinching:** cakes to eat, silver spoons to sell. The spoons fetch good money, and the butler counts them.

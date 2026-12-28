@@ -49,7 +49,7 @@ Or creep up behind someone and hold Space to pinch what they have. If they notic
 
 Finishing the streets leads on to the house. You start as milk boy. Do the jobs on your list, then climb the back stairs to the attic and go to bed, where the butler gives his verdict. A good day pays wages and gets you promoted, with new rooms and new jobs. A bad day sends you down a rank. The browser remembers your rank and wages each bedtime.
 
-Keep out of rooms you are not allowed in yet, and don't be seen pinching cakes: being caught means a black mark, and three make a bad day. Hide behind curtains, under beds and behind sofas. Crispin Sneed, the footman, tells the butler if he sees you where you should not be, unless you give him something to eat.
+Keep out of rooms you are not allowed in yet, and don't be seen pinching cakes: being caught means a black mark, and three make a bad day. Being seen running is a black mark too, so run only when nobody is looking. Hide behind curtains, under beds and behind sofas. Crispin Sneed, the footman, tells the butler if he sees you where you should not be, unless you give him something to eat.
 
 From the third day some jobs start when a bell rings, and have to be done before the time runs out. Being late is a black mark, but the job still has to be done. If Sneed goes tiptoeing off he is about to undo something you have finished: catch him at it, or do that bit again.
 
