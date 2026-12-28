@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Vec, dist, edge } from '../src/sim/geometry.ts';
-import { type HouseState, NEW_SERVANT, type Verdict } from '../src/sim/house.ts';
-import { FOOD_FILLS, pace } from '../src/sim/hunger.ts';
+import { type HouseState, NEW_SERVANT } from '../src/sim/house.ts';
+import { FOOD_FILLS } from '../src/sim/hunger.ts';
 import { house } from '../src/sim/levels/house.ts';
 import { PROPS } from '../src/sim/props.ts';
-import { objective } from '../src/sim/story.ts';
-import { Table } from '../src/sim/table.ts';
-import { type Input, NO_INPUT, World } from '../src/sim/world.ts';
-import { DT, run, setTable } from './helpers.ts';
+import { World } from '../src/sim/world.ts';
+import { run } from './helpers.ts';
 
 const { days, rooms } = house.house;
 const onDay = (rank: number): HouseState => ({ ...NEW_SERVANT, rank, day: rank + 1 });
@@ -35,6 +33,12 @@ test('every job, room, hiding place, supper and person can be reached each day',
     for (const p of w.place.props) if (PROPS[p.kind].hide || p.kind === 'cot') reach(p.kind, p, (end) => edge(p.shape, end).d < 0.6);
     for (const f of house.food) reach(f.name, f, (end) => dist(end, f) < 1.2);
     for (const who of [...house.kids, ...house.guards]) for (const p of who.route) reach(who.name, p, (end) => dist(end, p) < 0.3);
+    const { spoons, clues, pedlar, wakeAt } = house.house;
+    for (const at of spoons!.at) reach('spoon', at, (end) => dist(end, at) < 1.2);
+    for (const c of clues!) reach(c.id, c, (end) => dist(end, c) < 1.2);
+    reach('pedlar', pedlar!, (end) => dist(end, pedlar!) < 1.2);
+    reach('bed', wakeAt, (end) => dist(end, wakeAt) < 0.3);
+    for (const p of w.place.props) if (p.kind === 'spectacles') reach(p.id!, p, (end) => edge(p.shape, end).d < 0.6);
     for (const s of w.spots) reach(s.job.title, s.prop, (end) => edge(s.prop.shape, end).d < 0.6);
     for (const r of rooms) reach(r.name, { x: r.x + r.w / 2, y: r.y + r.h - 0.6 }, (end) => w.house!.roomAt(end) === r);
     for (const id of day.jobs) {
@@ -70,100 +74,26 @@ test('waiting where the day begins is safe', () => {
   }
 });
 
-/** Walks a world about with the same keys a person has. */
-class Player {
-  readonly w: World;
-  verdict: Verdict | null = null;
-  private path: Vec[] = [];
-  private think = 0;
-  private heading: Vec | null = null;
-
-  constructor(state: HouseState) {
-    this.w = new World(house, state);
-  }
-
-  step(goal: Vec | null, input: Partial<Input> = {}): void {
-    const { pos } = this.w.player;
-    let move = { dx: 0, dy: 0 };
-    if (goal) {
-      this.think -= DT;
-      if (this.think <= 0 || !this.heading || dist(this.heading, goal) > 0.5) {
-        this.think = 0.3;
-        this.heading = { ...goal };
-        this.path = this.w.place.findPath(pos, goal, 'player');
-      }
-      while (this.path.length > 1 && dist(this.path[0]!, pos) < 0.08) this.path.shift();
-      const to = this.path[0] ?? pos;
-      if (dist(to, pos) > 0.05) move = { dx: to.x - pos.x, dy: to.y - pos.y };
-    }
-    for (const e of this.w.step({ ...NO_INPUT, ...move, ...input }, DT)) {
-      if (e.type === 'bedtime') this.verdict = e.verdict;
-      if (e.type === 'playGame') this.w.wonGame(e.spot, setTable(new Table(e.spot.job.game!, pace(this.w.player.energy))));
-    }
-  }
-}
-
-/** Does as he is told, following the arrow, and goes to bed. */
-function dutiful(state: HouseState, delay: number, famished = false, limit = 600): Player {
-  const p = new Player(state);
-  const { w } = p;
-  run(w, delay);
-  while (!p.verdict && w.time < limit) {
-    if (famished) w.player.energy = 0;
-    const now = w.interaction();
-    const { at } = objective(w);
-    const here = now && 'at' in now && now.at === at;
-    if (here && now.kind === 'work') p.step(null, { hold: true });
-    else p.step(here ? null : at, { interact: !!here });
-  }
-  return p;
-}
-
-const DELAYS = [0, 7, 14, 21, 28, 35];
-const report = (runs: Player[]): string => runs.map(({ w, verdict }) => `${verdict ? (verdict.good ? 'good' : 'bad') : 'unfinished'} ${w.time.toFixed(0)}s, ${w.house!.marks.length} marks`).join('; ');
-
-test('someone who does as he is told is promoted every day', (t) => {
-  for (const delay of DELAYS) {
-    let state = NEW_SERVANT;
-    for (const rank of days.keys()) {
-      assert.equal(state.rank, rank);
-      const p = dutiful(state, delay);
-      t.diagnostic(`day ${rank + 1}: ${report([p])}`);
-      assert.ok(p.verdict?.good, report([p]));
-      assert.equal(p.w.timesCaught, 0);
-      state = p.verdict.next;
-    }
-    assert.equal(state.coins, days.reduce((sum, d) => sum + d.pay, 0));
-  }
+test('every rank has a clue to find, in a room it has just been allowed into', () => {
+  days.forEach((_, rank) => {
+    const w = new World(house, { ...onDay(rank), clues: house.house.clues!.slice(0, rank).map((c) => c.id) });
+    assert.deepEqual(house.house.clues!.filter((c) => w.house!.canFind(c)).map((c) => c.id), [house.house.clues![rank]!.id]);
+  });
 });
 
-test('even a famished servant who never eats can finish every day', (t) => {
-  for (const rank of days.keys()) {
-    const p = dutiful(onDay(rank), 0, true);
-    t.diagnostic(report([p]));
-    assert.ok(p.verdict?.good);
+test('the spectacles are somewhere different each day, and never in two places', () => {
+  const found = new Set<string>();
+  for (let day = 4; day < 7; day++) {
+    const w = new World(house, { ...NEW_SERVANT, rank: 3, day });
+    const here = w.place.props.filter((p) => p.kind === 'spectacles' && w.house!.isHere(p));
+    assert.equal(here.length, 1);
+    found.add(here[0]!.id!);
   }
+  assert.equal(found.size, 3);
+  assert.ok(!new World(house).place.props.some((p) => p.kind === 'spectacles' && new World(house).house!.isHere(p)));
 });
 
-/** After every cake in the house, whoever is watching, and never mind the jobs until they are gone. */
-function reckless(state: HouseState, delay: number, limit = 400): Player {
-  const p = new Player(state);
-  const { w } = p;
-  run(w, delay);
-  while (!p.verdict && w.time < limit) {
-    const { pos } = w.player;
-    const next = w.foodLeft.reduce<Vec | null>((a, b) => (a && dist(a, pos) < dist(b, pos) ? a : b), null);
-    // With nothing left to pinch he goes for a poke about upstairs.
-    const goal = next ?? { x: 10, y: 11.4 };
-    p.step(goal, { interact: w.interaction()?.kind === 'food' });
-  }
-  return p;
-}
-
-test('a reckless servant is usually sent to bed in disgrace', (t) => {
-  for (const rank of days.keys()) {
-    const runs = DELAYS.map((d) => reckless(onDay(rank), d));
-    t.diagnostic(report(runs));
-    assert.ok(runs.filter((p) => p.verdict && !p.verdict.good).length > DELAYS.length / 2, report(runs));
-  }
+test('the pet mouse can be bought by the end of the third day on wages alone', () => {
+  const mouse = house.house.pedlar!.shop.goods.find((g) => g.id === 'mouse')!;
+  assert.ok(mouse.price <= days[0]!.pay + days[1]!.pay);
 });

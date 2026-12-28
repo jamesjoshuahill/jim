@@ -6,7 +6,8 @@ export type PropKind =
   | 'loom' | 'sink' | 'wheel' | 'stain' | 'signpost' | 'sheet' | 'crate' | 'woodpile' | 'well' | 'cart' | 'tree' | 'lamp'
   | 'bell' | 'keyhook' | 'rug' | 'bucket'
   | 'stall' | 'carpet' | 'bootbox' | 'doorstep' | 'den' | 'organ'
-  | 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter';
+  | 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter'
+  | 'teatray' | 'doormat' | 'mirror' | 'spectacles';
 
 /** One object, standing anywhere. `x, y` is the middle of its footprint. */
 export interface PropDef {
@@ -90,6 +91,10 @@ export const PROPS: Readonly<Record<PropKind, PropInfo>> = {
   piano: box(1.9, 1.1, true),
   plant: round(0.3),
   fourposter: box(2, 2.3, false, 'Hide under the bed'),
+  teatray: box(0.95, 0.6),
+  doormat: flat(1.4, 0.5),
+  mirror: box(0.9, 0.3),
+  spectacles: flat(0.4, 0.2),
 };
 
 export function shapeOf(prop: PropDef): Shape {

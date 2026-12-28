@@ -1,9 +1,9 @@
 import { type Vec, angleDiff, dist, edge } from './geometry.ts';
 import { FOOD_FILLS, pace } from './hunger.ts';
-import type { Cone, GuardDef, JobDef, KidDef, LevelDef, Waypoint } from './level.ts';
+import type { Cone, GuardDef, JobDef, KidDef, LevelDef, SmallGame, Waypoint } from './level.ts';
 import { Place, type Prop, type Walker, followPath, turnTo, turnTowards } from './place.ts';
 import { PROPS } from './props.ts';
-import { House, type HouseAction, type HouseEvent, NEW_SERVANT, type HouseState, type Scolding } from './house.ts';
+import { House, type HouseAction, type HouseEvent, NEW_SERVANT, type HouseState, SLIPPERS, type Scolding } from './house.ts';
 import { type Folk, Street, type StreetAction, type StreetEvent } from './street.ts';
 
 /** Every number worth tuning. Distances are in tiles, times in seconds. */
@@ -25,6 +25,8 @@ export const TUNING = {
   calmPerSecond: 0.5,
   runNoise: 3.6,
   runNoiseEvery: 0.35,
+  /** In soft slippers noise carries this fraction as far. */
+  slippers: 0.5,
   raspberryNoise: 7,
   raspberryCooldown: 1.5,
   throwDistance: 5,
@@ -119,8 +121,8 @@ export interface Guard extends Walker {
   target: Vec | null;
 }
 
-/** `telling` means running to fetch a grown-up; `bribed` means busy eating. */
-export type KidMode = 'idle' | 'telling' | 'bribed';
+/** `telling` means running to fetch a grown-up; `bribed` means busy eating; `sneaking` means off to spoil something. */
+export type KidMode = 'idle' | 'telling' | 'bribed' | 'sneaking';
 
 export interface Kid extends Walker {
   readonly def: KidDef;
@@ -157,6 +159,8 @@ export interface JobSpot {
   readonly prop: Prop;
   progress: number;
   done: boolean;
+  /** It was finished once, until the rival got at it. */
+  again: boolean;
 }
 
 /** What being caught thieving in the streets cost. Earned coins are never touched. */
@@ -254,7 +258,7 @@ export class World {
   private nextFoodId = 1;
   private punishedInside = false;
   /** A small game that has just been won. */
-  private gameWon: JobSpot | null = null;
+  private gameWon: { spot: JobSpot; seconds: number } | null = null;
 
   /** `service` is how far Oliver has got at the house, for a level in service. */
   constructor(level: LevelDef, service: HouseState = NEW_SERVANT) {
@@ -276,7 +280,7 @@ export class World {
     if (this.house) this.player.pos = { ...this.house.startsAt };
     this.jobs = level.jobs.filter((job) => !this.house || this.house.today.jobs.includes(job.id));
     this.spots = this.jobs.flatMap((job) =>
-      this.place.props.filter((p) => p.kind === job.at && (!this.house || this.house.hasWorkAt(job, p))).map((prop) => ({ job, prop, progress: 0, done: false })));
+      this.place.props.filter((p) => p.kind === job.at && (!this.house || this.house.hasWorkAt(job, p))).map((prop) => ({ job, prop, progress: 0, done: false, again: false })));
     this.guards = level.guards.map((def) => ({
       def,
       pos: { x: 0, y: 0 },
@@ -328,8 +332,11 @@ export class World {
     this.raspberryCooldown = Math.max(0, this.raspberryCooldown - dt);
 
     if (this.gameWon) {
-      const spot = this.gameWon;
+      const { spot, seconds } = this.gameWon;
+      const { game } = spot.job;
       this.gameWon = null;
+      if (game?.kind === 'tray') this.player.pos = { ...game.to };
+      this.house?.spent(spot.job, seconds);
       this.finishSpot(spot);
     }
     if (input.interact) this.interact();
@@ -347,6 +354,7 @@ export class World {
     for (const kid of this.kids) this.updateKid(kid, dt);
     this.street?.update(input, dt);
     this.house?.update(dt);
+    if (this.wentToBed()) return this.events;
     for (const guard of this.guards) {
       this.updateGuard(guard, dt);
       if (this.isCaughtBy(guard)) {
@@ -371,8 +379,19 @@ export class World {
 
   /** Back from a small game, which ran on its own clock. The house carries on at its next step. */
   wonGame(spot: JobSpot, seconds: number): void {
-    this.gameWon = spot;
+    this.gameWon = { spot, seconds };
     this.time += seconds;
+  }
+
+  /** What has to be played to do this job. Something the rival spoilt is only a small part of it. */
+  gameAt({ job: { game }, again }: JobSpot): SmallGame | null {
+    if (game?.kind === 'table' && again) return { ...game, table: { ...game.table, places: 1 } };
+    return game ?? null;
+  }
+
+  /** How far running can be heard. */
+  get footfall(): number {
+    return TUNING.runNoise * (this.house?.belongings.includes(SLIPPERS) ? TUNING.slippers : 1);
   }
 
   /** Whether the staff would object to Oliver as he is. In service that depends on the room, elsewhere on looking busy. */
@@ -407,15 +426,15 @@ export class World {
     }
     for (const spot of this.spots) {
       const { job, prop } = spot;
-      if (spot.done || (this.street && this.street.active?.id !== job.id)) continue;
+      if (spot.done || (this.street && this.street.active?.id !== job.id) || this.house?.ready(job) === false) continue;
       const { fetch } = job;
       if (!fetch || this.player.carrying === fetch.what) {
         const score = PROPS[prop.kind].solid ? edge(prop.shape, pos).d / touch : dist(pos, prop) / 1.1;
-        // In the street whoever gave you the job is often standing beside it, but the job is what you came for.
-        if (score < 1) offer(this.street ? score / 3 : score, { kind: job.game ? 'game' : 'work', spot, at: prop });
+        // In the street and in service somebody is often standing beside it, but the job is what you came for.
+        if (score < 1) offer(this.street || this.house ? score / 3 : score, { kind: job.game ? 'game' : 'work', spot, at: prop });
       }
       if (fetch && !this.player.carrying) {
-        for (const p of this.place.props) if (p.kind === fetch.from) offer(edge(p.shape, pos).d / touch, { kind: 'fetch', job, at: p });
+        for (const p of this.place.props) if (p.kind === fetch.from && this.house?.isHere(p) !== false) offer(edge(p.shape, pos).d / touch, { kind: 'fetch', job, at: p });
       }
     }
     for (const kid of this.kids) {
@@ -441,7 +460,7 @@ export class World {
     // On the streets nobody minds a child, except a constable who is after a thief.
     if (this.street && guard.wary <= 0 && guard.mode !== 'chase') return false;
     // A servant is minded only where he should not be, and there no chore is an excuse.
-    if (this.house?.allowed && guard.mode !== 'chase') return false;
+    if (this.house?.allowed && guard.mode !== 'chase' && !this.house.isHunting(guard)) return false;
     // A child hard at work is just what grown-ups like to see.
     if (this.safe && !this.house && (guard.def.staff || this.street) && guard.mode !== 'chase') return false;
     const { pos } = this.player;
@@ -526,6 +545,9 @@ export class World {
         this.events.push(this.guards.some((g) => g.mode === 'chase') ? { type: 'notNow' } : { type: 'playGame', spot: action.spot });
         break;
       case 'sleep':
+      case 'spoon':
+      case 'clue':
+      case 'shop':
         this.house?.act(action);
         break;
       default:
@@ -656,7 +678,7 @@ export class World {
       this.stepNoise -= dt;
       if (this.stepNoise <= 0) {
         this.stepNoise = TUNING.runNoiseEvery;
-        this.makeNoise(player.pos, TUNING.runNoise, true);
+        this.makeNoise(player.pos, this.footfall, true);
       }
     }
   }
@@ -936,6 +958,7 @@ export class World {
   }
 
   private updateBully(kid: Kid, cone: Cone, dt: number): void {
+    if (this.house?.updateRival(kid, dt)) return;
     if (kid.mode === 'bribed') {
       kid.timer -= dt;
       if (kid.timer <= 0) this.goBackToLoafing(kid);
@@ -989,7 +1012,7 @@ export class World {
     this.events.push({ type: 'sneers', kid, line: sneers[kid.linesSaid++ % sneers.length]! });
   }
 
-  private goBackToLoafing(kid: Kid): void {
+  goBackToLoafing(kid: Kid): void {
     kid.mode = 'idle';
     kid.timer = 0;
     kid.sawAt = null;
@@ -1003,6 +1026,7 @@ export class World {
     const stop = route[kid.routeIndex]!;
     if (stop.face !== undefined && (route.length > 1 || !('rest' in kid) || kid.rest === 0)) turnTo(kid, stop.face, dt);
     if (route.length < 2) return;
+    if ('waitsFor' in kid.def && kid.routeIndex === 0 && this.spots.some((s) => s.job.id === (kid as Kid).def.waitsFor && !s.done)) return;
     kid.timer += dt;
     if (kid.timer < (stop.wait ?? 0)) return;
     kid.timer = 0;

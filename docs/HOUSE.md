@@ -1,6 +1,6 @@
 # Level 3: Larkspur House
 
-**Stage 1 is built:** days 1 and 2, promotion and demotion. Stages 2 and 3 are still the plan. How the built part works is in [DESIGN.md](DESIGN.md), under Phase 3.
+**Stages 1 and 2 are built:** all four days, the wages and the clues. Stage 3, the finale, is still the plan. How the built part works is in [DESIGN.md](DESIGN.md), under Phase 3.
 
 ## Context
 
@@ -31,7 +31,7 @@ The names, numbers and details from here on are the agent's choices, not the use
 | 1 Milk boy | 2 | Carry in the milk, scrub the scullery, polish the boots | Yard, kitchen, scullery, servants' hall, attic |
 | 2 Hall boy | 3 | Carry coal and light the fires, polish the brass, **set the table** | Front hall, dining room |
 | 3 Footman | 5 | **Tea tray** (timed), answer the front door (timed), set the table for more guests | Drawing room, library |
-| 4 Gentleman's helper | 8 | **Dress the gentleman**, tea in the study (timed), find his lost spectacles | Bedroom, study |
+| 4 Gentleman's helper | 8 | **Dress the gentleman**, tea in the study (timed), find his lost spectacles, wind the clocks | Bedroom, study |
 
 - **Good day:** every job done and fewer than three black marks. The third mark sends you straight to bed. The butler warns you before you go to bed with jobs undone. A milk boy cannot go lower. Wages already earned and belongings are always kept.
 - **Black marks** come from being caught in a forbidden room, being caught pinching, or being late with a timed job (one mark at most per job). They are cleared each morning and always on screen.
@@ -55,8 +55,6 @@ Work on a new branch, `house-level`, not `main`. Three stages, each playable.
 
 ### Stage 1: the house, days 1 and 2, promotion (built)
 
-Left for stage 2, because nothing uses them yet: timed bells, clues and goods for sale in the level data, silver spoons, the cook selling food and the pedlar. So wages have nothing to buy yet. `belongings` and `clues` are already in the saved state. A new day needs an entry in `days` in `src/sim/levels/house.ts`; until then, whoever is promoted past the last built day works that day again.
-
 1. **Progress.** Extend `src/save.ts` with the house's saved state: rank, coins, belongings, clues, and times pinched. Save at bedtime, and keep working if storage is blocked. Each day is a fresh `World`, built from the level and that state.
 2. **Level data.** Add an optional `house` part to `LevelDef` in `src/sim/level.ts`: a list of days (jobs, rooms allowed, pay, timed bells), rooms as rectangles, things to pinch, clues, and goods for sale.
 3. **Rules** in a new `src/sim/house.ts`, owned by `World` in the way `Street` is. Only small hooks go in `src/sim/world.ts`: `sees()`, `cryThief()`, `interaction()`, `looksBusy()`, `catchPlayer()`, `respawn()` and the win check.
@@ -67,7 +65,9 @@ Left for stage 2, because nothing uses them yet: timed bells, clues and goods fo
 7. **Art, all in code:** the house's people in `people.ts`, furniture in `props.ts`, items in `items.ts`, carpet and stairs in `ground.ts`, an entry in `scenery.ts`, and a grander indoor tune in `music.ts`.
 8. **Title and HUD:** a third level (the title's buttons are 400 apart and need closing up), black marks, coins and the job list. Finishing the streets opens the house and leads straight on.
 
-### Stage 2: days 3 and 4, and the wages
+### Stage 2: days 3 and 4, and the wages (built)
+
+What changed from the plan: day 4 has an extra job, winding the clocks, because Sneed had nothing there he could spoil. The tray game starts at the kitchen and leaves Oliver upstairs. For stage 3, `HouseState.clues` says which clues were found, `belongings` includes `mouse` if he has her, and `Verdict.finished` is true after a good day at the top rank: that is where the fireside talk goes. The gentleman is a `KidDef` with no name yet.
 
 9. Bells and timed jobs, `src/sim/tray.ts` with `TrayScene`, and `src/sim/wardrobe.ts` with `WardrobeScene`.
 10. Sneed's spoiling, the spoons, the pedlar, and the attic filling up with what you buy.

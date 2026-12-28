@@ -76,6 +76,7 @@ export const sound = {
     { freq: 262, to: 200, at: 0.84, length: 0.8, type: 'sawtooth', volume: 0.07 }),
   coin: () => play({ freq: 1319, length: 0.07, type: 'square', volume: 0.05 }, { freq: 1760, at: 0.07, length: 0.22, type: 'square', volume: 0.05 }),
   woof: () => play({ freq: 420, to: 210, length: 0.09, type: 'sawtooth', volume: 0.09 }, { freq: 460, to: 220, at: 0.17, length: 0.1, type: 'sawtooth', volume: 0.09 }),
+  miaow: () => play({ freq: 520, to: 880, length: 0.16, type: 'sawtooth', volume: 0.035 }, { freq: 880, to: 430, at: 0.16, length: 0.34, type: 'sawtooth', volume: 0.035 }),
   clink: () => play({ freq: 2100, length: 0.16, type: 'sine', volume: 0.07 }, { freq: 3150, at: 0.02, length: 0.22, type: 'sine', volume: 0.04 }),
   wobble: () => play(...[0, 0.1, 0.19, 0.27, 0.34].map((at, i): Note => ({ freq: i % 2 ? 620 : 780, to: i % 2 ? 560 : 700, at, length: 0.08, type: 'triangle', volume: 0.08 }))),
   scratch: () => play({ freq: 1900, to: 1300, length: 0.05, type: 'sawtooth', volume: 0.012 }, { freq: 1500, to: 2000, at: 0.06, length: 0.05, type: 'sawtooth', volume: 0.012 }),

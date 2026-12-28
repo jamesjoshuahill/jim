@@ -86,7 +86,7 @@ test('a room above his rank is another matter', () => {
   assert.ok(types(events).includes('trespass'));
   const caught = events.find((e) => e.type === 'caught');
   assert.ok(caught?.type === 'caught');
-  assert.deepEqual(caught.scolding, { mark: { why: 'trespassing', where: 'their room', by: 'Test Guard' }, marks: 1, lost: [], toBed: false });
+  assert.deepEqual(caught.scolding, { mark: { why: 'trespassing', where: 'their room', by: 'Test Guard' }, marks: 1, lost: [], kept: null, toBed: false });
   assert.deepEqual(w.player.pos, def.sentTo);
 });
 
@@ -236,7 +236,7 @@ test('the rival tells only the butler, and only about rooms that are not allowed
 test('a small game is played instead of holding Space, and finishes the job when it is won', () => {
   const l = larder();
   const [scrub] = l.jobs;
-  const w = new World({ ...l, jobs: [{ ...scrub!, game: { places: 1, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } } }] });
+  const w = new World({ ...l, jobs: [{ ...scrub!, game: { kind: 'table', table: { places: 1, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } } } }] });
   w.player.pos = { x: 5, y: 2.9 };
   const events = run(w, 2, { interact: true, hold: true });
   assert.deepEqual(types(events), ['playGame']);
@@ -256,7 +256,7 @@ test('the goal is the next job, then bed', () => {
 test('the butler has something to say about every kind of day', () => {
   for (const move of ['up', 'down', 'same'] as const) for (const good of [true, false]) for (const marks of [0, 3]) {
     const mark = { why: 'pinching', where: null, by: 'Someone' } as const;
-    assert.ok(verdictWords({ good, move, marks: Array.from({ length: marks }, () => mark), jobs: [], pay: 0, from: 'A', to: 'B', finished: false, next: NEW_SERVANT }));
+    assert.ok(verdictWords({ good, move, marks: Array.from({ length: marks }, () => mark), jobs: [], pay: 0, from: 'A', to: 'B', finished: false, musing: null, next: NEW_SERVANT }));
   }
 });
 

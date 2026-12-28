@@ -1,7 +1,11 @@
 import { type Chimney, type ChimneyInput, FLUE } from '../src/sim/chimney.ts';
 import { dist } from '../src/sim/geometry.ts';
 import type { GuardDef, KidDef, LevelDef } from '../src/sim/level.ts';
-import type { Table } from '../src/sim/table.ts';
+import { Table } from '../src/sim/table.ts';
+import { type SmallGame } from '../src/sim/level.ts';
+import { pace } from '../src/sim/hunger.ts';
+import { Tray } from '../src/sim/tray.ts';
+import { Wardrobe, suits } from '../src/sim/wardrobe.ts';
 import { type GameEvent, type Input, NO_INPUT, World } from '../src/sim/world.ts';
 
 export const DT = 1 / 60;
@@ -66,6 +70,42 @@ export function setTable(t: Table, limit = 300): number {
     t.step(there ? { dx: 0, dy: 0, drop: true } : { dx: at.x - hand.x, dy: at.y - hand.y, drop: false }, DT);
   }
   return t.time;
+}
+
+/** Carries the tea as a person might: a fifth of a second behind what the tray is doing, and not leaning until it matters. */
+export function carryTea(t: Tray, limit = 300): number {
+  const seen: number[] = [];
+  let lean = 0;
+  while (!t.done && t.time < limit) {
+    seen.push(t.tilt);
+    const now = seen.at(-13) ?? 0;
+    const going = now - (seen.at(-19) ?? 0);
+    const ahead = now + going * 4;
+    if (Math.abs(ahead) > 0.16) lean = -Math.sign(ahead);
+    else lean = 0;
+    t.step({ lean, steady: false }, DT);
+  }
+  return t.time;
+}
+
+/** Dresses the gentleman from his hint, with a moment to think before every key. */
+export function dress(w: Wardrobe, think = 0.8): number {
+  const press = (along: 0 | 1, offer: boolean): void => {
+    for (let t = 0; t < think; t += DT) w.step({ along: 0, rack: 0, offer: false }, DT);
+    w.step({ along, rack: 0, offer }, DT);
+  };
+  for (let i = 0; i < 100 && !w.done; i++) {
+    if (suits(w.holding, w.wish)) press(0, true);
+    else press(1, false);
+  }
+  return w.time;
+}
+
+/** Plays whichever small game it is, and returns the seconds it took. */
+export function playGame(game: SmallGame, energy: number): number {
+  if (game.kind === 'table') return setTable(new Table(game.table, pace(energy)));
+  if (game.kind === 'tray') return carryTea(new Tray(game.tray, pace(energy)));
+  return dress(new Wardrobe(game.wishes[0]!));
 }
 
 /** Somebody who can sweep a chimney: brushes the lowest patch left, going round the ledges. */

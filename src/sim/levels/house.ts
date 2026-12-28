@@ -1,5 +1,6 @@
-import type { GuardDef, HouseDef, JobDef, KidDef, LevelDef } from '../level.ts';
+import type { GuardDef, HouseDef, JobDef, KidDef, LevelDef, ShopDef } from '../level.ts';
 import type { PropDef } from '../props.ts';
+import type { TableDef } from '../table.ts';
 
 const RIGHT = 0;
 const DOWN = Math.PI / 2;
@@ -65,6 +66,7 @@ const props: PropDef[] = [
   { kind: 'cupboard', x: 28.9, y: 1.4 },
   { kind: 'rug', x: 25.6, y: 5.2, w: 3, h: 1.6 },
   { kind: 'plant', x: 22.6, y: 6.4 },
+  { kind: 'mirror', x: 28.7, y: 6.4, angle: -0.04 },
 
   // Study
   { kind: 'shelf', x: 32.1, y: 1.35 },
@@ -87,6 +89,7 @@ const props: PropDef[] = [
   { kind: 'sofa', x: 3, y: 12.4, angle: -0.03 },
   { kind: 'table', x: 12.7, y: 12.7, w: 1.6, h: 0.75, angle: 0.04 },
   { kind: 'plant', x: 1.6, y: 9.8 },
+  { kind: 'spectacles', id: 'library', x: 10.9, y: 11.7, angle: 0.4 },
 
   // Drawing room
   { kind: 'curtain', x: 24.4, y: 8.25 },
@@ -98,6 +101,7 @@ const props: PropDef[] = [
   { kind: 'table', x: 26, y: 12.7, w: 1.5, h: 0.75, angle: -0.05 },
   { kind: 'plant', x: 22.6, y: 8.6 },
   { kind: 'plant', x: 38.3, y: 8.7 },
+  { kind: 'spectacles', id: 'piano', x: 34.6, y: 12.9, angle: -0.3 },
 
   // Dining room
   { kind: 'dresser', x: 3, y: 15.35, w: 2.2 },
@@ -107,8 +111,10 @@ const props: PropDef[] = [
   { kind: 'banquet', x: 8.5, y: 17.9 },
   { kind: 'table', x: 2.2, y: 20.3, w: 1.6, h: 0.75 },
   { kind: 'plant', x: 16.3, y: 20.4 },
+  { kind: 'spectacles', id: 'dinner', x: 12.6, y: 19.9, angle: 0.2 },
 
   // Front hall
+  { kind: 'doormat', x: 30.6, y: 15.4 },
   { kind: 'brass', x: 22.7, y: 15.6 },
   { kind: 'fireplace', x: 25.4, y: 15.3 },
   { kind: 'clock', x: 27.8, y: 15.3 },
@@ -128,6 +134,7 @@ const props: PropDef[] = [
   { kind: 'table', x: 11.4, y: 26.6, w: 2.2, h: 0.8, angle: -0.04 },
   { kind: 'sacks', x: 1.7, y: 27.2 },
   { kind: 'barrel', x: 14.7, y: 27.3 },
+  { kind: 'teatray', x: 14.9, y: 22.7 },
 
   // Servants' hall
   { kind: 'fireplace', x: 23.4, y: 22.3 },
@@ -288,7 +295,28 @@ const kids: KidDef[] = [
     ],
     sneers: ['Mind the paint, small person.', 'Is that a servant or a smudge?', 'Do drop it. I should so enjoy that.', 'I never carry things. I have a face for not carrying things.'],
   },
+  {
+    // Nobody has told Oliver his name.
+    id: 'gentleman',
+    name: 'the gentleman',
+    look: 'gentleman',
+    route: [
+      { x: 27.2, y: 5.6, wait: 20, face: DOWN },
+      { x: 34.4, y: 5.4, wait: 30, face: UP },
+      { x: 37.4, y: 3.6, wait: 12, face: RIGHT },
+    ],
+    waitsFor: 'dress',
+    role: { friend: true, favour: { kind: 'tip' } },
+    lines: [
+      'Hm? Ah. You are the one from Grimstone Road. No, no. Nobody told me.',
+      'Do they feed you enough? They must feed you enough. I shall ask twice.',
+      'I sleep badly. I always think that somebody is about to ring a bell.',
+      'You hold your spoon in your fist. So did somebody I used to know.',
+    ],
+  },
 ];
+
+const AS_IT_SHOULD_BE: TableDef['drawing'] = { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' };
 
 const jobs: JobDef[] = [
   {
@@ -296,18 +324,97 @@ const jobs: JobDef[] = [
     fetch: { from: 'churn', what: 'jug of milk', hint: 'This goes in a crock in the kitchen.' },
     afterwards: { guard: 'cook', lines: ['In the crock, not on the floor. Good.', 'That is the milk done. Now eyes off my cakes!'] },
   },
-  { id: 'scullery', title: 'Scrub the scullery', verb: 'scrub the floor', at: 'stain', seconds: 3.5, pose: 'scrub' },
-  { id: 'boots', title: 'Polish the boots', verb: 'polish the boots', at: 'bootbox', seconds: 5, pose: 'wash' },
+  { id: 'scullery', title: 'Scrub the scullery', verb: 'scrub the floor', at: 'stain', seconds: 3.5, pose: 'scrub', spoilt: 'Footprints on my clean floor! Large, pointy ones. Sneed!' },
+  { id: 'boots', title: 'Polish the boots', verb: 'polish the boots', at: 'bootbox', seconds: 5, pose: 'wash', spoilt: 'Somebody has put jam on the boots! Sneed!' },
   {
     id: 'fires', title: 'Light the fires', verb: 'light the fire', at: 'fireplace', seconds: 3.5, pose: 'mend',
     fetch: { from: 'coalheap', what: 'scuttle of coal', hint: 'This goes in a cold fireplace. Mind the carpet!' },
+    spoilt: 'One of my fires has gone out. Fires do not blow themselves out, Sneed!',
   },
-  { id: 'brass', title: 'Polish the brass', verb: 'polish the brass', at: 'brass', seconds: 4, pose: 'wash' },
+  { id: 'brass', title: 'Polish the brass', verb: 'polish the brass', at: 'brass', seconds: 4, pose: 'wash', spoilt: 'Fingermarks, all over my shiny brass! Sneed!' },
   {
     id: 'table', title: 'Set the table', verb: 'set the table', at: 'banquet', seconds: 1, pose: 'wash',
-    game: { places: 2, drawing: { fork: 'left', knife: 'farRight', spoon: 'right', glass: 'corner' } },
+    game: { kind: 'table', table: { places: 2, drawing: AS_IT_SHOULD_BE } }, spoilt: 'Somebody has muddled a place at the table! Sneed!',
+  },
+  {
+    id: 'guests', title: 'Set the table for four', verb: 'set the table', at: 'banquet', seconds: 1, pose: 'wash',
+    game: { kind: 'table', table: { places: 4, drawing: AS_IT_SHOULD_BE } }, spoilt: 'Somebody has muddled a place at the table! Sneed!',
+  },
+  { id: 'door', title: 'Answer the front door', verb: 'open the door', at: 'doormat', seconds: 1.5, pose: 'wash', done: 'A man selling doorbells. He said he was only testing it.' },
+  {
+    id: 'tea', title: 'Tea in the drawing room', verb: 'carry up the tea', at: 'teatray', seconds: 1, pose: 'wash', done: 'Tea is served! Most of it.',
+    game: {
+      kind: 'tray', to: { x: 24.6, y: 11.6 },
+      tray: {
+        way: [{ kind: 'passage', length: 9 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 7 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }],
+        hazards: [{ kind: 'rug', at: 6, push: 1 }, { kind: 'cat', at: 19, push: -1 }, { kind: 'rug', at: 34, push: -1 }],
+      },
+    },
+  },
+  {
+    id: 'dress', title: 'Dress the gentleman', verb: 'help him dress', at: 'mirror', seconds: 1, pose: 'wash', done: 'He looks splendid. He looks almost cheerful.',
+    game: {
+      kind: 'wardrobe',
+      wishes: [
+        { hint: 'Something for rain. But not gloomy. I am gloomy enough by myself.', wants: ['rain'], not: ['gloomy'] },
+        { hint: 'I must call on a duchess. Something smart. But her house is an icebox, so do keep me warm.', wants: ['smart', 'warm'], not: [] },
+        { hint: 'A quiet walk in the sunshine. Quiet, mind. I do not wish to be noticed.', wants: ['sun'], not: ['noisy'] },
+      ],
+    },
+  },
+  {
+    id: 'studytea', title: 'Tea in the study', verb: 'carry up the tea', at: 'teatray', seconds: 1, pose: 'wash', done: 'He said thank you! To me!',
+    game: {
+      kind: 'tray', to: { x: 33.2, y: 5 },
+      tray: {
+        way: [{ kind: 'passage', length: 8 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }],
+        hazards: [{ kind: 'cat', at: 4, push: 1 }, { kind: 'rug', at: 19, push: -1 }, { kind: 'cat', at: 30, push: -1 }, { kind: 'rug', at: 44, push: 1 }],
+      },
+    },
+  },
+  { id: 'clocks', title: 'Wind the clocks', verb: 'wind the clock', at: 'clock', seconds: 3.5, pose: 'wash', spoilt: 'This clock says midnight. It is not midnight. Sneed!' },
+  {
+    id: 'spectacles', title: 'Find his spectacles', verb: 'put them on his desk', at: 'desk', seconds: 1.5, pose: 'wash', done: 'He says he can see me now. He looked for quite a long time.',
+    fetch: {
+      from: 'spectacles', what: 'spectacles', hint: 'Found them! These go on the desk in the study.',
+      lost: {
+        library: 'His spectacles: he was reading by the library fire',
+        piano: 'His spectacles: he was playing the piano, badly',
+        dinner: 'His spectacles: he laughed at his own joke at dinner',
+      },
+    },
   },
 ];
+
+const pedlar: ShopDef = {
+  id: 'pedlar',
+  name: 'Peg Tuppence, pedlar',
+  hello: 'Ribbons, buttons, and one mouse, slightly used. What will it be, my duck?',
+  sold: 'A bargain! For me, I mean.',
+  poor: 'Come back when your sock is heavier, my duck.',
+  spoons: { price: 3, thanks: 'A spoon? What spoon? I never saw a spoon.' },
+  goods: [
+    { id: 'mouse', name: 'A pet mouse', price: 5, note: 'Her name is Duchess. She lives in the attic, with you.', place: { x: 3.5, y: 4.3 } },
+    { id: 'slippers', name: 'Soft slippers', price: 3, note: 'Running makes half the noise.' },
+    { id: 'pocket', name: 'Deep apron pocket', price: 4, note: 'Hides one pinched thing if you are caught.' },
+    { id: 'blanket', name: 'A warm blanket', price: 2, note: 'For your bed. Hardly any holes.', place: { x: 2.1, y: 2.75 } },
+    { id: 'candle', name: 'A fat candle', price: 1, note: 'For the attic. Keeps off the dark.', place: { x: 3.2, y: 1.45 } },
+    { id: 'picture', name: 'A picture of a ship', price: 3, note: 'For the attic wall. It might be a cow.', place: { x: 4.1, y: 0.6 } },
+  ],
+};
+
+const cook: ShopDef = {
+  id: 'cook',
+  name: 'Mrs Suet, cook',
+  hello: 'Paying, are you? Well! There is a first time for everything.',
+  sold: 'Eat it slowly. No, slower than that.',
+  poor: 'No coins, no crumbs.',
+  goods: [
+    { id: 'currant bun', name: 'Currant bun', price: 1, note: 'Small, but honest.', food: true },
+    { id: 'pork pie', name: 'Pork pie', price: 2, note: 'Fills a very large hole.', food: true },
+    { id: 'plum pudding', name: 'Plum pudding', price: 3, note: 'You will need to sit down.', food: true },
+  ],
+};
 
 const BELOW_STAIRS = ['attic', 'kitchen', 'servants', 'scullery', 'yard'];
 
@@ -316,6 +423,19 @@ const service: HouseDef = {
   days: [
     { jobs: ['milk', 'scullery', 'boots'], rooms: BELOW_STAIRS, pay: 2, hello: 'Larkspur House! Wipe your boots, Oliver.' },
     { jobs: ['fires', 'brass', 'table'], rooms: [...BELOW_STAIRS, 'dining', 'hall'], pay: 3, hello: 'Hall boy! I am allowed in the hall. It is in the name.' },
+    {
+      jobs: ['guests', 'tea', 'door'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library'], pay: 5,
+      hello: 'Footman! When a bell rings, I run. But not so that anybody notices.',
+      bells: [
+        { job: 'tea', at: 25, limit: 100, ring: 'The drawing room bell! They want their tea, and they want it hot. The tray is in the kitchen.' },
+        { job: 'door', at: 80, limit: 45, ring: 'The front door bell! I had better answer it.' },
+      ],
+    },
+    {
+      jobs: ['dress', 'studytea', 'spectacles', 'clocks'], rooms: [...BELOW_STAIRS, 'dining', 'hall', 'drawing', 'library', 'bedroom', 'study'], pay: 8,
+      hello: 'Gentleman’s helper! I can go anywhere. Even the study.',
+      bells: [{ job: 'studytea', at: 60, limit: 115, ring: 'The study bell! He wants his tea. The tray is in the kitchen.' }],
+    },
   ],
   rooms: [
     { id: 'attic', name: 'the attic', x: 1, y: 1, w: 16, h: 6 },
@@ -332,6 +452,32 @@ const service: HouseDef = {
   ],
   wakeAt: { x: 3.4, y: 2.6 },
   sentTo: { x: 22.5, y: 27 },
+  spoons: { counter: 'butler', at: [{ x: 2.4, y: 15.45 }, { x: 3.6, y: 15.45 }, { x: 26.5, y: 12.7 }] },
+  clues: [
+    {
+      id: 'spoon', x: 9.2, y: 22.4, look: 'Look in the drawer',
+      words: 'One tin spoon, all bent. It says “Grimstone Workhouse”. What is that doing here?',
+      musing: 'A workhouse spoon, in a house full of silver ones. Somebody kept it.',
+    },
+    {
+      id: 'blanket', x: 34, y: 15.5, look: 'Look under the bench',
+      words: 'A scratchy grey blanket, with a number sewn on: 27. We all had numbers.',
+      musing: 'Number 27. Mine was 112. Whose was 27?',
+    },
+    {
+      id: 'drawing', x: 4, y: 8.5, look: 'Look inside the thin book',
+      words: 'A drawing of a gate. I know that gate. That is Grimstone’s gate, from the inside!',
+      musing: 'Nobody draws that gate from the inside unless they have been inside.',
+    },
+    {
+      id: 'portrait', x: 38.5, y: 3.2, look: 'Look at the picture facing the wall',
+      words: 'A small boy in a big cap. Somebody has stuck paper over the name.',
+      musing: 'The boy in the picture had the master’s eyebrows. Only smaller.',
+    },
+  ],
+  rival: { kid: 'sneed', after: 12, sets: 'Nothing to see here. I am merely tiptoeing.', foiled: 'I was only looking at it! With my hands!' },
+  pedlar: { x: 25, y: 30.6, cry: 'Pretty things! Useful things! Things!', shop: pedlar },
+  cook: { guard: 'cook', shop: cook },
 };
 
 /** Larkspur House. In service the jobs pay in coins, at bedtime. */

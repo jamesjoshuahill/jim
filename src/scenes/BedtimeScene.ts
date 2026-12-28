@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { paintAttic, paintBook } from '../art/bedtime.ts';
+import { ITEMS } from '../art/items.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { setMood } from '../music.ts';
 import type { Verdict } from '../sim/house.ts';
@@ -9,6 +10,13 @@ import { draw } from './pictures.ts';
 import { GOLD, DARK, VIEW, fitCamera, label } from './ui.ts';
 
 const BOOK = { x: 660, y: 84, width: 580, height: 640 } as const;
+/** Where each thing goes in the picture, and how big. */
+const IN_THE_ATTIC: Readonly<Record<string, { x: number; y: number; size: number }>> = {
+  picture: { x: 556, y: 330, size: 3 },
+  blanket: { x: 408, y: 566, size: 2.7 },
+  candle: { x: 594, y: 558, size: 1.7 },
+  mouse: { x: 296, y: 556, size: 1.7 },
+};
 const INK = '#3a2a22';
 const RED = '#96302a';
 
@@ -35,7 +43,7 @@ export class BedtimeScene extends Phaser.Scene {
   create(): void {
     const { width, height } = VIEW;
     const { verdict } = this.start;
-    const { next, marks, jobs, good, pay, from, to, move, finished } = verdict;
+    const { next, marks, jobs, good, pay, from, to, move, finished, musing } = verdict;
     if (!this.textures.exists('attic')) {
       draw(this, 'attic', width, height, DETAIL, (c) => paintAttic(c, width, height));
       draw(this, 'book', BOOK.width, BOOK.height, DETAIL, (c) => paintBook(c, BOOK.width, BOOK.height));
@@ -45,8 +53,9 @@ export class BedtimeScene extends Phaser.Scene {
     this.add.image(0, 0, 'attic').setOrigin(0).setScale(1 / DETAIL);
     const glow = this.add.image(562, 540, 'glow').setScale(2.6).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: glow, alpha: 0.45, scale: 2.45, duration: 310, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.showBelongings(next.belongings);
     label(this, 330, 46, 'Bedtime', 50, { color: GOLD, fontStyle: 'bold italic', stroke: DARK, strokeThickness: 8 }).setOrigin(0.5);
-    label(this, 570, 742, WHISPERS[(next.day - 2) % WHISPERS.length]!, 18, { fontStyle: 'italic', wordWrap: { width: 480 }, align: 'center', stroke: DARK, strokeThickness: 5 }).setOrigin(1, 1);
+    label(this, 570, 742, musing ?? WHISPERS[(next.day - 2) % WHISPERS.length]!, 18, { fontStyle: 'italic', wordWrap: { width: 480 }, align: 'center', stroke: DARK, strokeThickness: 5 }).setOrigin(1, 1);
 
     // The book is written in a line at a time.
     const { x, y } = BOOK;
@@ -74,7 +83,7 @@ export class BedtimeScene extends Phaser.Scene {
     const after = 350 + lines.length * 210;
     this.time.delayedCall(after, () => (good ? sound.win() : sound.caught()));
     const foot = label(this, VIEW.width / 2, height - 16, finished
-      ? `${to} is as far as this story goes for now.     Space: work another day     T: title`
+      ? `That is as far as the story goes for now.     Space: work another day     T: title`
       : 'Space: get up for another day     T: title', 22, { color: GOLD, stroke: DARK, strokeThickness: 6 }).setOrigin(0.5, 1).setAlpha(0);
     // Nobody should skip the verdict by leaning on the key that sent him to bed.
     this.time.delayedCall(700, () => {
@@ -91,6 +100,21 @@ export class BedtimeScene extends Phaser.Scene {
     const keyboard = this.input.keyboard!;
     for (const key of ['SPACE', 'ENTER']) keyboard.on(`keydown-${key}`, leave(this.start.morning));
     keyboard.on('keydown-T', leave(this.start.title));
+  }
+
+  /** Everything he has bought for the attic, down to the mouse. */
+  private showBelongings(belongings: readonly string[]): void {
+    for (const [id, { x, y, size }] of Object.entries(IN_THE_ATTIC)) {
+      if (!belongings.includes(id)) continue;
+      const key = `${id}-big`;
+      if (!this.textures.exists(key)) draw(this, key, 40 * size, 40 * size, DETAIL, (c) => {
+        c.scale(size, size);
+        ITEMS[id]!(c);
+      });
+      const pic = this.add.image(x, y, key).setScale(1 / DETAIL);
+      if (id === 'mouse') this.tweens.add({ targets: pic, y: y - 4, duration: 420, yoyo: true, repeat: -1, repeatDelay: 900 });
+      if (id === 'candle') this.add.image(x, y - 20, 'glow').setScale(1.5).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD);
+    }
   }
 
   override update(): void {

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TILE } from '../art/shapes.ts';
 import { type House, type Scolding, TOO_MANY_MARKS, type Verdict } from '../sim/house.ts';
 import { hungerWord } from '../sim/hunger.ts';
-import { objective, rankFor, streetRankFor } from '../sim/story.ts';
+import { clockTime, objective, rankFor, streetRankFor } from '../sim/story.ts';
 import type { Street } from '../sim/street.ts';
 import type { GameEvent, Interaction, Punishment, Smack } from '../sim/world.ts';
 import type { PlayScene } from './PlayScene.ts';
@@ -64,7 +64,7 @@ export class HudScene extends Phaser.Scene {
     const jobs = street ? street.def.jobs : chores;
     this.chores = jobs.map((_, i) => label(this, 34, 101 + i * 23, '', 16));
     this.choreList = this.add.container(0, 0, [
-      panel(this, 16, 68, 262, 40 + jobs.length * 23, 0.7),
+      panel(this, 16, 68, house ? 286 : 262, 40 + jobs.length * 23, 0.7),
       label(this, 34, 78, house ? `${house.rank}, day ${house.state.day}` : street ? 'Jobs (paid in coins)' : 'Chores (paid in food)', 16, { color: GOLD, fontStyle: 'italic' }),
       ...this.chores,
     ]);
@@ -87,7 +87,8 @@ export class HudScene extends Phaser.Scene {
     const { world } = this.play;
     const { player } = world;
     const goal = objective(world);
-    this.goal.setText(goal.text);
+    const bell = world.house?.bell;
+    this.goal.setText(bell ? `${goal.text}   (${clockTime(bell.left)} left)` : goal.text).setColor(bell && bell.left < 20 ? '#f0a08a' : CREAM);
 
     const action = world.phase === 'playing' ? world.interaction() : null;
     this.prompt.setVisible(!!action && !this.overlay).setText(action ? promptFor(action, player.hasKey, player.food.at(-1), world.street) : '');
@@ -105,7 +106,7 @@ export class HudScene extends Phaser.Scene {
     this.arrow.setVisible(far && world.phase === 'playing' && action?.kind !== 'work')
       .setPosition(x + Math.cos(angle) * 72, y + Math.sin(angle) * 72).setRotation(angle);
 
-    const carried = [...(player.hasKey ? ['key'] : []), ...player.food];
+    const carried = [...(player.hasKey ? ['key'] : []), ...Array.from({ length: world.house?.silver ?? 0 }, () => 'silver spoon'), ...player.food];
     if (carried.join() !== this.pocketsShown) {
       this.pocketsShown = carried.join();
       for (const pic of this.pockets) pic.destroy();
@@ -142,12 +143,15 @@ export class HudScene extends Phaser.Scene {
       const mine = spots.filter((s) => s.job === job);
       const done = mine.filter((s) => s.done).length;
       const count = mine.length > 1 ? `  ${done} of ${mine.length}` : '';
-      this.chores[i]!.setText(`${done === mine.length ? '✓' : '•'}  ${job.title}${count}`).setAlpha(done === mine.length ? 0.5 : 1);
+      const rung = house?.bell?.def.job === job.id;
+      const waiting = house?.ready(job) === false;
+      this.chores[i]!.setText(`${done === mine.length ? '✓' : rung ? '»' : '•'}  ${job.title}${count}${waiting ? '  (bell)' : ''}`)
+        .setAlpha(done === mine.length || waiting ? 0.5 : 1).setColor(rung ? GOLD : CREAM);
     });
   }
 
   private showMarks(house: House): void {
-    this.purse?.setText(`Coins:  ${house.state.coins}`);
+    this.purse?.setText(`Coins:  ${house.coins}`);
     for (let i = 0; i < TOO_MANY_MARKS; i++) {
       const [x, y] = [VIEW.width - 196 + i * 32, 180];
       if (i < house.marks.length) this.bars.fillStyle(0xb8452f, 1).fillCircle(x, y, 9).fillStyle(0x0d0a0c, 1).fillCircle(x, y, 7);
@@ -297,7 +301,10 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
     case 'work': return `Hold Space:  ${action.spot.job.verb}`;
     case 'game': return `Space:  ${action.spot.job.verb}`;
     case 'sleep': return 'Space:  Go to bed';
-    case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up ${/^(jug|scuttle)/.test(action.job.fetch!.what) ? 'a' : 'some'} ${action.job.fetch!.what}`;
+    case 'spoon': return 'Space:  Pinch a silver spoon';
+    case 'clue': return `Space:  ${action.clue.look}`;
+    case 'shop': return action.shop.id === 'cook' ? 'Space:  Buy something to eat' : 'Space:  See what the pedlar has';
+    case 'fetch': return action.job.at === 'sink' ? 'Space:  Fill a pail with water' : `Space:  Pick up ${action.job.fetch!.lost ? 'the' : /^(jug|scuttle)/.test(action.job.fetch!.what) ? 'a' : 'some'} ${action.job.fetch!.what}`;
     case 'leave': return 'Space:  Climb out';
     case 'hide': return `Space:  ${action.text}`;
     case 'bell': return 'Space:  Ring the dinner bell';
@@ -312,10 +319,11 @@ function promptFor(action: Interaction, hasKey: boolean, snack: string | undefin
 
 const pocketOf = (name: string): string => `${name}'s pocket`;
 
-function scolded({ mark, marks, lost, toBed }: Scolding): string {
+function scolded({ mark, marks, lost, kept, toBed }: Scolding): string {
   return [
     `A black mark in Mr Starch’s book, for ${mark.why === 'pinching' ? 'pinching' : `being in ${mark.where}`}.`,
     ...(lost.length ? [`He takes back the ${lost.join(' and the ')}.`] : []),
+    ...(kept ? [`Nobody thought to look in your deep pocket. The ${kept} is still yours.`] : []),
     toBed ? 'That makes three. No more work for you today.' : `${marks === 1 ? 'That is one' : 'That is two'}. Three make a bad day.`,
   ].join('\n');
 }

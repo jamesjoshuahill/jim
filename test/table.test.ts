@@ -48,9 +48,9 @@ test('every table has one of everything for each place, and room for it', () => 
 
 test('every table in the house can be set without hurrying, even while famished', (t) => {
   for (const job of house.jobs) {
-    if (!job.game) continue;
-    assert.equal(new Set(Object.values(job.game.drawing)).size, PIECES.length, 'nothing goes on top of anything else');
-    const table = new Table(job.game, pace(0));
+    if (job.game?.kind !== 'table') continue;
+    assert.equal(new Set(Object.values(job.game.table.drawing)).size, PIECES.length, 'nothing goes on top of anything else');
+    const table = new Table(job.game.table, pace(0));
     const seconds = setTable(table);
     t.diagnostic(`${job.id}: ${seconds.toFixed(0)}s`);
     assert.ok(table.done && table.mistakes === 0 && seconds < 60);

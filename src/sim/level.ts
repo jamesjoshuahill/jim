@@ -1,12 +1,14 @@
 import type { Vec } from './geometry.ts';
 import type { PropDef, PropKind } from './props.ts';
 import type { TableDef } from './table.ts';
+import type { TrayDef } from './tray.ts';
+import type { Wish } from './wardrobe.ts';
 
 export type GuardLook = 'matron' | 'cook' | 'master' | 'porter' | 'constable' | 'overseer' | 'beanpole' | 'butler' | 'housekeeper' | 'housecook';
-export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully' | 'mags' | 'jem' | 'sprat' | 'dilly' | 'bert' | 'sneed';
+export type KidLook = 'pip' | 'dot' | 'tuck' | 'florrie' | 'nell' | 'wick' | 'bully' | 'mags' | 'jem' | 'sprat' | 'dilly' | 'bert' | 'sneed' | 'gentleman';
 export type FolkLook =
   | 'loveday' | 'inkpen' | 'buttons' | 'brisket' | 'puddleby' | 'flue' | 'barnacle'
-  | 'quill' | 'tansy' | 'fipps' | 'plume' | 'posy' | 'wheeze' | 'crumb' | 'spud' | 'pippin';
+  | 'quill' | 'tansy' | 'fipps' | 'plume' | 'posy' | 'wheeze' | 'crumb' | 'spud' | 'pippin' | 'pedlar';
 
 export interface Cone {
   range: number;
@@ -62,6 +64,8 @@ export interface KidDef {
   lines: readonly string[];
   /** Said to anyone passing by with their arms full. */
   sneers?: readonly string[];
+  /** Stays at the start of their route until this job is done. */
+  waitsFor?: string;
   /** Whispers a warning when this guard comes near. */
   warnsAbout?: string;
   /** The guard a teller of tales always runs to. Otherwise it is whichever of the staff is nearest. */
@@ -69,6 +73,13 @@ export interface KidDef {
   /** What a teller of tales shouts when he sees you, when he has told, and when he is bought off. */
   tales?: { saw: readonly string[]; told: readonly string[]; bribed: readonly string[] };
 }
+
+export type SmallGame =
+  | { kind: 'table'; table: TableDef }
+  /** `to` is where Oliver has got to by the end of it. */
+  | { kind: 'tray'; tray: TrayDef; to: Vec }
+  /** A different wish each day. */
+  | { kind: 'wardrobe'; wishes: readonly Wish[] };
 
 /**
  * A chore. There is one spot to work at for every prop of kind `at`, and the
@@ -83,12 +94,22 @@ export interface JobDef {
   /** Seconds each spot takes with a comfortably full stomach. */
   seconds: number;
   /** Something that has to be brought here first. */
-  fetch?: { from: PropKind; what: string; hint: string };
+  fetch?: {
+    from: PropKind;
+    what: string;
+    hint: string;
+    /** It is lost. Each prop it might be is named by `id`, with a hint, and it is a different one each day. */
+    lost?: Readonly<Record<string, string>>;
+  };
   pose: 'scrub' | 'wash' | 'mend' | 'beat';
   /** Food. Left out on the streets, where jobs pay in coins. */
   pay?: string;
   /** A small game, played in its own scene, instead of holding Space. */
-  game?: TableDef;
+  game?: SmallGame;
+  /** What Oliver says on finding that his rival has undone it. Left out if that cannot happen. */
+  spoilt?: string;
+  /** What Oliver says when it is done, if it is worth saying. */
+  done?: string;
   /** Someone with something to say when it is done, if they are about. */
   afterwards?: { guard: string; lines: readonly string[] };
 }
@@ -174,6 +195,51 @@ export interface RoomDef extends Rect {
   name: string;
 }
 
+/** A job that cannot be started until its bell rings, and then has to be done in time. */
+export interface BellDef {
+  job: string;
+  /** Seconds into the day, though it rings sooner if there is nothing else left to do. */
+  at: number;
+  /** Seconds allowed. */
+  limit: number;
+  /** Whoever rang it, and for what. */
+  ring: string;
+}
+
+/** Something to be found out about the gentleman, once a rank may go into its room. */
+export interface ClueDef extends Vec {
+  id: string;
+  /** What Space does. */
+  look: string;
+  /** What Oliver makes of it, there and then and again at bedtime. */
+  words: string;
+  musing: string;
+}
+
+export interface GoodDef {
+  /** A belonging, or a kind of food. */
+  id: string;
+  name: string;
+  price: number;
+  /** What it is for. */
+  note: string;
+  food?: true;
+  /** Where it goes in the attic. */
+  place?: Vec;
+}
+
+export interface ShopDef {
+  id: 'pedlar' | 'cook';
+  name: string;
+  /** Said when Oliver comes to buy, buys, cannot, and sells a spoon. */
+  hello: string;
+  sold: string;
+  poor: string;
+  /** Coins for a silver spoon, no questions asked. */
+  spoons?: { price: number; thanks: string };
+  goods: readonly GoodDef[];
+}
+
 /** What a servant of one rank does all day. */
 export interface DayDef {
   /** Ids of the chores in `jobs`. They are done wherever the rank is allowed. */
@@ -182,6 +248,8 @@ export interface DayDef {
   rooms: readonly string[];
   /** Coins for a good day. */
   pay: number;
+  /** In the order they ring. One at a time. */
+  bells?: readonly BellDef[];
   /** Oliver's first words of the day. */
   hello: string;
 }
@@ -196,6 +264,15 @@ export interface HouseDef {
   wakeAt: Vec;
   /** Where he is marched to when he is caught. */
   sentTo: Vec;
+  /** Silver spoons to be pinched. This guard counts them on his rounds. */
+  spoons?: { at: readonly Vec[]; counter: string };
+  clues?: readonly ClueDef[];
+  /** The kid who sneaks off once a day to undo a finished job, this long after it is done. */
+  rival?: { kid: string; after: number; sets: string; foiled: string };
+  /** She comes to the yard when the day's work is done. */
+  pedlar?: Vec & { shop: ShopDef; cry: string };
+  /** A guard who sells food all day. */
+  cook?: { guard: string; shop: ShopDef };
 }
 
 /** Everything that makes one place playable. Later phases add more of these. */

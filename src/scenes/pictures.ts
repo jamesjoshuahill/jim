@@ -43,7 +43,11 @@ export function paintLevel(scene: Phaser.Scene, id: LevelId): void {
   const level: LevelDef = LEVELS[id];
   const scenery = SCENERY[id];
 
-  const looks = [...level.guards, ...level.kids, ...(level.street?.folk ?? [])].map((who) => who.look);
+  const looks: Look[] = [...level.guards, ...level.kids, ...(level.street?.folk ?? [])].map((who) => who.look);
+  if (level.house?.pedlar) {
+    looks.push('pedlar');
+    draw(scene, bustKey('pedlar'), BUST.width, BUST.height, 2, (c) => drawBust(c, 'pedlar', BUST.width, BUST.height));
+  }
   for (const look of looks) for (const facing of FACINGS) paintPerson(scene, look, facing);
   for (const { look, sleeper } of level.guards) {
     if (sleeper) paintPerson(scene, look, 'down', 'asleep');

@@ -1,7 +1,7 @@
-import { type Vec, edge } from './geometry.ts';
-import type { DayDef, HouseDef, JobDef, RoomDef } from './level.ts';
-import type { Prop } from './place.ts';
-import { TUNING, type Guard, type JobSpot, type World } from './world.ts';
+import { type Vec, dist, edge } from './geometry.ts';
+import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JobDef, RoomDef, ShopDef } from './level.ts';
+import { type Prop, followPath, turnTowards } from './place.ts';
+import { TUNING, type Guard, type JobSpot, type Kid, type World } from './world.ts';
 
 /** This many black marks make a bad day, and send you straight to bed. */
 export const TOO_MANY_MARKS = 3;
@@ -37,8 +37,8 @@ export function readState(saved: unknown, def: HouseDef): HouseState | null {
 
 /** A line in the butler's book. */
 export interface BlackMark {
-  why: 'pinching' | 'trespassing';
-  /** The room, for trespassing. */
+  why: 'pinching' | 'trespassing' | 'late';
+  /** The room, for trespassing, or the job he was late with. */
   where: string | null;
   by: string;
 }
@@ -50,6 +50,8 @@ export interface Scolding {
   marks: number;
   /** What was taken back. */
   lost: readonly string[];
+  /** What stayed hidden in a deep apron pocket. */
+  kept: string | null;
   toBed: boolean;
 }
 
@@ -62,13 +64,19 @@ export interface Verdict {
   from: string;
   to: string;
   move: 'up' | 'down' | 'same';
-  /** He has been promoted past the last day there is. */
+  /** That was a good day at the best job there is. */
   finished: boolean;
+  /** What he lies awake thinking about, if he found a clue today. */
+  musing: string | null;
   /** For tomorrow, and for saving. */
   next: HouseState;
 }
 
-export type HouseAction = { kind: 'sleep'; at: Vec };
+export type HouseAction =
+  | { kind: 'sleep'; at: Vec }
+  | { kind: 'spoon'; index: number; at: Vec }
+  | { kind: 'clue'; clue: ClueDef; at: Vec }
+  | { kind: 'shop'; shop: ShopDef; at: Vec };
 
 export type HouseEvent =
   /** Stepped into a room he may not be in. */
@@ -76,10 +84,31 @@ export type HouseEvent =
   | { type: 'houseJobDone'; job: JobDef; left: number }
   /** The butler's warning, before going to bed with work undone. */
   | { type: 'notDone'; undone: readonly JobDef[] }
+  | { type: 'rings'; bell: BellDef }
+  | { type: 'late'; job: JobDef; marks: number }
+  /** The rival sets out to undo something, is caught at it, or gets away with it. */
+  | { type: 'sneaksOff' | 'foiled'; kid: Kid; line: string }
+  | { type: 'spoilt'; spot: JobSpot; words: string }
+  | { type: 'gotSpoon'; index: number }
+  | { type: 'spoonMissed'; guard: Guard }
+  | { type: 'foundClue'; clue: ClueDef }
+  | { type: 'pedlarCame'; cry: string }
+  | { type: 'openShop'; shop: ShopDef }
   | { type: 'bedtime'; verdict: Verdict };
+
+/** The belongings that change how he gets about. */
+export const SLIPPERS = 'slippers';
+export const POCKET = 'pocket';
+export const SPOON = 'silver spoon';
 
 /** How long the butler's warning lasts: Space again within it means bed. */
 const WARNING = 8;
+/** With nothing else left to do, a bell rings after this long. */
+const LULL = 3;
+/** The rival's sneaking speed, how long he takes to spoil something, and how near Oliver has to be to catch him. */
+const SNEAK = { speed: 1.9, spoils: 5, near: 3.5 } as const;
+/** How near the butler has to pass to see that a spoon has gone. */
+const COUNTS = 4.5;
 
 /**
  * The rules of service at Larkspur House: ranks, rooms, black marks and bed.
@@ -94,6 +123,24 @@ export class House {
   private readonly loot: string[] = [];
   private pinchedToday = 0;
   private warned = 0;
+  /** What is in his sock this minute. Today's wages are not, until bedtime. */
+  coins: number;
+  readonly belongings: string[];
+  readonly clues: string[];
+  /** The bell that has rung and not been answered, and the seconds left. Null once he is late. */
+  bell: { def: BellDef; left: number } | null = null;
+  private readonly bellsToCome: BellDef[];
+  private clock = 0;
+  private lull = 0;
+  /** Silver spoons up his sleeve. */
+  silver = 0;
+  readonly spoonsGone = new Set<number>();
+  private readonly spoonsCounted = new Set<number>();
+  /** The butler knows that a spoon is missing, and has a good idea where it is. */
+  private spoonHunt = false;
+  pedlarHere = false;
+  private musing: string | null = null;
+  private readonly mischief: { over: boolean; wait: number; spot: JobSpot | null; progress: number } = { over: false, wait: 0, spot: null, progress: 0 };
   private lastIn: RoomDef | null = null;
   /** The last room he had no business in, for the butler's book. */
   private lastTrespass: RoomDef | null = null;
@@ -105,6 +152,10 @@ export class House {
     this.state = state;
     // Someone promoted further than the house goes yet does the best work there is.
     this.today = def.days[Math.min(state.rank, def.days.length - 1)]!;
+    this.coins = state.coins;
+    this.belongings = [...state.belongings];
+    this.clues = [...state.clues];
+    this.bellsToCome = [...this.today.bells ?? []];
   }
 
   get rank(): string {
@@ -142,6 +193,28 @@ export class House {
     return this.world.jobs.filter((job) => this.world.spots.some((s) => s.job === job && !s.done));
   }
 
+  /** Whether a job can be started yet. Some wait for a bell. */
+  ready(job: JobDef): boolean {
+    return !this.bellsToCome.some((b) => b.job === job.id);
+  }
+
+  /** Something lost is in only one of the places it might be, and only on the day it is looked for. */
+  isHere(prop: Prop): boolean {
+    const job = this.world.level.jobs.find((j) => j.fetch?.lost && j.fetch.from === prop.kind);
+    return !job || (this.today.jobs.includes(job.id) && prop.id === this.lostAt(job));
+  }
+
+  /** Where today's lost thing is, by the `id` of the prop. */
+  lostAt({ fetch }: JobDef): string | null {
+    const places = Object.keys(fetch?.lost ?? {});
+    return places[this.state.day % places.length] ?? null;
+  }
+
+  /** The butler, or whoever counts the spoons, looking for the one up Oliver's sleeve. */
+  isHunting(guard: Guard): boolean {
+    return this.spoonHunt && this.silver > 0 && guard.def.id === this.def.spoons?.counter;
+  }
+
   bed(): Prop {
     const bed = this.world.place.props.find((p) => p.kind === 'cot');
     if (!bed) throw new Error('No bed for Oliver');
@@ -153,11 +226,39 @@ export class House {
   offers(offer: (score: number, option: HouseAction) => void): void {
     const bed = this.bed();
     offer(edge(bed.shape, this.world.player.pos).d / TUNING.touch, { kind: 'sleep', at: bed });
+    const { pos } = this.world.player;
+    const { spoons, clues, pedlar, cook } = this.def;
+    spoons?.at.forEach((at, index) => {
+      if (!this.spoonsGone.has(index)) offer(dist(pos, at) / TUNING.reach, { kind: 'spoon', index, at });
+    });
+    for (const clue of clues ?? []) if (this.canFind(clue)) offer(dist(pos, clue) / TUNING.reach, { kind: 'clue', clue, at: clue });
+    if (pedlar && this.pedlarHere) offer(dist(pos, pedlar) / (TUNING.reach + 0.3), { kind: 'shop', shop: pedlar.shop, at: pedlar });
+    const seller = this.world.guards.find((g) => g.def.id === cook?.guard);
+    // She walks about, so anything else in reach comes first.
+    if (cook && seller?.mode === 'patrol') offer(0.4 + (dist(pos, seller.pos) / (TUNING.reach + 0.2)) * 0.6, { kind: 'shop', shop: cook.shop, at: seller.pos });
   }
 
-  act(_action: HouseAction): void {
+  canFind(clue: ClueDef): boolean {
+    return !this.clues.includes(clue.id) && this.mayEnter(clue);
+  }
+
+  act(action: HouseAction): void {
+    if (action.kind === 'spoon') {
+      this.takeSpoon(action.index);
+      return;
+    }
+    if (action.kind === 'clue') {
+      this.clues.push(action.clue.id);
+      this.musing = action.clue.musing;
+      this.world.emit({ type: 'foundClue', clue: action.clue });
+      return;
+    }
     if (this.world.guards.some((g) => g.mode === 'chase')) {
       this.world.emit({ type: 'notNow' });
+      return;
+    }
+    if (action.kind === 'shop') {
+      this.world.emit({ type: 'openShop', shop: action.shop });
       return;
     }
     const undone = this.undone();
@@ -169,6 +270,36 @@ export class House {
     this.goToBed();
   }
 
+  private takeSpoon(index: number): void {
+    this.spoonsGone.add(index);
+    this.silver++;
+    this.pinchedToday++;
+    this.lastTrespass = null;
+    this.world.emit({ type: 'gotSpoon', index });
+    this.world.cryThief();
+  }
+
+  /** What would happen if he asked for it: belongings are bought once, and food as often as he likes. */
+  canBuy({ id, food, price }: GoodDef): 'yes' | 'poor' | 'have' {
+    if (!food && this.belongings.includes(id)) return 'have';
+    return this.coins < price ? 'poor' : 'yes';
+  }
+
+  buy(good: GoodDef): boolean {
+    if (this.canBuy(good) !== 'yes') return false;
+    this.coins -= good.price;
+    if (good.food) this.world.player.food.push(good.id);
+    else this.belongings.push(good.id);
+    return true;
+  }
+
+  sellSpoon({ spoons }: ShopDef): boolean {
+    if (!spoons || this.silver === 0) return false;
+    this.silver--;
+    this.coins += spoons.price;
+    return true;
+  }
+
   took(name: string): void {
     this.loot.push(name);
     this.pinchedToday++;
@@ -177,6 +308,7 @@ export class House {
 
   workDone({ job }: JobSpot): void {
     if (this.world.spots.some((s) => s.job === job && !s.done)) return;
+    if (this.bell?.def.job === job.id) this.bell = null;
     this.world.emit({ type: 'houseJobDone', job, left: this.undone().length });
   }
 
@@ -184,31 +316,150 @@ export class House {
 
   update(dt: number): void {
     this.warned = Math.max(0, this.warned - dt);
+    this.clock += dt;
+    this.updateBells(dt);
+    this.countSpoons();
+    if (this.def.pedlar && !this.pedlarHere && this.undone().length === 0) {
+      this.pedlarHere = true;
+      this.world.emit({ type: 'pedlarCame', cry: this.def.pedlar.cry });
+    }
     const room = this.roomAt(this.world.player.pos);
     if (room && !this.allowed) {
       if (room !== this.lastIn) this.world.emit({ type: 'trespass', room });
       this.lastTrespass = room;
     }
     if (room) this.lastIn = room;
+    if (this.sentToBed) this.goToBed();
+  }
+
+  private updateBells(dt: number): void {
+    if (this.bell) {
+      this.runDown(dt);
+      return;
+    }
+    const [next] = this.bellsToCome;
+    if (!next) return;
+    this.lull = this.undone().some((j) => this.ready(j)) ? 0 : this.lull + dt;
+    if (this.clock < next.at && this.lull < LULL) return;
+    this.bellsToCome.shift();
+    this.bell = { def: next, left: next.limit };
+    this.world.emit({ type: 'rings', bell: next });
+  }
+
+  private runDown(seconds: number): void {
+    if (!this.bell) return;
+    this.bell.left -= seconds;
+    if (this.bell.left > 0) return;
+    // One mark, and no more: the job still has to be done, but there is no hurry now.
+    const job = this.world.jobs.find((j) => j.id === this.bell!.def.job)!;
+    this.bell = null;
+    this.marks.push({ why: 'late', where: job.title, by: 'Mr Starch' });
+    this.world.emit({ type: 'late', job, marks: this.marks.length });
+  }
+
+  /** A small game runs on its own clock, but the tea cools all the same. Other bells wait. */
+  spent(job: JobDef, seconds: number): void {
+    if (this.bell?.def.job === job.id) this.runDown(seconds);
+  }
+
+  private countSpoons(): void {
+    const { spoons } = this.def;
+    const counter = this.world.guards.find((g) => g.def.id === spoons?.counter);
+    if (!spoons || counter?.mode !== 'patrol') return;
+    for (const i of this.spoonsGone) {
+      const at = spoons.at[i]!;
+      if (this.spoonsCounted.has(i) || dist(counter.pos, at) > COUNTS || this.roomAt(counter.pos) !== this.roomAt(at)) continue;
+      this.spoonsCounted.add(i);
+      this.spoonHunt = this.silver > 0;
+      this.world.emit({ type: 'spoonMissed', guard: counter });
+    }
+  }
+
+  // --- the rival ------------------------------------------------------------
+
+  /** Returns true while he is up to something, and not minding anybody else's business. */
+  updateRival(kid: Kid, dt: number): boolean {
+    const { mischief } = this;
+    const { rival } = this.def;
+    if (kid.def.id !== rival?.kid) return false;
+    if (kid.mode === 'sneaking') {
+      this.sneak(kid, rival.foiled, dt);
+      return true;
+    }
+    if (mischief.over || kid.mode !== 'idle' || kid.suspicion > 0) return false;
+    const spot = this.spoilable();
+    mischief.wait = spot ? mischief.wait + dt : 0;
+    if (!spot || mischief.wait < rival.after) return false;
+    Object.assign(mischief, { wait: 0, spot, progress: 0 });
+    kid.mode = 'sneaking';
+    this.world.walkTo(kid, spot.prop);
+    this.world.emit({ type: 'sneaksOff', kid, line: rival.sets });
+    return true;
+  }
+
+  /** A finished job, as far from Oliver as possible. Nothing is spoilt once all the work is done. */
+  private spoilable(): JobSpot | null {
+    const undone = this.undone();
+    if (undone.length === 0) return null;
+    const { pos } = this.world.player;
+    return this.world.spots.filter((s) => s.job.spoilt && !undone.includes(s.job))
+      .reduce<JobSpot | null>((a, b) => (a && dist(a.prop, pos) >= dist(b.prop, pos) ? a : b), null);
+  }
+
+  private sneak(kid: Kid, foiled: string, dt: number): void {
+    const { mischief, world } = this;
+    const { spot } = mischief;
+    if (!spot || this.undone().length === 0) {
+      world.goBackToLoafing(kid);
+      return;
+    }
+    const { player } = world;
+    const arrived = followPath(kid, SNEAK.speed, dt);
+    const redHanded = (arrived || dist(kid.pos, spot.prop) < 3) && !player.hiddenIn
+      && dist(kid.pos, player.pos) < SNEAK.near && world.place.clearView(kid.pos, player.pos);
+    if (redHanded) {
+      mischief.over = true;
+      world.emit({ type: 'foiled', kid, line: foiled });
+      world.goBackToLoafing(kid);
+      return;
+    }
+    if (!arrived) return;
+    turnTowards(kid, spot.prop, dt);
+    mischief.progress += dt;
+    if (mischief.progress < SNEAK.spoils) return;
+    mischief.over = true;
+    spot.done = false;
+    spot.progress = 0;
+    spot.again = true;
+    world.emit({ type: 'spoilt', spot, words: spot.job.spoilt! });
+    world.goBackToLoafing(kid);
   }
 
   // --- being caught, and bed ------------------------------------------------
 
   scold(guard: Guard): Scolding {
     const { food } = this.world.player;
-    const lost: string[] = [];
+    const lost: string[] = Array.from({ length: this.silver }, () => SPOON);
     for (const name of this.loot) {
       const i = food.lastIndexOf(name);
       if (i >= 0) lost.push(...food.splice(i, 1));
     }
+    this.silver = 0;
+    this.spoonHunt = false;
+    const kept = this.belongings.includes(POCKET) ? lost.shift() ?? null : null;
     // Somebody caught running from a room he should not have been in is caught for that.
     const pinching = lost.length > 0 || !this.lastTrespass;
     this.loot.length = 0;
+    if (kept === SPOON) this.silver = 1;
+    else if (kept) {
+      food.push(kept);
+      this.loot.push(kept);
+    }
     const mark: BlackMark = { why: pinching ? 'pinching' : 'trespassing', where: pinching ? null : this.lastTrespass!.name, by: guard.def.name };
     this.marks.push(mark);
     this.lastTrespass = null;
     this.lastIn = null;
-    return { mark, marks: this.marks.length, lost, toBed: this.sentToBed };
+    return { mark, marks: this.marks.length, lost, kept, toBed: this.sentToBed };
   }
 
   get sentToBed(): boolean {
@@ -221,7 +472,7 @@ export class House {
   }
 
   verdict(): Verdict {
-    const { def, state, today } = this;
+    const { def, state, today, coins, belongings, clues, musing } = this;
     const undone = this.undone();
     const good = undone.length === 0 && !this.sentToBed;
     // Nobody rises more than one rank past the last day there is.
@@ -236,8 +487,9 @@ export class House {
       from: this.rank,
       to: def.ranks[rank]!,
       move: rank > state.rank ? 'up' : rank < state.rank ? 'down' : 'same',
-      finished: good && rank >= def.days.length,
-      next: { ...state, rank, day: state.day + 1, coins: state.coins + pay, timesPinched: this.timesPinched },
+      finished: good && state.rank >= def.days.length - 1,
+      musing,
+      next: { ...state, rank, day: state.day + 1, coins: coins + pay, belongings: [...belongings], clues: [...clues], timesPinched: this.timesPinched },
     };
   }
 }

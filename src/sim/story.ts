@@ -44,14 +44,18 @@ function houseObjective(house: House, { spots, place, player }: World): Objectiv
     places.reduce<T | null>((a, b) => (a && dist(a, player.pos) <= dist(b, player.pos) ? a : b), null);
   // Whatever is in his hands comes first.
   const undone = house.undone();
-  const job = undone.find((j) => j.fetch && j.fetch.what === player.carrying) ?? undone[0];
-  if (!job) return { text: 'All done! Up the back stairs to bed', at: house.bed() };
+  const { bell } = house;
+  const job = undone.find((j) => j.fetch && j.fetch.what === player.carrying) ?? undone.find((j) => j.id === bell?.def.job) ?? undone.find((j) => house.ready(j));
+  if (undone.length === 0) return { text: `All done! ${house.def.pedlar ? 'See the pedlar in the yard, or go' : 'Up the back stairs'} to bed`, at: house.bed() };
+  if (!job) return { text: 'Listen out for the bell', at: null };
+  if (job.fetch?.lost && !player.carrying) return { text: job.fetch.lost[house.lostAt(job)!]!, at: null };
   if (job.fetch && player.carrying !== job.fetch.what) return { text: `${job.title}: fetch a ${job.fetch.what}`, at: nearest(place.props.filter((p) => p.kind === job.fetch!.from)) };
   return { text: job.title, at: nearest(spots.filter((s) => s.job === job && !s.done).map((s) => s.prop)) };
 }
 
 /** One black mark, as it stands in the butler's book. */
 export function markLine({ why, where, by }: BlackMark): string {
+  if (why === 'late') return `Late: ${where?.toLowerCase()}.`;
   return why === 'pinching' ? `Caught with sticky fingers, by ${by}.` : `Found in ${where}, by ${by}.`;
 }
 
@@ -101,4 +105,10 @@ export function offer(timesPinched: number): { greeting: string; body: readonly 
     signed: ['Yours faithfully,', 'Mr Starch, Butler'],
     postscript: timesPinched === 0 ? 'P.S. They tell me you are honest. How very unusual.' : 'P.S. I hear you have quick fingers. We count the spoons.',
   };
+}
+
+/** Seconds as minutes and seconds, rounded up so that nothing ends at 0:01. */
+export function clockTime(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }

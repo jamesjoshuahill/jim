@@ -1,11 +1,12 @@
 import type { PropKind } from '../sim/props.ts';
+import { ITEMS } from './items.ts';
 import { type Block, type Ctx, TILE as T, blob, block, box, chance, curve, drum, fade, grain, line, oval, poly, rounded, tone } from './shapes.ts';
 
 /** The furniture of Larkspur House. Everything else is in props.ts. */
-export type HouseProp = Extract<PropKind, 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter'>;
+export type HouseProp = Extract<PropKind, 'cot' | 'churn' | 'crock' | 'coalheap' | 'fireplace' | 'brass' | 'banquet' | 'curtain' | 'sofa' | 'piano' | 'plant' | 'fourposter' | 'teatray' | 'doormat' | 'mirror' | 'spectacles'>;
 
 export const HOUSE_TALL: Record<HouseProp, number> = {
-  cot: 80, churn: 80, crock: 60, coalheap: 60, fireplace: 125, brass: 80, banquet: 90, curtain: 130, sofa: 90, piano: 90, plant: 110, fourposter: 150,
+  cot: 80, churn: 80, crock: 60, coalheap: 60, fireplace: 125, brass: 80, banquet: 90, curtain: 130, sofa: 90, piano: 90, plant: 110, fourposter: 150, teatray: 90, doormat: 20, mirror: 135, spectacles: 20,
 };
 
 const MAHOGANY = '#5a2f22';
@@ -96,17 +97,85 @@ function banquet(c: Ctx, b: Block, seed: number, set: boolean): void {
   });
 }
 
+function teaTable(c: Ctx, b: Block, seed: number, tray: boolean): void {
+  block(c, { ...b, w: b.w - 10, h: b.h - 8, tall: 30 }, '#4a2c20', '#4a2c20');
+  block(c, { ...b, tall: 5, lift: 29 }, '#6d3b2c', '#80503a', undefined, (_, w, h) => grain(c, -w / 2, -h / 2, w, h, seed, 1));
+  if (!tray) return;
+  c.save();
+  c.translate(0, -34);
+  c.scale(0.44, 0.44);
+  teaThings(c);
+  c.restore();
+}
+
+/** A silver tray with everything on it, its middle at the origin. */
+export function teaThings(c: Ctx): void {
+  oval(c, 0, 2, 62, 11, '#7d7e88');
+  oval(c, 0, -1, 62, 10, fade(c, -60, 0, 60, 0, '#eeeef2', '#a9aab4', '#dcdce2'));
+  for (const k of [-1, 1]) curve(c, [k * 58, -3], [k * 74, -9], [k * 62, 3], '#b4b5bd', 4);
+  // The pot.
+  curve(c, [16, -20], [34, -22], [36, -42], '#e9e4f0', 7);
+  curve(c, [-14, -38], [-34, -34], [-15, -14], '#d5cfe0', 5);
+  oval(c, 0, -23, 21, 20, fade(c, -20, -40, 20, 0, '#ffffff', '#cfc8da'));
+  oval(c, 0, -42, 10, 3.6, '#d5cfe0');
+  oval(c, 0, -47, 3.4, 3.4, '#a8434c');
+  for (const [x, y] of [[-8, -24], [5, -18], [6, -30]] as const) {
+    oval(c, x, y, 3.6, 3.6, '#a8434c');
+    oval(c, x + 5, y + 3, 3, 1.6, '#6d7f45', 0.5);
+  }
+  for (const x of [-42, 45]) {
+    oval(c, x, -4, 12, 3.6, '#e4dfec');
+    c.beginPath();
+    c.moveTo(x - 8, -16);
+    c.quadraticCurveTo(x - 7, -4, x, -4);
+    c.quadraticCurveTo(x + 7, -4, x + 8, -16);
+    c.closePath();
+    c.fillStyle = '#fbf9ff';
+    c.fill();
+    oval(c, x, -16, 8, 2.4, '#8a5a34');
+  }
+}
+
 /** How these look once Oliver has seen to them. */
 export const SEEN_TO: Partial<Record<PropKind, (c: Ctx, b: Block, seed: number) => void>> = {
   fireplace: (c, b) => hearth(c, b, true),
   brass: (c) => urn(c, true),
   banquet: (c, b, seed) => banquet(c, b, seed, true),
+  teatray: (c, b, seed) => teaTable(c, b, seed, false),
 };
 
 export const HOUSE_PAINT: Record<HouseProp, (c: Ctx, b: Block, seed: number, r: number) => void> = {
   fireplace: (c, b) => hearth(c, b, false),
   brass: (c) => urn(c, false),
   banquet: (c, b, seed) => banquet(c, b, seed, false),
+  teatray: (c, b, seed) => teaTable(c, b, seed, true),
+
+  doormat(c, b, seed) {
+    box(c, -b.w / 2, -b.h / 2, b.w, b.h, 2, '#7a6038');
+    grain(c, -b.w / 2, -b.h / 2, b.w, b.h, seed, 6);
+    c.strokeStyle = '#4a3a22';
+    c.lineWidth = 2;
+    c.strokeRect(-b.w / 2 + 4, -b.h / 2 + 4, b.w - 8, b.h - 8);
+    c.fillStyle = '#3a2c1a';
+    c.font = 'bold 13px Georgia, serif';
+    c.textAlign = 'center';
+    c.fillText('Wipe them', 0, 4.5);
+  },
+
+  mirror(c, b) {
+    for (const x of [-b.w / 2 + 6, b.w / 2 - 6]) box(c, x - 3, -100, 6, 106, 2, fade(c, x - 3, 0, x + 3, 0, tone(MAHOGANY, 0.3), tone(MAHOGANY, -0.3)));
+    oval(c, 0, -64, 22, 50, GOLD);
+    oval(c, 0, -64, 18, 45, fade(c, -16, -105, 16, -20, '#dfe8ee', '#8fa3b2', '#c5d2da'));
+    line(c, [-8, -84, 4, -100], 'rgba(255,255,255,0.8)', 3);
+    line(c, [-9, -72, 8, -94], 'rgba(255,255,255,0.5)', 2);
+    line(c, [-b.w / 2 + 2, 2, b.w / 2 - 2, 2], tone(MAHOGANY, 0.1), 6);
+  },
+
+  spectacles(c, b) {
+    c.rotate(b.angle);
+    c.translate(-20, -20);
+    ITEMS.spectacles!(c);
+  },
 
   cot(c, b, seed) {
     block(c, { ...b, tall: 15 }, '#2a1d17', '#2a1d17');

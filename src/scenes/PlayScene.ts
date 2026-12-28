@@ -6,14 +6,19 @@ import { DETAIL, TILE } from '../art/shapes.ts';
 import { type Vec, dist } from '../sim/geometry.ts';
 import { LEVELS, type LevelId } from '../sim/levels/index.ts';
 import { pace } from '../sim/hunger.ts';
+import type { House } from '../sim/house.ts';
 import type { Walker } from '../sim/place.ts';
 import type { Folk } from '../sim/street.ts';
 import { type GameEvent, type Guard, type Input, type JobSpot, type Kid, TUNING, World } from '../sim/world.ts';
 import { currentMood, setMood } from '../music.ts';
 import { houseState, openLevel, saveHouse } from '../save.ts';
 import { sound, toggleMute } from '../sound.ts';
+import type { ShopDef } from '../sim/level.ts';
 import type { ChimneyStart } from './ChimneyScene.ts';
+import type { ShopStart } from './ShopScene.ts';
 import type { TableStart } from './TableScene.ts';
+import type { TrayStart } from './TrayScene.ts';
+import type { WardrobeStart } from './WardrobeScene.ts';
 import { LIGHT_DETAIL, fogKey, lightKey, mapKey, paintLevel, personKey, propKey } from './pictures.ts';
 import { DARK, label } from './ui.ts';
 
@@ -36,6 +41,7 @@ const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
   bullySaw: ["I'm telling on you!", 'Matron! Maaatron!', "Ooh, you're for it now!"],
   bullyTold: ['They went that way!', 'It was them! I saw!'],
   forgotYou: ['Now, what was I after?', 'Must have been a pigeon.', 'My feet hurt. Never mind.'],
+  spoonMissed: ['One, two... TWO? Where is the other spoon?', 'A spoon is missing! Nobody leave the house!'],
   bribed: ['Mmf. I saw nuffink.', 'Pleasure doing business.'],
 };
 
@@ -80,6 +86,10 @@ export class PlayScene extends Phaser.Scene {
   private busy!: Phaser.GameObjects.Text;
   private propPics!: Phaser.GameObjects.Image[];
   private bundle!: Phaser.GameObjects.Image;
+  /** Things in the house that come and go, each with when to show it. */
+  private extras: { pic: Phaser.GameObjects.Image; shown: () => boolean }[] = [];
+  private mouse: Phaser.GameObjects.Image | null = null;
+  private glows!: Map<Vec, Phaser.GameObjects.Image>;
   private calm = 0;
   private workSound = 0;
   private footstep = 0;
@@ -135,6 +145,10 @@ export class PlayScene extends Phaser.Scene {
     this.foodPics = new Map(level.food.map((f) =>
       [`${f.x},${f.y}`, this.add.image(f.x * TILE, f.y * TILE - 42, f.name).setScale(0.85 / 3).setDepth((f.y + 0.6) * TILE)]));
     this.droppedPics = new Map();
+    this.glows = new Map();
+    this.extras = [];
+    this.mouse = null;
+    if (house) this.furnish(house);
 
     this.child = this.personPic('child');
     this.bundle = this.add.image(0, 0, 'firewood').setScale(1 / 3).setVisible(false);
@@ -155,6 +169,43 @@ export class PlayScene extends Phaser.Scene {
     this.game.events.on('hidden', this.hush, this);
     this.events.once('shutdown', () => this.game.events.off('hidden', this.hush, this));
     this.say(house ? house.today.hello : street ? 'London! Now, who needs a hand?' : 'Right. Time to go.', () => this.world.player.pos, house || street ? 3.4 : 2.4);
+  }
+
+  /** Spoons, clues, what the pedlar sold him, and the pedlar. */
+  private furnish(house: House): void {
+    const { world } = this;
+    const { spoons, clues, pedlar } = house.def;
+    const add = (at: Vec, name: string, size: number, depth: number, shown: () => boolean): Phaser.GameObjects.Image => {
+      const pic = this.add.image(at.x * TILE, at.y * TILE, name).setScale(size / 3).setDepth(depth);
+      this.extras.push({ pic, shown });
+      return pic;
+    };
+    spoons?.at.forEach((at, i) => {
+      // On top of the dresser, which is tall, or on a table.
+      const lift = world.place.props.some((p) => p.kind === 'dresser' && Math.abs(p.x - at.x) < 1.2 && Math.abs(p.y - at.y) < 0.5) ? 52 : 42;
+      add(at, 'silver spoon', 0.7, (at.y + 0.6) * TILE, () => !house.spoonsGone.has(i)).y -= lift;
+    });
+    for (const clue of clues ?? []) {
+      if (clue.id === 'portrait') add(clue, 'turned portrait', 1.3, (clue.y - 0.4) * TILE, () => true);
+      const glint = add(clue, 'glint', 0.6, 80_000, () => house.canFind(clue));
+      glint.y -= 34;
+      this.tweens.add({ targets: glint, scale: 0.36, angle: 45, alpha: 0.5, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+    for (const { id, place } of pedlar?.shop.goods ?? []) {
+      if (!place) continue;
+      const pic = add(place, id, id === 'blanket' ? 1.35 : id === 'picture' ? 1.1 : 0.8, id === 'blanket' ? 3.2 * TILE : place.y * TILE, () => house.belongings.includes(id));
+      if (id === 'mouse') this.mouse = pic;
+      if (id === 'candle') this.extras.push({ pic: this.add.image(pic.x, pic.y, 'glow').setScale(0.9).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD).setDepth(50_002), shown: () => house.belongings.includes(id) });
+    }
+    if (pedlar) {
+      const pic = this.personPic('pedlar').setPosition(pedlar.x * TILE, pedlar.y * TILE + 10).setDepth(pedlar.y * TILE);
+      this.extras.push({ pic, shown: () => house.pedlarHere });
+    }
+    // Whatever is lost, until it is found.
+    world.place.props.forEach((prop, i) => {
+      const job = world.level.jobs.find((j) => j.fetch?.lost && j.fetch.from === prop.kind);
+      if (job) this.extras.push({ pic: this.propPics[i]!, shown: () => house.isHere(prop) && world.player.carrying !== job.fetch!.what && world.spots.some((s) => s.job === job && !s.done) });
+    });
   }
 
   override update(_time: number, deltaMs: number): void {
@@ -249,7 +300,7 @@ export class PlayScene extends Phaser.Scene {
       const { role } = kid.def;
       const shout = role.friend && role.favour.kind === 'racket' ? role.favour.shout : '';
       const { tales } = kid.def;
-      const own = tales && { bullySaw: tales.saw, bullyTold: tales.told, bribed: tales.bribed, racket: null, warned: null, kidSays: null, sneers: null }[event.type];
+      const own = tales && { bullySaw: tales.saw, bullyTold: tales.told, bribed: tales.bribed, racket: null, warned: null, kidSays: null, sneers: null, sneaksOff: null, foiled: null }[event.type];
       const line = 'line' in event ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...own ?? SAYINGS[event.type] ?? ['...']]);
       this.say(line, () => kid.pos, 'line' in event ? 1.6 + line.length * 0.045 : 2);
     }
@@ -320,6 +371,8 @@ export class PlayScene extends Phaser.Scene {
         if (event.spot.prop.kind === 'fireplace') this.warm(event.spot.prop);
         if (event.spot.prop.kind === 'stain') this.propPics[i]!.setVisible(false);
         if (event.spot.prop.kind === 'carpet') this.dust(event.spot.prop);
+        // The tea has taken him upstairs, so there is no need to pan all that way.
+        if (event.spot.job.game?.kind === 'tray') this.cameras.main.centerOn(child().x * TILE, child().y * TILE);
         this.say('That one is done!', child, 1.5);
         break;
       }
@@ -425,14 +478,56 @@ export class PlayScene extends Phaser.Scene {
         this.say(this.world.house ? 'Not while I am being chased!' : 'Not with a constable on my heels!', child, 2);
         break;
       case 'playGame':
-        this.setTheTable(event.spot);
+        this.playGame(event.spot);
         break;
       case 'trespass':
         sound.huh();
         this.say(`Ooh. I am not allowed in ${event.room.name}.`, child, 2.4);
         break;
       case 'houseJobDone':
-        this.say(event.left ? 'Job done! What is next?' : 'Every job done! Bed for me.', child, 2.6);
+        this.say([event.job.done, event.left ? (event.job.done ? null : 'Job done! What is next?') : 'Every job done!'].filter(Boolean).join(' '), child, event.job.done ? 4.2 : 2.6);
+        break;
+      case 'rings':
+        sound.bell();
+        this.say(event.bell.ring, child, 5);
+        break;
+      case 'late':
+        sound.caught();
+        this.say('Too late! That is a black mark. But it still needs doing.', child, 3.4);
+        break;
+      case 'sneaksOff':
+        sound.taunt();
+        break;
+      case 'foiled':
+        sound.done();
+        this.say('Caught you, Sneed!', child, 2);
+        break;
+      case 'spoilt': {
+        sound.clatter();
+        const i = this.world.place.props.indexOf(event.spot.prop);
+        this.propPics[i]!.setTexture(propKey(this.world.level.id, i)).setVisible(true);
+        this.glows.get(event.spot.prop)?.destroy();
+        this.glows.delete(event.spot.prop);
+        this.say(event.words, child, 4);
+        break;
+      }
+      case 'gotSpoon':
+        sound.clink();
+        this.say('Yoink! One silver spoon. The pedlar buys these.', child, 2.6);
+        break;
+      case 'spoonMissed':
+        sound.oi();
+        break;
+      case 'foundClue':
+        sound.key();
+        this.say(event.clue.words, child, 6);
+        break;
+      case 'pedlarCame':
+        sound.whistle();
+        this.say(event.cry, () => this.world.house!.def.pedlar!, 4);
+        break;
+      case 'openShop':
+        this.goShopping(event.shop);
         break;
       case 'notDone': {
         sound.huh();
@@ -453,12 +548,27 @@ export class PlayScene extends Phaser.Scene {
     this.playSmallGame('chimney', { pace: pace(this.world.player.energy), done: (seconds) => this.world.street!.chimneySwept(seconds) } satisfies ChimneyStart);
   }
 
-  private setTheTable(spot: JobSpot): void {
-    this.playSmallGame('table', { def: spot.job.game!, pace: pace(this.world.player.energy), done: (seconds) => this.world.wonGame(spot, seconds) } satisfies TableStart);
+  private playGame(spot: JobSpot): void {
+    const { world } = this;
+    const game = world.gameAt(spot);
+    if (!game) return;
+    const quick = pace(world.player.energy);
+    const done = (seconds: number): void => world.wonGame(spot, seconds);
+    if (game.kind === 'table') this.playSmallGame('table', { def: game.table, pace: quick, done } satisfies TableStart);
+    else if (game.kind === 'wardrobe') this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, done } satisfies WardrobeStart);
+    else {
+      const bell = world.house?.bell;
+      this.playSmallGame('tray', { def: game.tray, pace: quick, bell: bell?.def.job === spot.job.id ? { left: bell.left, limit: bell.def.limit } : null, done } satisfies TrayStart);
+    }
+  }
+
+  private goShopping(shop: ShopDef): void {
+    const house = this.world.house!;
+    this.playSmallGame('shop', { shop, house, look: shop.id === 'cook' ? 'housecook' : 'pedlar', done: () => {} } satisfies ShopStart);
   }
 
   /** Everything here stands still while a small game is played in a scene of its own. */
-  private playSmallGame<Start extends ChimneyStart | TableStart>(scene: string, start: Start): void {
+  private playSmallGame<Start extends ChimneyStart | TableStart | TrayStart | WardrobeStart | ShopStart>(scene: string, start: Start): void {
     this.scene.sleep('hud');
     this.scene.launch(scene, {
       ...start,
@@ -468,7 +578,7 @@ export class PlayScene extends Phaser.Scene {
         Object.assign(this.pressed, NOTHING_PRESSED);
         this.scene.wake('hud');
         this.scene.resume();
-        this.cameras.main.fadeIn(350);
+        if (scene !== 'shop') this.cameras.main.fadeIn(350);
       },
     });
     this.scene.pause();
@@ -488,6 +598,7 @@ export class PlayScene extends Phaser.Scene {
   private warm(at: Vec): void {
     const { x, y } = px(at);
     const glow = this.add.image(x, y + 6, 'glow').setScale(1.5).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD).setDepth(50_002);
+    this.glows.set(at, glow);
     this.tweens.add({ targets: glow, alpha: 0.7, duration: 900, onComplete: () => this.tweens.add({ targets: glow, alpha: 0.55, scale: 1.4, duration: 280, yoyo: true, repeat: -1, ease: 'Sine.inOut' }) });
   }
 
@@ -533,7 +644,7 @@ export class PlayScene extends Phaser.Scene {
       const half = b.text.width / 2 + 8;
       const onScreen = view.contains(x, y);
       // The house's attic is at the top of the map, where the job list and the black marks would cover the words.
-      const [left, right] = this.world.house && y - 122 - b.text.height < view.top + 200 ? [280, 356] : [0, 0];
+      const [left, right] = this.world.house && y - 122 - b.text.height < view.top + 200 ? [304, 356] : [0, 0];
       b.text.setPosition(onScreen ? Phaser.Math.Clamp(x, view.left + left + half, view.right - right - half) : x, y - 122);
       this.makeRoom(b.text, placed, view.top + 70);
       placed.push(b.text);
@@ -584,6 +695,11 @@ export class PlayScene extends Phaser.Scene {
 
     for (const folk of street?.folk ?? []) pose(this.people.get(folk)!, folk.def.look, folk.pos, folk.facing, step(folk, 5));
     if (this.dog && street?.dog) pose(this.dog, 'dog', street.dog.pos, street.dog.facing, step(street.dog, 12));
+
+    for (const { pic, shown } of this.extras) pic.setVisible(shown());
+    // She has a great deal of attic to see to.
+    const at = this.world.house?.def.pedlar?.shop.goods.find((g) => g.id === 'mouse')?.place;
+    if (this.mouse && at) this.mouse.setPosition((at.x + Math.sin(clock * 0.5) * 1.6) * TILE, at.y * TILE - Math.abs(Math.sin(clock * 9)) * 2).setFlipX(Math.cos(clock * 0.5) < 0);
 
     const lying = new Set(dropped.map((f) => f.id));
     for (const [id, pic] of this.droppedPics) {
@@ -675,7 +791,7 @@ export class PlayScene extends Phaser.Scene {
     if (!action || action.kind === 'leave' || this.world.working || this.world.street?.pinching) return;
     // A small bobbing pointer over whatever Space would use.
     const { x, y } = px(action.at);
-    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, game: 84, sleep: 60, fetch: 74, talk: 92, bribe: 104, ask: 122, sell: 122, handOver: 122, pinch: 122, buy: 82, dog: 50, climb: 96 }[action.kind];
+    const tall = { hide: 62, bell: 96, key: 62, gate: 84, food: 66, dropped: 26, work: 60, game: 84, sleep: 60, fetch: 74, talk: 92, bribe: 104, spoon: 72, clue: 62, shop: 118, ask: 122, sell: 122, handOver: 122, pinch: 122, buy: 82, dog: 50, climb: 96 }[action.kind];
     const top = y - tall - (action.kind === 'hide' && action.prop.kind === 'cupboard' ? 52 : 0) - Math.sin(this.time.now / 180) * 3;
     this.marks.fillStyle(0x15110f, 0.7).fillTriangle(x - 10, top - 14, x + 10, top - 14, x, top + 2);
     this.marks.fillStyle(0xe8c878, 1).fillTriangle(x - 7, top - 12, x + 7, top - 12, x, top - 1);
@@ -688,7 +804,7 @@ export class PlayScene extends Phaser.Scene {
     this.footstep = player.running ? 0.22 : 0.42;
     if (!player.running) return;
     sound.step();
-    this.ring(player.pos, TUNING.runNoise);
+    this.ring(player.pos, this.world.footfall);
   }
 
   private makeSnores(delta: number): void {

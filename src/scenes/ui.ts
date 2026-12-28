@@ -25,3 +25,13 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
     .fillStyle(0x15110f, alpha).fillRoundedRect(x, y, w, h, 5)
     .lineStyle(1.5, 0x8d7443, 0.8).strokeRoundedRect(x + 3, y + 3, w - 6, h - 6, 3);
 }
+
+/** Laid over a small game while it is paused. */
+export function pausedSign(scene: Phaser.Scene): Phaser.GameObjects.Container {
+  const { width, height } = VIEW;
+  return scene.add.container(0, 0, [
+    scene.add.rectangle(0, 0, width, height, 0x0d0a14, 0.6).setOrigin(0),
+    label(scene, width / 2, height / 2 - 20, 'Paused', 62, { color: GOLD, fontStyle: 'bold italic' }).setOrigin(0.5),
+    label(scene, width / 2, height / 2 + 40, 'Press P to carry on', 23).setOrigin(0.5),
+  ]).setDepth(20);
+}

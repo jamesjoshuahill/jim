@@ -51,7 +51,13 @@ Finishing the streets leads on to the house. You start as milk boy. Do the jobs 
 
 Keep out of rooms you are not allowed in yet, and don't be seen pinching cakes: being caught means a black mark, and three make a bad day. Hide behind curtains, under beds and behind sofas. Crispin Sneed, the footman, tells the butler if he sees you where you should not be, unless you give him something to eat.
 
+From the third day some jobs start when a bell rings, and have to be done before the time runs out. Being late is a black mark, but the job still has to be done. If Sneed goes tiptoeing off he is about to undo something you have finished: catch him at it, or do that bit again.
+
+When all your jobs are done a pedlar comes to the yard. Wages buy things that help and things for the attic, including a mouse, and the cook sells food all day. The pedlar also buys silver spoons, but the butler counts them on his rounds. Look at anything that twinkles.
+
 To set the table, look at the butler's drawing, move with the arrows and press Space to put each thing down. E shows the drawing again.
+
+To carry the tea, lean left and right with the arrows to keep the tray level. Hold Space to stand still and steady it, though the tea goes on cooling. To dress the gentleman, listen to what he wants, choose with the arrows and press Space to offer it to him.
 
 ## Work on it
 

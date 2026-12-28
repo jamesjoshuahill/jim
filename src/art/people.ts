@@ -1,7 +1,8 @@
 import type { FolkLook, GuardLook, KidLook } from '../sim/level.ts';
 import { type Ctx, type Point, blob, box, curve, fade, line, oval, poly, rounded, softShadow, tone } from './shapes.ts';
 
-export type Look = GuardLook | KidLook | FolkLook | 'child';
+/** `undressed` is the gentleman before Oliver has helped him: shirt, trousers and stockinged feet. */
+export type Look = GuardLook | KidLook | FolkLook | 'child' | 'undressed';
 export type Facing = 'down' | 'up' | 'side';
 export type Pose = 'stand' | 'asleep' | 'sit' | 'scrub' | 'sweep' | 'wash' | 'mend' | 'beat' | 'climb' | 'brush';
 
@@ -74,6 +75,10 @@ const STYLES: Record<Look, Style> = {
   sneed: { tall: 114, shoulders: 13, waist: 10.5, head: 9.6, coat: '#8e2f3a', hem: 0.62, legs: '#efe9da', waistcoat: '#c9a557', buttons: '#ffe9a8', skin: '#ecc9b2', hair: '#eeebe4', hat: 'none', wig: true },
   dilly: kid({ tall: 74, skirt: true, hem: 0.26, coat: '#5d7690', apron: '#e2dccd', skin: '#7b5038', hair: '#1c1718', long: true, hat: 'mob' }),
   bert: kid({ tall: 80, shoulders: 11.5, coat: '#7a6236', scarf: '#8a4038', legs: '#4a4038', skin: '#e2b99c', hair: '#a4552a', freckles: true, hat: 'cap', hatColour: '#6b5a44' }),
+
+  gentleman: { tall: 108, shoulders: 12.5, waist: 11, head: 10, coat: '#3d3a5c', hem: 0.14, legs: '#2f2c38', scarf: '#8d7443', skin: '#d9ab8c', hair: '#6b6a72', beard: 'whiskers', hat: 'none' },
+  undressed: { tall: 108, shoulders: 12, waist: 10.5, head: 10, coat: '#e6e0d2', hem: 0.86, legs: '#4a4756', skin: '#d9ab8c', hair: '#6b6a72', beard: 'whiskers', hat: 'none' },
+  pedlar: { tall: 94, shoulders: 13, waist: 14, head: 10, skirt: true, hem: 0.08, coat: '#8a5a2c', legs: '#2c2527', apron: '#4c6a6b', scarf: '#a03a32', skin: '#a8714e', hair: '#2b201e', long: true, hat: 'straw', holds: 'flowers' },
 
   // The streets.
   beanpole: { tall: 117, shoulders: 11.5, waist: 9.5, head: 9.2, coat: '#24304a', hem: 0.6, legs: '#1c2233', buttons: '#c5ccd8', skin: '#e6bfa4', hair: '#a4552a', beard: 'whiskers', hat: 'helmet' },

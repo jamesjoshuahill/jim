@@ -17,7 +17,7 @@ const TALL: Partial<Record<PropKind, number>> = {
 };
 
 /** Things that lie flat, under everybody's feet. */
-export const FLAT: ReadonlySet<PropKind> = new Set(['rug', 'keyhook', 'stain', 'doorstep']);
+export const FLAT: ReadonlySet<PropKind> = new Set(['rug', 'keyhook', 'stain', 'doorstep', 'doormat', 'spectacles']);
 
 export function propBounds(p: Prop): { left: number; up: number; width: number; height: number } {
   const reach = p.shape.kind === 'circle' ? p.shape.r : Math.hypot(p.shape.w, p.shape.h) / 2;

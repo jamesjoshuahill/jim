@@ -192,7 +192,7 @@ The ending (`src/scenes/SupperScene.ts`) is supper with Jem, Mags, Sprat and Bis
 
 `src/save.ts` remembers which levels are open, and the title offers them.
 
-## Phase 3: Larkspur House (days 1 and 2 built)
+## Phase 3: Larkspur House (all four days built, but not the finale)
 
 The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the jobs for his rank in any order, and climbs to the attic to bed. The floors are bands of one map, joined by the back stairs.
 
@@ -200,6 +200,8 @@ The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the j
 | --- | --- | --- | --- |
 | Milk boy | 2 | Carry in the milk, scrub the scullery, polish the boots | Kitchen, scullery, servants' hall, attic |
 | Hall boy | 3 | Carry coal and light the fires, polish the brass, set the table | Front hall, dining room |
+| Footman | 5 | Set the table for four, tea in the drawing room (bell), answer the front door (bell) | Drawing room, library |
+| Gentleman’s helper | 8 | Dress the gentleman, tea in the study (bell), find his spectacles, wind the clocks | Bedroom, study |
 
 | Who | Where | Habit |
 | --- | --- | --- |
@@ -209,6 +211,8 @@ The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the j
 | Crispin Sneed, footman | Hall, stairs, library and drawing room | The rival. Tells the butler if he sees Oliver somewhere forbidden. Food keeps him quiet for a while |
 | Dilly, scullery maid | Scullery | A friend: porridge and tips |
 | Bert | Yard | A friend: makes a racket |
+| The gentleman | Bedroom and study | Minds nobody, and says odd things. Stays by his mirror until he is dressed. Oliver has not been told his name |
+| Peg Tuppence, pedlar | Yard | Comes when the day's jobs are done |
 
 How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 
@@ -218,13 +222,24 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 - **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
 - **Going to bed with jobs undone** gets one warning first.
 - **Each day is a fresh `World`,** built from the level and the saved state (`HouseState`). It is saved at bedtime, so reloading in the middle starts that day again. Nonsense in storage is ignored, and blocked storage only means it lasts for the visit.
-- **Difficulty is measured** in `test/larkspur.test.ts`: a dutiful player must always be promoted, even while famished, and a reckless one usually has a bad day.
+- **Bells** (`DayDef.bells`) ring one at a time, and early if there is nothing else to do. The job cannot be started before. Late means one black mark, and the job still has to be done. A small game uses up time only on its own bell.
+- **Sneed** sneaks off once a day, 12 seconds after a job is finished, to undo the part of it furthest from Oliver. Being near him with a clear view stops him for the day. He never touches timed jobs, and never spoils anything once all the work is done, so nobody is dragged back from bed. A table he has muddled needs one place setting, not all of them.
+- **Silver spoons** sell for 3. When the butler passes where one was, he misses it, and then he chases Oliver anywhere until the spoon is sold or taken back. So it is safest to pinch them last.
+- **The pedlar and the cook** sell in `src/scenes/ShopScene.ts`, with prices in `src/sim/levels/house.ts`. Today's wages arrive at bedtime, so they are spent from the next day. The mouse costs 5, which is the first two days' wages.
+- **The soft slippers** halve the noise of running, and the deep pocket keeps one pinched thing when he is caught, a spoon first.
+- **Clues** twinkle, one for each rank, in rooms he may enter. The one found today is what he thinks about at bedtime.
+- **The spectacles** are in one of three places, a different one each day, with a hint and no arrow.
+- **Difficulty is measured** in `test/larkspur-*.test.ts`: a dutiful player must always be promoted, even while famished, and a reckless one usually has a bad day. By the last day no room is forbidden, so there a reckless player fails mostly by leaving the work undone.
 
-Setting the table (`src/sim/table.ts`, drawn by `src/scenes/TableScene.ts`) is a small game. `PlayScene.playSmallGame()` launches it and the chimney, and will launch the later ones. The house stands still meanwhile. Wrong pieces wobble and come back, so it cannot be failed, and he cannot start it while being chased.
+Setting the table (`src/sim/table.ts`, drawn by `src/scenes/TableScene.ts`) is a small game. `PlayScene.playSmallGame()` launches it, the others and the chimney. The house stands still meanwhile. Wrong pieces wobble and come back, so it cannot be failed, and he cannot start it while being chased.
+
+Carrying the tea (`src/sim/tray.ts`, `src/scenes/TrayScene.ts`) starts at the tray in the kitchen and ends with Oliver upstairs. He walks by himself and the player leans to keep the tray level, over a rucked-up rug and past a cat. Holding Space stands still and steadies it. A spill only costs time. The numbers are in `TRAY`.
+
+Dressing the gentleman (`src/sim/wardrobe.ts`, `src/scenes/WardrobeScene.ts`): he hints, and the player offers a hat, a coat and boots. Each thing has traits, each wish wants some and not others, and exactly one thing on each rack suits. There are three wishes, a different one each day. Refusals are the only penalty.
 
 ## Later phases (not built)
 
-1. **The rest of Larkspur House.** Days 3 and 4, the wages and the finale, planned in [HOUSE.md](HOUSE.md). Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
+1. **The finale of Larkspur House.** The secret, the party and the kidnap, planned in [HOUSE.md](HOUSE.md). Jobs unlock more tasks and win people's trust, and trust opens new places and jobs.
 2. **The circus.** Circus criminals may kidnap you, and you escape from the circus. This can reuse the sneaking rules with a new `LevelDef`.
 
 What they will need that is not there yet:
