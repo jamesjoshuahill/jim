@@ -1,5 +1,5 @@
 import { type Vec, dist, edge } from './geometry.ts';
-import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JobDef, OliverLook, RoomDef, ShopDef } from './level.ts';
+import type { BellDef, ClueDef, DayDef, GoodDef, HouseDef, JobDef, OliverLook, Rudeness, RoomDef, ShopDef } from './level.ts';
 import { type Prop, followPath, turnTowards } from './place.ts';
 import { TUNING, type Guard, type JobSpot, type Kid, type World } from './world.ts';
 
@@ -37,7 +37,7 @@ export function readState(saved: unknown, def: HouseDef): HouseState | null {
 
 /** A line in the butler's book. */
 export interface BlackMark {
-  why: 'pinching' | 'trespassing' | 'late' | 'running';
+  why: 'pinching' | 'trespassing' | 'late' | Rudeness;
   /** The room, for trespassing, or the job he was late with. */
   where: string | null;
   by: string;
@@ -92,8 +92,10 @@ export type HouseEvent =
   | { type: 'nearlyBedtime' }
   /** The clock has struck, and the work is not done. */
   | { type: 'bedtimeStruck' }
-  /** One of the staff watched him run, and it has gone in the book. */
-  | { type: 'sawRunning'; guard: Guard }
+  /** One of the staff saw him run, eat or blow a raspberry, and it has gone in the book. */
+  | { type: 'sawRude'; guard: Guard; why: Rudeness }
+  /** The gentleman himself saw it, which is worse. */
+  | { type: 'displeased'; kid: Kid; why: Rudeness; line: string }
   /** The rival sets out to undo something, is caught at it, or gets away with it. */
   | { type: 'sneaksOff' | 'foiled'; kid: Kid; line: string }
   | { type: 'spoilt'; spot: JobSpot; words: string }
@@ -151,6 +153,8 @@ export class House {
   private worried = false;
   private lull = 0;
   private readonly run = { seen: 0, again: 0 };
+  /** Seconds until the gentleman has more to say about a noise, and how often he has told Oliver off. */
+  private readonly grand = { quiet: 0, said: 0 };
   /** Silver spoons up his sleeve. */
   silver = 0;
   readonly spoonsGone = new Set<number>();
@@ -350,6 +354,7 @@ export class House {
     this.clock += dt;
     this.updateBells(dt);
     this.countSpoons();
+    this.grand.quiet = Math.max(0, this.grand.quiet - dt);
     this.watchForRunning(dt);
     this.meetPedlar();
     if (this.def.pedlar && !this.pedlarHere && this.undone().length === 0) {
@@ -423,7 +428,7 @@ export class House {
     // One mark, and no more: the job still has to be done, but there is no hurry now.
     const job = this.world.jobs.find((j) => j.id === this.bell!.def.job)!;
     this.bell = null;
-    this.marks.push({ why: 'late', where: job.title, by: 'Mr Starch' });
+    this.addMark({ why: 'late', where: job.title, by: 'Mr Starch' });
     this.world.emit({ type: 'late', job, marks: this.marks.length });
   }
 
@@ -434,18 +439,71 @@ export class House {
     if (this.bell?.def.job === job.id) this.runDown(seconds);
   }
 
-  /** Only where he is allowed, and not in a chase: there, being caught is what costs a mark. */
+  /** The book has room for three, and the third means bed anyway. */
+  private addMark(mark: BlackMark, times = 1): void {
+    for (let i = 0; i < times && !this.sentToBed; i++) this.marks.push(mark);
+  }
+
+  private get chased(): boolean {
+    return this.world.guards.some((g) => g.mode === 'chase');
+  }
+
+  /**
+   * Whoever would see bad manners this instant. Not in a chase, and the staff only where he is allowed:
+   * there, being caught is what costs a mark. The gentleman never chases, so he minds it anywhere.
+   */
+  private witness(): Guard | Kid | null {
+    const { world } = this;
+    if (this.chased) return null;
+    return world.kids.find((k) => k.def.minds && world.notices(k, k.def.minds.cone))
+      ?? (this.allowed ? world.guards.find((g) => g.def.staff && world.notices(g, g.def.cone)) : undefined) ?? null;
+  }
+
+  /** Something no servant should be seen doing. Returns whoever saw it. */
+  misbehave(why: Rudeness): Guard | Kid | null {
+    const who = this.witness();
+    if (!who) return null;
+    if ('nagIn' in who) {
+      who.nagIn = TUNING.nagEvery;
+      this.addMark({ why, where: null, by: who.def.name });
+      this.world.emit({ type: 'sawRude', guard: who, why });
+    } else {
+      const { marks, saw } = who.def.minds!;
+      this.grand.quiet = TUNING.nagEvery;
+      this.addMark({ why, where: null, by: who.def.name }, marks);
+      this.world.emit({ type: 'displeased', kid: who, why, line: saw[why][this.grand.said++ % saw[why].length]! });
+    }
+    this.world.glanceAt(who, this.world.player.pos);
+    return who;
+  }
+
+  /** The gentleman looks round at a noise from Oliver, and says so. The staff do it in World. */
+  overheard(why: 'running' | 'raspberry', radius: number): void {
+    const { world, grand } = this;
+    const { pos } = world.player;
+    if (this.chased) return;
+    for (const kid of world.kids) {
+      if (!kid.def.minds || !(world.hears(kid, pos, radius) || (why === 'running' && this.echoes(kid.pos)))) continue;
+      world.glanceAt(kid, pos);
+      if (grand.quiet > 0) continue;
+      grand.quiet = TUNING.nagEvery;
+      world.emit({ type: 'kidSays', kid, line: kid.def.minds.heard[why] });
+    }
+  }
+
+  /** Running fills the room it is in, however big, unless he wears slippers. */
+  echoes(ear: Vec): boolean {
+    const room = this.roomAt(ear);
+    return room !== null && room === this.roomAt(this.world.player.pos) && !this.belongings.includes(SLIPPERS);
+  }
+
   private watchForRunning(dt: number): void {
     const { run, world } = this;
     run.again = Math.max(0, run.again - dt);
-    const fair = world.player.running && this.allowed && run.again === 0 && !world.guards.some((g) => g.mode === 'chase');
-    const guard = fair ? world.guards.find((g) => g.def.staff && world.inSight(g)) : undefined;
-    run.seen = guard ? run.seen + dt : 0;
-    if (!guard || run.seen < RUNNING.seen) return;
+    run.seen = world.player.running && run.again === 0 && this.witness() ? run.seen + dt : 0;
+    if (run.seen < RUNNING.seen) return;
     Object.assign(run, { seen: 0, again: RUNNING.again });
-    guard.nagIn = TUNING.nagEvery;
-    this.marks.push({ why: 'running', where: null, by: guard.def.name });
-    world.emit({ type: 'sawRunning', guard });
+    this.misbehave('running');
   }
 
   private countSpoons(): void {
@@ -542,7 +600,7 @@ export class House {
       this.loot.push(kept);
     }
     const mark: BlackMark = { why: pinching ? 'pinching' : 'trespassing', where: pinching ? null : this.lastTrespass!.name, by: guard.def.name };
-    this.marks.push(mark);
+    this.addMark(mark);
     this.lastTrespass = null;
     this.lastIn = null;
     return { mark, marks: this.marks.length, lost, kept, toBed: this.sentToBed };

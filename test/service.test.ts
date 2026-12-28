@@ -237,6 +237,6 @@ test('a clue in a room he may not enter waits until he may', () => {
 });
 
 test('slippers make running quieter', () => {
-  assert.equal(new World(place()).footfall, TUNING.runNoise);
-  assert.equal(new World(place(), rich({ belongings: [SLIPPERS] })).footfall, TUNING.runNoise * TUNING.slippers);
+  assert.equal(new World(place()).footfall, TUNING.runNoiseIndoors);
+  assert.equal(new World(place(), rich({ belongings: [SLIPPERS] })).footfall, TUNING.runNoiseIndoors * TUNING.slippers);
 });

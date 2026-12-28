@@ -55,6 +55,9 @@ export type Favour =
    */
   | { kind: 'tips'; find: Readonly<Record<string, string>>; help: Readonly<Record<string, string>>; otherwise: readonly string[] };
 
+/** Bad manners in a posh house. */
+export type Rudeness = 'running' | 'raspberry' | 'eating';
+
 export interface KidDef {
   id: string;
   name: string;
@@ -75,6 +78,16 @@ export interface KidDef {
   tells?: string;
   /** What a teller of tales shouts when he sees you, when he has told, and when he is bought off. */
   tales?: { saw: readonly string[]; told: readonly string[]; bribed: readonly string[] };
+  /** Somebody too grand to put up with bad manners, though not one of the staff. */
+  minds?: {
+    cone: Cone;
+    /** How many black marks it costs in front of them. */
+    marks: number;
+    /** Said on hearing it without seeing who it was. */
+    heard: { running: string; raspberry: string };
+    /** Said on seeing it. */
+    saw: Readonly<Record<Rudeness, readonly string[]>>;
+  };
 }
 
 export type SmallGame =

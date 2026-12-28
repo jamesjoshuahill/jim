@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type HouseState, NEW_SERVANT, TOO_MANY_MARKS, type Verdict, readState } from '../src/sim/house.ts';
+import { type HouseState, NEW_SERVANT, SLIPPERS, TOO_MANY_MARKS, type Verdict, readState } from '../src/sim/house.ts';
 import type { HouseDef, LevelDef } from '../src/sim/level.ts';
 import { objective, verdictWords } from '../src/sim/story.ts';
 import { type GameEvent, World } from '../src/sim/world.ts';
@@ -124,7 +124,7 @@ function runAbout(w: World, seconds: number, go = true): GameEvent[] {
   for (let t = 0; t < seconds; t += 0.5) events.push(...run(w, 0.5, { dx: Math.round(t * 2) % 2 ? -1 : 1, run: go }));
   return events;
 }
-const marksIn = (events: GameEvent[]): number => events.filter((e) => e.type === 'sawRunning').length;
+const marksIn = (events: GameEvent[]): number => events.filter((e) => e.type === 'sawRude' && e.why === 'running').length;
 
 test('being seen running is a black mark, but not a chase', () => {
   const w = new World(larder({ guards: [watcher] }));
@@ -136,13 +136,90 @@ test('being seen running is a black mark, but not a chase', () => {
   assert.equal(marksIn(runAbout(w, 6)), 1, 'but another if he keeps on');
 });
 
-test('running that is only heard, or seen by a friend, costs nothing', () => {
-  const away = guardDef({ route: [{ x: 6.4, y: 1.5, wait: 1e9, face: 0 }] });
+const away = guardDef({ route: [{ x: 6.4, y: 1.5, wait: 1e9, face: 0 }] });
+
+test('a few steps that are only heard get him told off, and looked round at', () => {
   const w = new World(larder({ guards: [away], kids: [kidDef({ route: [{ x: 6.4, y: 3.4, face: Math.PI }] })] }));
+  run(w, 2);
   w.player.pos = { x: 3, y: 2.5 };
-  const events = runAbout(w, 5);
-  assert.ok(types(events).includes('nags'));
+  assert.ok(types(run(w, 0.2, { dx: 1, run: true })).includes('nags'));
+  run(w, 0.8);
+  assert.ok(Math.abs(w.guards[0]!.facing) > 2, 'he has turned round');
+  assert.equal(w.house!.marks.length, 0, 'but Oliver has stopped');
+  run(w, 3);
+  assert.ok(Math.abs(w.guards[0]!.facing) < 0.1, 'and he goes back to what he was doing');
+});
+
+test('running on behind somebody’s back is a mark once he looks round', () => {
+  const w = new World(larder({ guards: [away] }));
+  run(w, 2);
+  w.player.pos = { x: 3, y: 2.5 };
+  assert.equal(marksIn(runAbout(w, 2)), 1);
+});
+
+test('running is heard right across a room, but not in slippers', () => {
+  const hall = level(['####################', '#..................#', '####################'], {
+    start: { x: 2, y: 1.5 },
+    props: [{ kind: 'cot', x: 9, y: 1.4 }],
+    guards: [guardDef({ route: [{ x: 18, y: 1.5, wait: 1e9, face: 0 }] })],
+    house: { ...def, rooms: [{ id: 'mine', name: 'hall', x: 1, y: 1, w: 18, h: 1 }] },
+  });
+  const heard = (belongings: string[]): boolean => {
+    const w = new World(hall, { ...NEW_SERVANT, belongings });
+    w.player.pos = { x: 2, y: 1.5 };
+    return types(run(w, 0.3, { dx: 1, run: true })).includes('nags');
+  };
+  assert.ok(heard([]));
+  assert.ok(!heard([SLIPPERS]));
+});
+
+test('being seen eating or blowing a raspberry is a black mark', () => {
+  const w = new World(larder({ guards: [watcher] }));
+  w.player.food.push('jam tart');
+  run(w, 2);
+  const events = [...run(w, 0.1, { eat: true }), ...run(w, 0.1, { raspberry: true })];
+  assert.deepEqual(w.house!.marks.map((m) => m.why), ['eating', 'raspberry']);
+  assert.ok(!types(events).includes('heard'), 'he need not ask what it was');
+  assert.ok(!types(events).includes('spotted'));
+});
+
+test('nobody sees what he does behind their back, unless he is right beside them', () => {
+  const w = new World(larder({ guards: [away] }));
+  w.player.food.push('jam tart', 'jam tart');
+  run(w, 2);
+  w.player.pos = { x: 3, y: 2.5 };
+  run(w, 0.1, { eat: true });
   assert.equal(w.house!.marks.length, 0);
+  w.player.pos = { x: 5.2, y: 1.5 };
+  run(w, 0.1, { eat: true });
+  assert.equal(w.house!.marks.length, 1);
+});
+
+test('in front of the gentleman it is two marks, and he says so', () => {
+  const line = ['Outrageous!'];
+  const gentleman = kidDef({
+    route: [{ x: 6.4, y: 2.5, face: Math.PI }],
+    minds: { cone: { range: 6, halfAngle: 0.6 }, marks: 2, heard: { running: 'A horse?', raspberry: 'Plumbing?' }, saw: { running: line, raspberry: line, eating: line } },
+  });
+  for (const rude of [{ raspberry: true }, { eat: true }, { dx: 1, run: true }]) {
+    const w = new World(larder({ kids: [gentleman] }));
+    w.player.food.push('jam tart');
+    run(w, 2);
+    const events = run(w, 0.5, rude);
+    assert.equal(events.filter((e) => e.type === 'displeased').length, 1);
+    assert.equal(w.house!.marks.length, 2);
+    assert.equal(w.phase, 'playing');
+    run(w, 6);
+    run(w, 0.1, { raspberry: true });
+    assert.equal(w.house!.marks.length, TOO_MANY_MARKS, 'the book has room for three');
+    assert.equal(w.phase, 'bed');
+  }
+  const w = new World(larder({ kids: [{ ...gentleman, route: [{ x: 6.4, y: 2.5, face: 0 }] }] }));
+  run(w, 2);
+  w.player.pos = { x: 3, y: 2.5 };
+  const events = run(w, 0.5, { raspberry: true });
+  assert.ok(events.some((e) => e.type === 'kidSays' && e.line === 'Plumbing?'));
+  assert.equal(w.house!.marks.length, 0, 'he only heard it');
 });
 
 test('running from a chase is not a second offence', () => {

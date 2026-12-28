@@ -43,7 +43,6 @@ const SAYINGS: Partial<Record<GameEvent['type'], readonly string[]>> = {
   bullyTold: ['They went that way!', 'It was them! I saw!'],
   forgotYou: ['Now, what was I after?', 'Must have been a pigeon.', 'My feet hurt. Never mind.'],
   spoonMissed: ['One, two... TWO? Where is the other spoon?', 'A spoon is missing! Nobody leave the house!'],
-  sawRunning: ['No running! That is a black mark!', 'Running! In THIS house! Black mark!', 'I saw that! Black mark!'],
   bribed: ['Mmf. I saw nuffink.', 'Pleasure doing business.'],
 };
 
@@ -58,6 +57,12 @@ const NAGS = {
   work: ['Hurry up!', 'Faster, child!', 'Put your back into it!', 'My granny works quicker!', 'Work harder!', 'Chop chop!', 'Is that all you have done?'],
   idle: ['That will not do itself!', 'Did I say you could stop?', 'Get on with it!', 'No dawdling!'],
   running: ['No running!', 'Walk, child, walk!', 'This is not a racecourse!'],
+} as const;
+
+const RUDE = {
+  running: ['No running! That is a black mark!', 'Running! In THIS house! Black mark!', 'I saw that! Black mark!'],
+  raspberry: ['How RUDE! Black mark!', 'Put that tongue away! Black mark!', 'Well, I never! Black mark!'],
+  eating: ['Eating on duty! Black mark!', 'Is that a crumb? Black mark!', 'Chewing! I saw chewing! Black mark!'],
 } as const;
 
 interface Bubble {
@@ -309,8 +314,8 @@ export class PlayScene extends Phaser.Scene {
     this.game.events.emit('sim', event);
     const child = (): Vec => this.world.player.pos;
     if ('guard' in event && event.type !== 'caught') {
-      const lines = event.type === 'nags' ? NAGS[event.about] : event.type === 'remarks' ? [event.line] : SAYINGS[event.type];
-      if (lines) this.say(Phaser.Utils.Array.GetRandom([...lines]), () => event.guard.pos, event.type === 'remarks' ? 3.2 : 1.7);
+      const lines = event.type === 'nags' ? NAGS[event.about] : event.type === 'sawRude' ? RUDE[event.why] : event.type === 'remarks' ? [event.line] : SAYINGS[event.type];
+      if (lines) this.say(Phaser.Utils.Array.GetRandom([...lines]), () => event.guard.pos, event.type === 'remarks' ? 3.2 : event.type === 'sawRude' ? 2.4 : 1.7);
     }
     if ('folk' in event) this.say(event.line, () => event.folk.pos, 1.8 + event.line.length * 0.05);
     if ('kid' in event) {
@@ -318,7 +323,7 @@ export class PlayScene extends Phaser.Scene {
       const { role } = kid.def;
       const shout = role.friend && role.favour.kind === 'racket' ? role.favour.shout : '';
       const { tales } = kid.def;
-      const own = tales && { bullySaw: tales.saw, bullyTold: tales.told, bribed: tales.bribed, racket: null, warned: null, kidSays: null, sneers: null, sneaksOff: null, foiled: null }[event.type];
+      const own = tales && { bullySaw: tales.saw, bullyTold: tales.told, bribed: tales.bribed, racket: null, warned: null, kidSays: null, sneers: null, sneaksOff: null, foiled: null, displeased: null }[event.type];
       const line = 'line' in event ? event.line : event.type === 'racket' ? shout : Phaser.Utils.Array.GetRandom([...own ?? SAYINGS[event.type] ?? ['...']]);
       this.say(line, () => kid.pos, 'line' in event ? 1.6 + line.length * 0.045 : 2);
     }
@@ -509,8 +514,12 @@ export class PlayScene extends Phaser.Scene {
         sound.bell();
         this.say(event.bell.ring, child, 5);
         break;
-      case 'sawRunning':
+      case 'sawRude':
         sound.caught();
+        break;
+      case 'displeased':
+        sound.caught();
+        this.cameras.main.shake(120, 0.004);
         break;
       case 'late':
         sound.caught();
@@ -798,7 +807,8 @@ export class PlayScene extends Phaser.Scene {
       if (guard.suspicion > 0 && guard.mode !== 'chase') doubt(guard, guard.suspicion);
     }
     for (const kid of world.kids) {
-      const { role } = kid.def;
+      const { role, minds } = kid.def;
+      if (minds) cone(kid, minds.cone, 0xf5dfa0, 0.12);
       if (role.friend || kid.mode !== 'idle') continue;
       if (kid.rest === 0) cone(kid, role.cone, 0x9fd08a, 0.13);
       if (kid.suspicion > 0) doubt(kid, kid.suspicion);

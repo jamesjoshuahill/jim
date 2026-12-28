@@ -80,7 +80,8 @@ These came from the user, mostly after playing. Ask before changing one.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed, by a bell.
 - Every day has a bedtime deadline, with a clock on screen. Work left undone when it strikes makes a bad day, and he goes down a rank. Days used to have no limit, and the user always had time to finish and could not tell how long was left.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
-- Being seen running is a black mark too. How many marks he has must be easy to see at a glance.
+- Being seen running, eating or blowing a raspberry is a black mark too. The gentleman tells Oliver off for them as well, and the user suggested a worse punishment there. How many marks he has must be easy to see at a glance.
+- Running is loud: nobody in the same room, the butler above all, can fail to notice it.
 - A snooty footman is his rival: he hides things, blames Oliver and is never sorry. He gets his comeuppance with a trifle.
 - The gentleman is mysterious. His secret is that he was a workhouse boy too.
 - Oliver meets the pedlar outside on his first morning as milk boy, as nothing else would lead him past her after work.
@@ -220,7 +221,7 @@ The whole plan is in [HOUSE.md](HOUSE.md). Oliver starts in the yard, does the j
 | Crispin Sneed, footman | Hall, stairs, library and drawing room | The rival. Tells the butler if he sees Oliver somewhere forbidden. Food keeps him quiet for a while |
 | Dilly, scullery maid | Scullery | A friend: porridge and tips |
 | Bert | Yard | A friend: makes a racket |
-| The gentleman | Bedroom and study | Minds nobody, and says odd things. Stays by his mirror until he is dressed. Oliver has not been told his name |
+| The gentleman | Bedroom and study | Minds bad manners but not trespassing, and says odd things. Stays by his mirror until he is dressed. Oliver has not been told his name |
 | Peg Tuppence, pedlar | Yard | Comes when the day's jobs are done. On the first morning she is there already, to say who she is |
 
 How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
@@ -229,7 +230,10 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 - **His clothes** are `DayDef.wears`, so they change in the morning with the rank, and a demotion takes them away. A milk boy still wears his own old clothes. The footman's uniform is the same livery as Sneed's, without the wig. Each outfit is a style in `src/art/people.ts`, used in the house, the tea tray game and on the title screen. In bed he always wears a nightcap.
 - **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
 - **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
-- **Seen running** by the staff, for a third of a second or more, is a black mark on the spot, with no chase (`watchForRunning`). At most one every 6 seconds. Only being heard gets him told off, which is a warning. It does not count during a chase or in a forbidden room, where being caught already costs a mark, and Sneed does not count as staff.
+- **Seen running** by the staff, for a third of a second or more, is a black mark on the spot, with no chase (`watchForRunning`). At most one every 6 seconds. Stopping when told off costs nothing. Bad manners do not count during a chase, or with the staff in a forbidden room, where being caught already costs a mark, and Sneed does not count as staff.
+- **Bad manners** (`House.misbehave`) are running, eating and blowing a raspberry. They count if somebody is looking, or is within 2 tiles, even behind their back. Eating what he bought or was given counts too, so he has to find a quiet corner. Two raspberries are two marks.
+- **In front of the gentleman** they cost two marks (`KidDef.minds`), as the agent's answer to "maybe the punishment should be worse". He minds them even in a room Oliver may not enter, and his cone is drawn like the staff's.
+- **Running is heard** by everybody in the same room, however big, and 7 tiles off elsewhere in the house. Whoever hears it tells him off and looks round, so if he runs on they see him. In soft slippers only the distance counts, and it is halved. The workhouse and the streets keep their quieter running, as their difficulty is measured with it.
 - **The attic** is seven bedrooms along a passage, made by `bedrooms()` in `src/sim/levels/house.ts` from thin `partition` props, as walls a whole square thick would leave no room. Nothing can be reached through one (`Place.walledOff`). A `bed` whose `id` is a person's is theirs. All the attic is allowed, and servants work all day, so nobody is in bed until Oliver is.
 - **Bedtime** starts with `PlayScene.lightsOut()`: a few seconds looking along the dark attic with everybody asleep, which Space cuts short. Then come the picture of Oliver's room and the butler's book (`BedtimeScene`).
 - **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.

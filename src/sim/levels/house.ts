@@ -282,7 +282,8 @@ const kids: KidDef[] = [
     lines: [
       'New, are you? I saved you some porridge. It is only a bit burnt.',
       'Three black marks and it is straight to bed. Mr Starch writes them in his book.',
-      'Never let them see you run. That is a black mark! Run when nobody is looking, like I do.',
+      'Never let them see you run, or eat, or blow a raspberry. That is a black mark! I do all three in the coal hole.',
+      'Mind your manners near the master. In front of him it is two black marks!',
       'Nobody minds where you go on the back stairs. It is the rooms you have to watch.',
       'Finish every job, then go up to bed. Yours is the smallest room in the attic. That is how you get promoted.',
       'I have never been past the dining room. They say the master hardly sleeps.',
@@ -342,6 +343,16 @@ const kids: KidDef[] = [
     ],
     waitsFor: 'dress',
     role: { friend: true, favour: { kind: 'tip' } },
+    minds: {
+      cone: { range: 6, halfAngle: 0.6 },
+      marks: 2,
+      heard: { running: 'Is that a horse? In my house? Walk!', raspberry: 'What was that? I do hope it was the plumbing.' },
+      saw: {
+        running: ['Running? In front of ME? Outrageous! Two black marks!', 'This is a house, not a horse race! Two black marks!'],
+        raspberry: ['A raspberry? At ME? Outrageous! Two black marks!', 'How dare you! And how did you make it so loud? Two black marks!'],
+        eating: ['Eating? In front of ME? With your mouth open? Two black marks!', 'Crumbs! On my carpet! Outrageous! Two black marks!'],
+      },
+    },
     lines: [
       'Hm? Ah. You are the one from Grimstone Road. No, no. Nobody told me.',
       'Do they feed you enough? They must feed you enough. I shall ask twice.',
@@ -440,7 +451,7 @@ const cook: ShopDef = {
   id: 'cook',
   name: 'Mrs Suet, cook',
   hello: 'Paying, are you? Well! There is a first time for everything.',
-  sold: 'Eat it slowly. No, slower than that.',
+  sold: 'Now eat it where nobody can see you. That includes me.',
   poor: 'No coins, no crumbs.',
   goods: [
     { id: 'currant bun', name: 'Currant bun', price: 1, note: 'Small, but honest.', food: true },

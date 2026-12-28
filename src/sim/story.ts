@@ -57,6 +57,8 @@ function houseObjective(house: House, { spots, place, player }: World): Objectiv
 export function markLine({ why, where, by }: BlackMark): string {
   if (why === 'late') return `Late: ${where?.toLowerCase()}.`;
   if (why === 'running') return `Seen running, by ${by}.`;
+  if (why === 'raspberry') return `Blew a raspberry in front of ${by}.`;
+  if (why === 'eating') return `Seen eating, by ${by}.`;
   return why === 'pinching' ? `Caught with sticky fingers, by ${by}.` : `Found in ${where}, by ${by}.`;
 }
 

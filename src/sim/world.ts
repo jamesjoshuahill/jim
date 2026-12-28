@@ -20,10 +20,16 @@ export const TUNING = {
   catchDistance: 0.7,
   /** Someone awake notices you this close, whichever way they face. */
   bumpDistance: 0.9,
+  /** Bad manners this close are noticed even behind somebody's back. */
+  besideDistance: 2,
+  /** How long someone looks round for whoever is running. */
+  glanceTime: 1.2,
   noticeNear: 0.3,
   noticeFar: 1.2,
   calmPerSecond: 0.5,
   runNoise: 3.6,
+  /** Bare boards and high ceilings: at the house running carries further, and fills any room it is in. */
+  runNoiseIndoors: 7,
   runNoiseEvery: 0.35,
   /** In soft slippers noise carries this fraction as far. */
   slippers: 0.5,
@@ -104,6 +110,12 @@ export const NO_INPUT: Input = {
 
 export type GuardMode = 'patrol' | 'asleep' | 'investigate' | 'search' | 'munch' | 'chase' | 'waking';
 
+/** Looking round at a noise, without going to see. */
+export interface Glance {
+  at: Vec;
+  left: number;
+}
+
 export interface Guard extends Walker {
   readonly def: GuardDef;
   mode: GuardMode;
@@ -119,6 +131,7 @@ export interface Guard extends Walker {
   nagIn: number;
   /** Where they last saw or heard something. */
   target: Vec | null;
+  glance: Glance | null;
 }
 
 /** `telling` means running to fetch a grown-up; `bribed` means busy eating; `sneaking` means off to spoil something. */
@@ -137,6 +150,7 @@ export interface Kid extends Walker {
   favourDone: boolean;
   /** Where the bully saw you. */
   sawAt: Vec | null;
+  glance: Glance | null;
 }
 
 export interface Player {
@@ -295,6 +309,7 @@ export class World {
       wary: 0,
       nagIn: 0,
       target: null,
+      glance: null,
     }));
     this.kids = level.kids.map((def) => ({
       def,
@@ -311,6 +326,7 @@ export class World {
       sneerIn: 0,
       favourDone: false,
       sawAt: null,
+      glance: null,
     }));
     this.resetPeople();
     this.street = level.street ? new Street(this, level.street) : null;
@@ -391,7 +407,8 @@ export class World {
 
   /** How far running can be heard. */
   get footfall(): number {
-    return TUNING.runNoise * (this.house?.belongings.includes(SLIPPERS) ? TUNING.slippers : 1);
+    if (!this.house) return TUNING.runNoise;
+    return TUNING.runNoiseIndoors * (this.house.belongings.includes(SLIPPERS) ? TUNING.slippers : 1);
   }
 
   /** Whether the staff would object to Oliver as he is. In service that depends on the room, elsewhere on looking busy. */
@@ -475,6 +492,17 @@ export class World {
     const { range, halfAngle } = guard.def.cone;
     // Once they are after you they look about more, and further.
     return this.inView(guard, guard.mode === 'chase' ? { range: range * 1.25, halfAngle: 1.2 } : { range, halfAngle });
+  }
+
+  /** Whether bad manners would be noticed: in front of their eyes, or right beside them. */
+  notices(who: Guard | Kid, cone: Cone): boolean {
+    if (this.player.hiddenIn || this.grace > 0) return false;
+    if ('nagIn' in who) {
+      if (this.inSight(who)) return true;
+      if (['asleep', 'waking', 'munch'].includes(who.mode)) return false;
+    }
+    const { pos } = this.player;
+    return this.inView(who, cone) || (dist(who.pos, pos) < TUNING.besideDistance && this.place.clearView(who.pos, pos));
   }
 
   private inView(who: Walker, cone: Cone): boolean {
@@ -572,6 +600,7 @@ export class World {
       player.food.pop();
       player.energy = Math.min(100, player.energy + (FOOD_FILLS[name] ?? 20));
       this.events.push({ type: 'ate', name });
+      this.house?.misbehave('eating');
     }
   }
 
@@ -665,7 +694,10 @@ export class World {
     if (this.raspberryCooldown > 0) return;
     this.raspberryCooldown = TUNING.raspberryCooldown;
     this.events.push({ type: 'raspberry' });
-    this.makeNoise(this.player.pos, TUNING.raspberryNoise);
+    // Whoever saw it has no need to come and find out what it was.
+    const witness = this.house?.misbehave('raspberry');
+    this.makeNoise(this.player.pos, TUNING.raspberryNoise, false, witness);
+    this.house?.overheard('raspberry', TUNING.raspberryNoise);
   }
 
   private movePlayer(input: Input, dt: number): void {
@@ -684,14 +716,15 @@ export class World {
       if (this.stepNoise <= 0) {
         this.stepNoise = TUNING.runNoiseEvery;
         this.makeNoise(player.pos, this.footfall, true);
+        this.house?.overheard('running', this.footfall);
       }
     }
   }
 
   // --- the grown-ups ----------------------------------------------------
 
-  private hears(guard: Guard, at: Vec, radius: number): boolean {
-    return dist(guard.pos, at) <= (this.place.clearView(guard.pos, at) ? radius : radius * TUNING.muffled);
+  hears(who: Walker, at: Vec, radius: number): boolean {
+    return dist(who.pos, at) <= (this.place.clearView(who.pos, at) ? radius : radius * TUNING.muffled);
   }
 
   /** "Stop, thief!" Constables in earshot come, and know whom to look for. */
@@ -703,21 +736,38 @@ export class World {
     }
   }
 
-  private makeNoise(at: Vec, radius: number, footsteps = false): void {
+  private makeNoise(at: Vec, radius: number, footsteps = false, ignoredBy: Guard | Kid | null = null): void {
     for (const guard of this.guards) {
-      if (!this.hears(guard, at, radius)) continue;
+      if (guard === ignoredBy) continue;
+      if (!this.hears(guard, at, radius) && !(footsteps && this.house?.echoes(guard.pos))) continue;
       // Children run about the streets all day.
       if (footsteps && this.street && guard.wary <= 0) continue;
       // Someone hurrying about their chores gets told off, not followed.
-        if (footsteps && !this.minded && guard.def.staff && guard.mode !== 'asleep') this.tellOff(guard);
+      if (footsteps && !this.minded && guard.def.staff && guard.mode !== 'asleep') this.tellOff(guard);
       else this.lure(guard, at);
     }
   }
 
   private tellOff(guard: Guard): void {
-    if (guard.nagIn > 0 || guard.mode === 'chase' || guard.mode === 'munch' || guard.mode === 'waking') return;
+    if (guard.mode === 'chase' || guard.mode === 'munch' || guard.mode === 'waking') return;
+    // At the house they look round to see who it is, and then it is a black mark.
+    if (this.house) this.glanceAt(guard, this.player.pos);
+    if (guard.nagIn > 0) return;
     guard.nagIn = TUNING.nagEvery;
     this.events.push({ type: 'nags', guard, about: 'running' });
+  }
+
+  glanceAt(who: Guard | Kid, at: Vec): void {
+    who.glance = { at: { ...at }, left: TUNING.glanceTime };
+  }
+
+  /** Returns true while they are looking round, and not going anywhere. */
+  private looksRound(who: Guard | Kid, dt: number): boolean {
+    if (!who.glance) return false;
+    turnTowards(who, who.glance.at, dt);
+    who.glance.left -= dt;
+    if (who.glance.left <= 0) who.glance = null;
+    return true;
   }
 
   private lure(guard: Guard, at: Vec): void {
@@ -762,6 +812,7 @@ export class World {
       return;
     }
     guard.suspicion = Math.max(0, before - TUNING.calmPerSecond * dt);
+    if ((guard.mode === 'patrol' || guard.mode === 'search') && this.looksRound(guard, dt)) return;
 
     switch (guard.mode) {
       case 'patrol':
@@ -937,6 +988,7 @@ export class World {
   private updateKid(kid: Kid, dt: number): void {
     kid.moving = false;
     kid.rest = Math.max(0, kid.rest - dt);
+    if (this.looksRound(kid, dt)) return;
     const { role } = kid.def;
     if (role.friend) this.updateFriend(kid, dt);
     else this.updateBully(kid, role.cone, dt);
@@ -1129,6 +1181,7 @@ export class World {
       guard.routeIndex = 0;
       guard.timer = 0;
       guard.target = null;
+      guard.glance = null;
     }
     for (const kid of this.kids) {
       const first = kid.def.route[0]!;
@@ -1144,6 +1197,7 @@ export class World {
       kid.routeIndex = 0;
       kid.rest = 0;
       kid.sawAt = null;
+      kid.glance = null;
       if (kid.def.role.friend && kid.def.role.favour.kind === 'racket') kid.favourDone = false;
     }
   }
