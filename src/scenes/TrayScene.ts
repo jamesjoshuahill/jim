@@ -3,7 +3,7 @@ import { LURKER, paintLurker, trifle } from '../art/finale.ts';
 import { teaThings } from '../art/furniture.ts';
 import { FRAMES, sleeveOf } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
-import { ABOVE, BELOW, PACE, RISE, WAITER, WAITER_SIZE, paintCat, paintRug, paintStretch, paintWaiter } from '../art/tray.ts';
+import { ABOVE, BELOW, PACE, RISE, SUDS, WAITER, WAITER_SIZE, paintCat, paintRug, paintSoap, paintStretch, paintWaiter } from '../art/tray.ts';
 import { setMood } from '../music.ts';
 import type { JimLook } from '../sim/level.ts';
 import { clockTime } from '../sim/story.ts';
@@ -18,6 +18,7 @@ const KEYS = { left: 'LEFT', right: 'RIGHT', a: 'A', d: 'D', space: 'SPACE', p: 
 const WORDS: Record<TrayEvent['type'], readonly string[]> = {
   rug: ['Whoops! Rug!', 'Who rucked that up?'],
   cat: ['Not now, puss!', 'Shoo! Lovely cat. Shoo!'],
+  soap: ['Whoa! Soap!', 'Wheeee! I mean, oh no!'],
   foot: ['Mind my foot, do.', 'Oh! Were you walking there?', 'So sorry. I am not.'],
   spilt: ['Oh, crumbs. And tea.', 'It was too full anyway.', 'The carpet was thirsty.', 'Mop, mop, mop.'],
   served: ['Your tea is served!'],
@@ -104,6 +105,7 @@ export class TrayScene extends Phaser.Scene {
       });
       draw(this, 'cat', 130, 104, 2, paintCat);
       draw(this, 'rucked-rug', 156, 50, 2, paintRug);
+      draw(this, 'suds', SUDS.width, SUDS.height, 2, (c) => paintSoap(c, TRAY.soapLength * PACE));
     }
     if (def.load === 'trifle' && !this.textures.exists('trifle-things')) {
       draw(this, 'trifle-things', 160, 90, 2, (c) => {
@@ -118,8 +120,12 @@ export class TrayScene extends Phaser.Scene {
     this.sleeve = Phaser.Display.Color.HexStringToColor(sleeveOf(look)).darken(25).color;
     for (const h of def.hazards) {
       if (h.kind === 'foot') {
-        // Sneed himself, who always seems to have got there first. The toe of his shoe is at the hazard.
+        // Sneed himself. The toe of his shoe is at the hazard.
         this.way.add(this.add.image(h.at * PACE - 48, this.floorAt(h.at) + 5, 'lurker').setOrigin(0, 317 / LURKER.height).setScale(1 / 2));
+        continue;
+      }
+      if (h.kind === 'soap') {
+        this.way.add(this.add.image(h.at * PACE, this.floorAt(h.at) + 5, 'suds').setOrigin(0, SUDS.floor / SUDS.height).setScale(1 / 2));
         continue;
       }
       const pic = this.add.image(h.at * PACE, this.floorAt(h.at) + 5, h.kind === 'cat' ? 'cat' : 'rucked-rug').setOrigin(0.5, 0.92).setScale(1 / 2);
@@ -131,7 +137,7 @@ export class TrayScene extends Phaser.Scene {
     this.pot = this.add.image(0, 0, def.load === 'trifle' ? 'trifle-things' : 'tea-things').setOrigin(0.5, (def.load === 'trifle' ? 74 : 66) / 90).setScale(1 / 2);
 
     panel(this, 16, 14, 560, 48);
-    label(this, 34, 26, def.load === 'trifle' ? 'Carry up the Great Trifle. Mind the foot!' : 'Carry up the tea, and keep the tray level', 21);
+    label(this, 34, 26, def.load === 'trifle' ? 'Carry up the Great Trifle. Mind your feet, and his!' : 'Carry up the tea, and keep the tray level', 21);
     this.clock = this.start.day ? dayClock(this, 588, 14) : null;
     panel(this, VIEW.width - 396, 14, 380, 48);
     this.tea = label(this, VIEW.width - 378, 26, '', 21);
@@ -186,6 +192,7 @@ export class TrayScene extends Phaser.Scene {
       this.splash();
     } else if (type === 'rug' || type === 'foot') sound.thump();
     else if (type === 'cat') sound.miaow();
+    else if (type === 'soap') sound.whistle();
     else {
       sound.done();
       this.leaving = true;
@@ -216,7 +223,7 @@ export class TrayScene extends Phaser.Scene {
     const clock = this.time.now / 1000;
     this.way.setPosition(FEET.x - tray.at * PACE, FEET.y - this.floorAt(tray.at));
     const still = !this.ready || this.leaving || tray.mopping > 0 || keys.space.isDown;
-    this.waiter.setTexture(`waiter-${this.start.look}-${still ? 0 : 1 + (Math.floor(clock * 7) % 4)}`);
+    this.waiter.setTexture(`waiter-${this.start.look}-${still ? 0 : tray.skidding ? 1 : 1 + (Math.floor(clock * 7) % 4)}`);
     const leaning = still ? 0 : Number(keys.right.isDown || keys.d.isDown) - Number(keys.left.isDown || keys.a.isDown);
     this.waiter.setAngle(leaning * 5);
     // The cat keeps him company for as long as it is a nuisance.

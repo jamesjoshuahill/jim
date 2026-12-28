@@ -34,11 +34,11 @@ export const PARTY_WISH: Wish = {
   wants: ['smart'],
   not: ['warm'],
 };
-/** Up from the kitchen to the dining room, past rather a lot of Sneed. */
+/** Up from the kitchen to the dining room, with Sneed waiting by the door. */
 export const TRIFLE_WAY: TrayDef = {
   load: 'trifle',
   way: [{ kind: 'passage', length: 7 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 12 }],
-  hazards: [{ kind: 'foot', at: 4, push: 1 }, { kind: 'cat', at: 10, push: -1 }, { kind: 'foot', at: 17, push: -1 }, { kind: 'foot', at: 23, push: 1 }],
+  hazards: [{ kind: 'rug', at: 4, push: 1 }, { kind: 'cat', at: 10, push: -1 }, { kind: 'soap', at: 17, push: -1 }, { kind: 'foot', at: 23, push: 1 }],
 };
 
 /** What is said by the fire about each clue: what Jim found, and what it was. */

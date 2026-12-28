@@ -412,7 +412,7 @@ const jobs: JobDef[] = [
       kind: 'tray', to: { x: 33.2, y: 5 },
       tray: {
         way: [{ kind: 'passage', length: 8 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }, { kind: 'stairs', length: 8 }, { kind: 'passage', length: 5 }],
-        hazards: [{ kind: 'cat', at: 4, push: 1 }, { kind: 'rug', at: 19, push: -1 }, { kind: 'cat', at: 30, push: -1 }, { kind: 'rug', at: 44, push: 1 }],
+        hazards: [{ kind: 'cat', at: 4, push: 1 }, { kind: 'rug', at: 19, push: -1 }, { kind: 'soap', at: 30, push: -1 }, { kind: 'rug', at: 44, push: 1 }],
       },
     },
   },

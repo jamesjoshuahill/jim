@@ -1,7 +1,7 @@
 /** Something in the way. `push` is which way it tips the tray: -1 is left, 1 is right. */
 export interface Hazard {
-  /** The foot is Sneed's, and trips Jim just as a rug does. */
-  kind: 'rug' | 'cat' | 'foot';
+  /** The foot is Sneed's, and trips Jim just as a rug does. Soap makes him skid. One cat, one Sneed and one bucket at most: there is only one of each in the house. */
+  kind: 'rug' | 'cat' | 'foot' | 'soap';
   /** How far along the way it is. */
   at: number;
   push: -1 | 1;
@@ -29,6 +29,10 @@ export const TRAY = {
   /** The cat winds round his ankles for this far, leaning on him all the while. */
   catLength: 2,
   catPush: 1.3,
+  /** A soapy puddle this long, which he shoots across this many times faster, with a jolt as his feet go. */
+  soapLength: 2.2,
+  skid: 1.9,
+  slip: 0.6,
   /** Standing still to mop up a spill. */
   mopping: 1.8,
 } as const;
@@ -90,6 +94,11 @@ export class Tray {
     return this.def.hazards.find((h) => h.kind === 'cat' && this.at >= h.at && this.at < h.at + TRAY.catLength) ?? null;
   }
 
+  /** Sliding across a soapy puddle. */
+  get skidding(): boolean {
+    return this.def.hazards.some((h) => h.kind === 'soap' && this.at >= h.at && this.at < h.at + TRAY.soapLength);
+  }
+
   step(input: TrayInput, dt: number): TrayEvent[] {
     if (this.done) return [];
     const events: TrayEvent[] = [];
@@ -104,7 +113,7 @@ export class Tray {
       return events;
     }
 
-    this.at += TRAY.speed * this.pace * dt;
+    this.at += TRAY.speed * this.pace * (this.skidding ? TRAY.skid : 1) * dt;
     let push = TRAY.tip * this.tilt + TRAY.lean * Math.sign(input.lean);
     push += TRAY.sway[this.footing().kind] * Math.sin(this.at * 2.3 + 0.6);
     push += TRAY.catPush * (this.cat()?.push ?? 0);
@@ -112,7 +121,7 @@ export class Tray {
       if (this.at < h.at || this.met.has(h)) continue;
       this.met.add(h);
       events.push({ type: h.kind });
-      if (h.kind !== 'cat') this.spin += TRAY.trip * h.push;
+      if (h.kind !== 'cat') this.spin += (h.kind === 'soap' ? TRAY.slip : TRAY.trip) * h.push;
     }
     this.spin += (push - TRAY.damping * this.spin) * dt;
     this.tilt += this.spin * dt;

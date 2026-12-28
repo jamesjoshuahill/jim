@@ -94,6 +94,25 @@ export function paintCat(c: Ctx): void {
   line(c, [84, 56, 98, 60], '#a8434c', 5);
 }
 
+/** Somebody has washed the floor, and left the soap. The puddle starts at the left edge of the picture, `SUDS.floor` down. */
+export const SUDS = { width: 230, height: 190, floor: 176 } as const;
+export function paintSoap(c: Ctx, puddle: number): void {
+  const y = SUDS.floor;
+  // The mop leans on the wall, in its bucket.
+  const x = puddle + 14;
+  line(c, [x + 4, y - 40, x + 30, y - 168], '#a07a50', 6);
+  softShadow(c, x, y, 36, 8, 0.6);
+  poly(c, [[x - 27, y - 46], [x + 27, y - 46], [x + 21, y], [x - 21, y]], fade(c, x - 27, 0, x + 27, 0, '#a4a5ae', '#dcdce2', '#6d6e78'));
+  for (const d of [-36, -12]) line(c, [x - 24, y + d, x + 24, y + d], 'rgba(40,40,52,0.45)', 2.5);
+  oval(c, x, y - 46, 27, 7, '#5d6a78');
+  for (let i = 0; i < 7; i++) oval(c, x - 20 + i * 6.5, y - 49 - (i % 3) * 4, 7, 6, i % 2 ? '#f4f8fb' : '#d8e6ee');
+  // Water, suds and the soap itself.
+  oval(c, puddle / 2, y + 2, puddle / 2, 8, 'rgba(150,195,215,0.85)');
+  oval(c, puddle / 2 - 12, y, puddle * 0.33, 3.5, 'rgba(235,248,255,0.8)');
+  for (let i = 0; i < 11; i++) oval(c, 14 + i * ((puddle - 28) / 10), y - chance(i, 8) * 6, 4 + chance(i, 9) * 5, 4 + chance(i, 9) * 4, i % 2 ? 'rgba(255,255,255,0.9)' : 'rgba(214,232,242,0.9)');
+  box(c, 26, y - 14, 34, 14, 5, fade(c, 0, y - 14, 0, y, '#f3a9b8', '#c9748a'));
+}
+
 /** A rug that somebody meant to straighten. */
 export function paintRug(c: Ctx): void {
   blob(c, [[2, 42], [10, 32], [40, 34], [54, 8], [72, 6], [82, 32], [112, 24], [128, 40], [150, 42], [110, 46], [40, 46]], '#8d3a35');

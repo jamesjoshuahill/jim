@@ -73,6 +73,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - Cutlery is laid working inwards towards the plate, course by course, so the pudding's is nearest the plate. Forks go on the left, knives and spoons on the right.
 - There is always wine and water. The wine glass goes above the main course knife, and the water glass to the right of it.
 - Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
+- On one trip with the tray there is never more than one footman trying to trip Jim, or more than one cat: two of either looked odd. The user asked for another kind of trip hazard as well.
 - The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
 - The attic is cut up into bedrooms, one for each servant, and Jim's is the smallest. At bedtime the others are seen asleep in theirs, and the bedtime picture shows Jim in his bed.
 - Jim's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper.
@@ -256,7 +257,7 @@ How it works (`src/sim/house.ts`, owned by `World` when a level has a `house`):
 
 Setting the table (`src/sim/table.ts`, drawn by `src/scenes/TableScene.ts`) is a small game. `planMenu()` picks a starter, a main course and a pudding from `DISHES`, never a dish from the menu before, and `settingFor()` works out the one right setting. Some puddings need only a fork or a spoon, and a starter may use the same cutlery as the main course, so the menu has to be read. The sides of a plate offer only as many spots as they need, so there is never a gap to puzzle over. The card also gives Mr Starch's rules. A table that Sneed has muddled gets a new menu too. `PlayScene.playSmallGame()` launches it, the others and the chimney. The house stands still meanwhile. Wrong pieces wobble and come back, so it cannot be failed, and he cannot start it while being chased.
 
-Carrying the tea (`src/sim/tray.ts`, `src/scenes/TrayScene.ts`) starts at the tray in the kitchen and ends with Jim upstairs. He walks by himself and the player leans to keep the tray level, over a rucked-up rug and past a cat. Holding Space stands still and steadies it. A spill only costs time. The numbers are in `TRAY`.
+Carrying the tea (`src/sim/tray.ts`, `src/scenes/TrayScene.ts`) starts at the tray in the kitchen and ends with Jim upstairs. He walks by himself and the player leans to keep the tray level, over a rucked-up rug and past a cat. On the last day, and with the trifle, there is a soapy puddle too: he skids across it nearly twice as fast, with a jolt to the tray. Holding Space stands still and steadies it. A spill only costs time. The numbers are in `TRAY`.
 
 Dressing the gentleman (`src/sim/wardrobe.ts`, `src/scenes/WardrobeScene.ts`): he hints, and the player offers a hat, a coat and boots. Each thing has traits, each wish wants some and not others, and exactly one thing on each rack suits. There are three wishes, a different one each day. Refusals are the only penalty.
 
@@ -266,7 +267,7 @@ Dressing the gentleman (`src/sim/wardrobe.ts`, `src/scenes/WardrobeScene.ts`): h
 - **The order and the words** are data in `src/sim/finale.ts`: a list of beats, each a line of talk, the fire, or a small game. It only goes forwards, so nothing can be failed, and it never touches rank or wages. `src/scenes/FinaleScene.ts` plays it over four pictures from `src/art/finale.ts`.
 - **By the study fire** Jim brings up each clue he found, and then the secret is told whatever he found. Mr Larkspur was number 27 at Grimstone, named after the flowers he was found under, and he left in a basket of washing.
 - **The party** has the fire (hold Space), then dressing him, two places at the grand table, and the Great Trifle. They are the same small games, with no clock.
-- **The trifle** is the tray game with `TrayDef.load`, and Sneed's foot as a hazard that trips like the rug. At the table he falls over the cat and wears it. Mrs Suet made two.
+- **The trifle** is the tray game with `TrayDef.load`, and Sneed's foot as a hazard that trips like the rug, once, just before the dining room. At the table he falls over the cat and wears it. Mrs Suet made two.
 - **The kidnap** is Signor Bombazine's, in a black carriage that turns out to be striped. The mouse goes too, in Jim's pocket, if he has her. Mr Larkspur's last words are that Jim can get out of anything, so that it ends hopefully.
 - **To see it at once** with `npm run dev`, type `jim.scene.stop('title').start('finale')` in the browser console on the title screen.
 

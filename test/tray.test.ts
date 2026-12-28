@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pace } from '../src/sim/hunger.ts';
+import { TRIFLE_WAY } from '../src/sim/finale.ts';
 import { house } from '../src/sim/levels/house.ts';
 import { TRAY, Tray, type TrayDef } from '../src/sim/tray.ts';
 import { DT, carryTea } from './helpers.ts';
@@ -39,8 +40,8 @@ test('standing still steadies the tray, but takes time', () => {
   assert.ok(t.time > time + 1.9 && t.spills === 0);
 });
 
-test('the rug and the cat each push the way they say', () => {
-  for (const kind of ['rug', 'cat'] as const) for (const push of [-1, 1] as const) {
+test('the rug, the cat and the soap each push the way they say', () => {
+  for (const kind of ['rug', 'cat', 'soap'] as const) for (const push of [-1, 1] as const) {
     const [plain, pushed] = [new Tray(flat), new Tray({ ...flat, hazards: [{ kind, at: 0.2, push }] })];
     steps(plain, 0.6);
     assert.ok(steps(pushed, 0.6).includes(kind));
@@ -75,4 +76,26 @@ test('every hazard is on the way, and the stairs only go up', () => {
     for (const h of tray.hazards) assert.ok(h.at > 0 && h.at + TRAY.catLength < t.length);
     for (let at = 0; at < t.length; at++) assert.ok(t.footing(at + 1).height >= t.footing(at).height);
   }
+});
+
+test('soap sends him skidding along, but only as far as the puddle goes', () => {
+  const t = new Tray({ ...flat, hazards: [{ kind: 'soap', at: 1, push: 1 }] });
+  const pace = (): number => {
+    const from = t.at;
+    t.step({ lean: 0, steady: false }, DT);
+    t.tilt = 0;
+    return (t.at - from) / DT;
+  };
+  while (t.at < 1) assert.ok(Math.abs(pace() - TRAY.speed) < 1e-6);
+  while (t.skidding) assert.ok(Math.abs(pace() - TRAY.speed * TRAY.skid) < 1e-6);
+  assert.ok(t.at >= 1 + TRAY.soapLength && t.at < 1.2 + TRAY.soapLength);
+  assert.ok(Math.abs(pace() - TRAY.speed) < 1e-6);
+});
+
+test('nobody meets two cats, two Sneeds or two buckets on one trip', () => {
+  const ways = [...teas.map((tea) => tea.tray), TRIFLE_WAY];
+  for (const { hazards } of ways) for (const kind of ['cat', 'foot', 'soap'] as const) {
+    assert.ok(hazards.filter((h) => h.kind === kind).length <= 1, kind);
+  }
+  assert.ok(ways.some((w) => w.hazards.some((h) => h.kind === 'soap')));
 });
