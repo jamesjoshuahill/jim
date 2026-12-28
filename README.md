@@ -2,6 +2,8 @@
 
 A cheeky 2D sneaking game set in Victorian England. You are ten years old and you are leaving the workhouse tonight. After that, there is all of London, and then a place in a very posh house.
 
+[Play it online](https://jamesjoshuahill.github.io/jim/). You need a keyboard.
+
 ## Run it
 
 Needs Node 24.
@@ -62,3 +64,5 @@ To carry the tea, lean left and right with the arrows to keep the tray level. Ho
 ## Work on it
 
 `npm run typecheck`, `npm test` and `npm run build`. The design is in [docs/DESIGN.md](docs/DESIGN.md).
+
+Pushes to `main` publish the site to GitHub Pages, if the tests and the build pass.
