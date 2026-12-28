@@ -88,6 +88,10 @@ These came from the user, mostly after playing. Ask before changing one.
 - Wages buy things that help, things for Jim's attic room (above all a pet mouse), and food from the cook.
 - It ends with the secret, then a grand dinner party that uses every job and cannot demote him. A guest who talks of the circus sends him to a carriage for a present, and kidnaps him.
 
+**Publishing**
+
+- The game is published on GitHub Pages, at https://jamesjoshuahill.github.io/jim/, the same way as the user's game tumble. Every push to `main` tests, builds and publishes it (`.github/workflows/pages.yml`), so merging into `main` puts it live.
+
 ## Decisions made while building
 
 These are the agents' own choices. Change them if you have a good reason.
