@@ -28,6 +28,8 @@ export interface Scenery {
   /** Placed by row of wall, `down` screen units below its top. */
   notices: readonly { x: number; y: number; down: number; lines: readonly string[] }[];
   doors?: readonly { x: number; y: number; colour: string }[];
+  /** Doors in a wall on the right of a room, seen from the side. `x` is the inside of the wall, `y` the middle of the door. */
+  sideDoors?: readonly { x: number; y: number; colour: string }[];
   /** Shop windows, `w` tiles wide. */
   shops?: readonly { x: number; y: number; w: number; colour: string; name: string }[];
   /** Chimney stacks on the roofs, and the lines where two slopes meet. */
@@ -62,7 +64,7 @@ export const SCENERY: Record<LevelId, Scenery> = {
       { x: 10, y: 21, down: 15, lines: ['CAKES ARE', 'COUNTED'] },
       { x: 35.8, y: 21, down: 15, lines: ['WASH HANDS', 'then feet'] },
     ],
-    doors: [{ x: 30.6, y: 14, colour: '#2f4f45' }],
+    sideDoors: [{ x: 39, y: 17.9, colour: '#2f4f45' }],
   },
   workhouse: {
     day: false,

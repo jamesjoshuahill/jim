@@ -114,15 +114,15 @@ const props: PropDef[] = [
   { kind: 'spectacles', id: 'dinner', x: 12.6, y: 19.9, angle: 0.2 },
 
   // Front hall
-  { kind: 'doormat', x: 30.6, y: 15.4 },
+  { kind: 'doormat', x: 38.6, y: 17.9, angle: UP },
   { kind: 'brass', x: 22.7, y: 15.6 },
   { kind: 'fireplace', x: 25.4, y: 15.3 },
   { kind: 'clock', x: 27.8, y: 15.3 },
   { kind: 'rug', x: 30.6, y: 17.9, w: 6, h: 1.8 },
   { kind: 'bench', x: 34, y: 15.4, w: 1.7 },
   { kind: 'cupboard', x: 37.6, y: 15.4 },
-  { kind: 'brass', x: 38.3, y: 18.6 },
-  { kind: 'plant', x: 32.4, y: 15.6 },
+  { kind: 'brass', x: 38.4, y: 19.6 },
+  { kind: 'plant', x: 31, y: 15.6 },
   { kind: 'basket', x: 23, y: 20.4 },
 
   // Kitchen

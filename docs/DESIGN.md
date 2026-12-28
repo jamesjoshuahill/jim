@@ -71,6 +71,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - A good day means promotion, with better jobs and more pay. A bad day means going down a rank.
 - At table the fork goes on the left, and the spoon on the right between the plate and the knife.
 - Setting the table, carrying the tea tray and dressing the gentleman are small games. Other jobs, such as making the fire, are hold Space.
+- The front door is in the outside wall, at the right-hand end of the front hall, not in the middle of the house.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
 - A snooty footman is his rival: he hides things, blames Oliver and is never sorry. He gets his comeuppance with a trifle.

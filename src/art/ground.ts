@@ -428,6 +428,7 @@ function paintDecorations(c: Ctx, scenery: Scenery): void {
   for (const x of scenery.moonlit) paintWindow(c, x * T - 15, 0, false);
   for (const { x, y, w, colour, name } of scenery.shops ?? []) paintShop(c, x * T, y * T, w * T, colour, name);
   for (const { x, y, colour } of scenery.doors ?? []) paintDoor(c, x * T, y * T, colour);
+  for (const { x, y, colour } of scenery.sideDoors ?? []) paintSideDoor(c, x * T, y * T, colour);
   for (const n of scenery.notices) notice(c, n.x * T, n.y * T + n.down, n.lines);
 }
 
@@ -436,6 +437,15 @@ function paintDoor(c: Ctx, x: number, y: number, colour: string): void {
   box(c, x - 16, y + 13, 32, 51, 1, fade(c, x - 16, 0, x + 16, 0, tone(colour, 0.12), tone(colour, -0.25)));
   for (const [dx, dy] of [[-12, 18], [2, 18], [-12, 41], [2, 41]] as const) box(c, x + dx, y + dy, 10, 18, 1, 'rgba(0,0,0,0.22)');
   oval(c, x + 11, y + 39, 1.8, 1.8, '#d8bd74');
+}
+
+/** Set into the thickness of the wall, with its stone surround and the doorstep outside. */
+function paintSideDoor(c: Ctx, x: number, y: number, colour: string): void {
+  box(c, x - 4, y - 54, 68, 108, 2, '#8d8781');
+  box(c, x + 18, y - 44, 46, 88, 1, fade(c, x + 18, 0, x + 64, 0, '#a9a294', '#d5cdb8'));
+  box(c, x, y - 44, 20, 88, 1, fade(c, x, 0, x + 20, 0, tone(colour, 0.16), tone(colour, -0.2)));
+  for (const dy of [-38, 3]) box(c, x + 5, y + dy, 10, 35, 1, 'rgba(0,0,0,0.22)');
+  oval(c, x + 2, y + 34, 2.6, 2.6, '#d8bd74');
 }
 
 function paintShop(c: Ctx, x: number, y: number, w: number, colour: string, name: string): void {

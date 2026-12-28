@@ -151,6 +151,7 @@ export const HOUSE_PAINT: Record<HouseProp, (c: Ctx, b: Block, seed: number, r: 
   teatray: (c, b, seed) => teaTable(c, b, seed, true),
 
   doormat(c, b, seed) {
+    c.rotate(b.angle);
     box(c, -b.w / 2, -b.h / 2, b.w, b.h, 2, '#7a6038');
     grain(c, -b.w / 2, -b.h / 2, b.w, b.h, seed, 6);
     c.strokeStyle = '#4a3a22';
