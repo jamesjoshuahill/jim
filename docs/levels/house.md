@@ -31,6 +31,8 @@ These came from the user, mostly after playing. Ask before changing one.
 - Wages buy things that help, things for Jim's attic room (above all a pet mouse), and food from the cook.
 - If he has the mouse, there is a sort of game before bed where he trains her.
 - On the bedtime screen, his room has a candle only if he has bought one from the pedlar.
+- The quilt on Jim's bed is patchwork, and must look like cloth on a bed: flat patches looked like blocks of colour.
+- The warm blanket from the pedlar is laid out over Jim at bedtime, not folded up on the end of the bed.
 - It ends with the secret, then a grand dinner party that uses every job and cannot demote him. A guest who talks of the circus sends him to a carriage for a present, and kidnaps him.
 
 ## How it works
@@ -98,7 +100,7 @@ The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`
 
 **Dressing the gentleman** (`src/sim/wardrobe.ts`, `src/scenes/WardrobeScene.ts`): he hints, and the player offers a hat, a coat and boots. Each thing has traits, each wish wants some and not others, and exactly one thing on each rack suits. The wish changes each day. Refusals are the only penalty.
 
-**Training the mouse** (`src/sim/mouse.ts`, `src/scenes/MouseScene.ts`) comes at bedtime, not in the working day, so `HudScene.goToBed()` launches it. It was the agent's choice of game: Duchess trots towards some cheese, and the player gives the right signal just before each thing in her way, to hop a cotton reel, go through a boot or twirl on a button. A muddle only means another go. She learns one new trick a night, and after that does a mixed show without the keys being shown, unless she is muddled. The nights are counted in `HouseState.lessons`, saved when a lesson is finished. It happens after bad days too, as a comfort, and changes neither the verdict nor the wages. Enter skips it, so it never becomes a chore. The room is lit by the candle only if he has bought it, as on the bedtime screen.
+**Training the mouse** (`src/sim/mouse.ts`, `src/scenes/MouseScene.ts`) comes at bedtime, not in the working day, so `HudScene.goToBed()` launches it. It was the agent's choice of game: Duchess trots towards some cheese, and the player gives the right signal just before each thing in her way, to hop a cotton reel, go through a boot or twirl on a button. A muddle only means another go. She learns one new trick a night, and after that does a mixed show without the keys being shown, unless she is muddled. The nights are counted in `HouseState.lessons`, saved when a lesson is finished. It happens after bad days too, as a comfort, and changes neither the verdict nor the wages. Enter skips it, so it never becomes a chore. The room is lit by the candle only if he has bought it, as on the bedtime screen. The bed is the same one too, with the warm blanket on it if he has that (`src/art/bedding.ts` draws both).
 
 ### The finale
 

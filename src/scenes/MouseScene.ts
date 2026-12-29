@@ -35,6 +35,7 @@ export interface MouseStart {
   /** Nights she has been trained before. */
   lessons: number;
   candle: boolean;
+  blanket: boolean;
   /** Whether the lesson was finished, or he went straight to sleep. */
   done: (taught: boolean) => void;
 }
@@ -70,12 +71,15 @@ export class MouseScene extends Phaser.Scene {
 
   create(): void {
     const { width, height } = VIEW;
-    const { lessons, candle } = this.start;
+    const { lessons, candle, blanket } = this.start;
     this.training = new Training(planLesson(lessons, Math.random));
     Object.assign(this, { signal: null, spare: 0, seenAt: 0, hints: [], paused: null, ready: false, over: false, canLeave: false });
     this.paint();
+    // He may buy the blanket between one lesson and the next.
+    const floor = blanket ? 'lesson-floor-blanket' : 'lesson-floor';
+    if (!this.textures.exists(floor)) draw(this, floor, width, height, DETAIL, (c) => paintLessonFloor(c, width, height, blanket));
     fitCamera(this);
-    this.add.image(0, 0, 'lesson-floor').setOrigin(0).setScale(1 / DETAIL);
+    this.add.image(0, 0, floor).setOrigin(0).setScale(1 / DETAIL);
     if (candle) {
       this.add.image(1180, 322, 'lesson-candle').setScale(1 / DETAIL);
       const glow = this.add.image(1180, 290, 'glow').setScale(4.2).setAlpha(0.6).setBlendMode(Phaser.BlendModes.ADD);
@@ -107,8 +111,7 @@ export class MouseScene extends Phaser.Scene {
   }
 
   private paint(): void {
-    if (this.textures.exists('lesson-floor')) return;
-    draw(this, 'lesson-floor', VIEW.width, VIEW.height, DETAIL, (c) => paintLessonFloor(c, VIEW.width, VIEW.height));
+    if (this.textures.exists('teacher')) return;
     draw(this, 'teacher', TEACHER.width, TEACHER.height, DETAIL, paintTeacher);
     draw(this, 'lesson-cheese', 80, 60, DETAIL, paintCheese);
     for (const trick of TRICKS) draw(this, `lesson-${trick}`, THING.width, THING.height, DETAIL, THINGS[trick]);

@@ -1,8 +1,9 @@
+import { type Drape, patchwork, warmBlanket } from './bedding.ts';
 import { drawSleepingHead } from './people.ts';
 import { type Ctx, blob, box, chance, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
 
 /** Jim's little room at night: bed, moon and rafters. The butler's book goes on the right. */
-export function paintAttic(c: Ctx, w: number, h: number): void {
+export function paintAttic(c: Ctx, w: number, h: number, blanket: boolean): void {
   box(c, 0, 0, w, h, 0, fade(c, 0, 0, 0, h, '#2b2a3c', '#3c3444'));
   // Sloping boards.
   for (let i = 0; i < 18; i++) {
@@ -34,14 +35,31 @@ export function paintAttic(c: Ctx, w: number, h: number): void {
   // It is a very small room: the wall is right beside his table.
   box(c, 640, 0, w - 640, h, 0, fade(c, 640, 0, w, 0, '#2c2530', '#231d28'));
   box(c, 630, 0, 13, h, 0, fade(c, 630, 0, 643, 0, '#6b4f3a', '#3c2a20'));
-  bed(c);
+  bed(c, blanket);
   // A box for a table, with nothing on it until he buys a candle.
   softShadow(c, 562, 690, 74, 16, 0.6);
   box(c, 508, 588, 108, 98, 2, fade(c, 508, 0, 616, 0, '#74553c', '#4a3427'));
   for (const y of [620, 652]) line(c, [510, y, 614, y], 'rgba(20,10,8,0.5)', 2);
 }
 
-function bed(c: Ctx): void {
+/** The top of the quilt from his shoulder to the foot of the bed, over his hip, his knees and his toes. */
+const HUMP = [566, 550, 545, 547, 557, 566, 570, 567, 572, 592] as const;
+
+/** How the quilt lies over Jim and down the side of the bed. */
+const OVER_JIM: Drape = {
+  at: (u, v) => {
+    const i = Math.min(Math.floor(u * (HUMP.length - 1)), HUMP.length - 2);
+    const t = u * (HUMP.length - 1) - i;
+    const top = HUMP[i]! + (HUMP[i + 1]! - HUMP[i]!) * t * t * (3 - 2 * t);
+    const hem = 662 + Math.sin(u * 27) * 3.5 + Math.sin(u * 11 + 1) * 2.5;
+    const start = 172 - v * 48;
+    return [start + (478 + v * 3 - start) * u + Math.sin(u * 27 + 1.4) * 3 * v, top + (hem - top) * v];
+  },
+  folds: [0.2, 0.36, 0.52, 0.66, 0.8, 0.93],
+  size: 1,
+};
+
+function bed(c: Ctx, blanket: boolean): void {
   softShadow(c, 270, 712, 270, 26, 0.7);
   for (const x of [50, 470]) box(c, x, x === 50 ? 470 : 560, 18, x === 50 ? 236 : 146, 4, '#6f5038');
   box(c, 60, 626, 418, 44, 4, '#5a4030');
@@ -54,9 +72,8 @@ function bed(c: Ctx): void {
   c.scale(3.7, 3.7);
   drawSleepingHead(c, 'child');
   c.restore();
-  blob(c, [[128, 612], [168, 566], [215, 552], [300, 546], [400, 572], [474, 590], [482, 660], [300, 668], [120, 664]], '#4c6a6b');
-  const patches = ['#8a4038', '#c9a45c', '#4c6a6b', '#7a5f86', '#6d7f45', '#b9b09a'];
-  for (let x = 0; x < 9; x++) for (let y = 0; y < 2; y++) box(c, 112 + x * 40, 592 + y * 36, 38, 34, 3, patches[Math.floor(chance(x, y, 3) * 6)]!);
+  patchwork(c, OVER_JIM);
+  if (blanket) warmBlanket(c, OVER_JIM);
   // The sheet turned down under his chin, and a hand on top of it.
   blob(c, [[158, 566], [182, 552], [206, 556], [196, 600], [184, 652], [150, 662], [138, 640], [150, 604]], fade(c, 140, 0, 206, 0, '#efeae0', '#bdb5a6'));
   blob(c, [[186, 588], [216, 580], [240, 586], [240, 604], [214, 610], [186, 606]], '#e2dccd');

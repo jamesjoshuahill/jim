@@ -118,6 +118,8 @@ export const POCKET = 'pocket';
 export const MOUSE = 'mouse';
 /** The one that lights his room. */
 export const CANDLE = 'candle';
+/** The warm blanket is spread over his bed there too. */
+export const BLANKET = 'blanket';
 export const SPOON = 'silver spoon';
 
 /** How long the butler's warning lasts: Space again within it means bed. */

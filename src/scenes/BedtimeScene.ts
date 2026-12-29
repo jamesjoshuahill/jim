@@ -3,17 +3,16 @@ import { paintAttic, paintBook } from '../art/bedtime.ts';
 import { ITEMS } from '../art/items.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { setMood } from '../music.ts';
-import { CANDLE, type Verdict } from '../sim/house.ts';
+import { BLANKET, CANDLE, type Verdict } from '../sim/house.ts';
 import { WHISPERS, markLine, verdictWords } from '../sim/story.ts';
 import { sound } from '../sound.ts';
 import { draw } from './pictures.ts';
 import { GOLD, DARK, VIEW, fitCamera, label } from './ui.ts';
 
 const BOOK = { x: 660, y: 84, width: 580, height: 640 } as const;
-/** Where each thing goes in the picture, and how big. */
+/** Where each thing goes in the picture, and how big. The blanket is part of the picture, as it lies over Jim. */
 const IN_THE_ATTIC: Readonly<Record<string, { x: number; y: number; size: number }>> = {
   picture: { x: 556, y: 330, size: 3 },
-  blanket: { x: 408, y: 566, size: 2.7 },
   candle: { x: 562, y: 561, size: 1.7 },
   mouse: { x: 296, y: 556, size: 1.7 },
 };
@@ -44,13 +43,14 @@ export class BedtimeScene extends Phaser.Scene {
     const { width, height } = VIEW;
     const { verdict } = this.start;
     const { next, marks, jobs, good, pay, from, to, move, musing } = verdict;
-    if (!this.textures.exists('attic')) {
-      draw(this, 'attic', width, height, DETAIL, (c) => paintAttic(c, width, height));
-      draw(this, 'book', BOOK.width, BOOK.height, DETAIL, (c) => paintBook(c, BOOK.width, BOOK.height));
-    }
+    // He may buy the blanket between one bedtime and the next.
+    const blanket = next.belongings.includes(BLANKET);
+    const attic = blanket ? 'attic-blanket' : 'attic';
+    if (!this.textures.exists(attic)) draw(this, attic, width, height, DETAIL, (c) => paintAttic(c, width, height, blanket));
+    if (!this.textures.exists('book')) draw(this, 'book', BOOK.width, BOOK.height, DETAIL, (c) => paintBook(c, BOOK.width, BOOK.height));
     fitCamera(this);
     this.ready = false;
-    this.add.image(0, 0, 'attic').setOrigin(0).setScale(1 / DETAIL);
+    this.add.image(0, 0, attic).setOrigin(0).setScale(1 / DETAIL);
     this.showBelongings(next.belongings);
     label(this, 330, 46, 'Bedtime', 50, { color: GOLD, fontStyle: 'bold italic', stroke: DARK, strokeThickness: 8 }).setOrigin(0.5);
     label(this, 570, 742, musing ?? WHISPERS[(next.day - 2) % WHISPERS.length]!, 18, { fontStyle: 'italic', wordWrap: { width: 480 }, align: 'center', stroke: DARK, strokeThickness: 5 }).setOrigin(1, 1);
@@ -100,7 +100,7 @@ export class BedtimeScene extends Phaser.Scene {
     keyboard.on('keydown-T', leave(this.start.title));
   }
 
-  /** Everything he has bought for the attic, down to the mouse. */
+  /** Everything else he has bought for the attic, down to the mouse. */
   private showBelongings(belongings: readonly string[]): void {
     for (const [id, { x, y, size }] of Object.entries(IN_THE_ATTIC)) {
       if (!belongings.includes(id)) continue;

@@ -1,13 +1,14 @@
 import type { Trick } from '../sim/mouse.ts';
+import { type Drape, patchwork, warmBlanket } from './bedding.ts';
 import { PERSON, drawPerson } from './people.ts';
-import { type Ctx, blob, box, chance, curve, fade, grain, line, oval, poly, softShadow, tone } from './shapes.ts';
+import { type Ctx, blob, box, curve, fade, grain, line, oval, poly, softShadow } from './shapes.ts';
 
 /** Where the floor begins, and the line that Duchess runs along. */
 export const SKIRTING = 470;
 export const TRACK = 640;
 
 /** The attic floor by the bed, from low down, with moonlight on it. Jim's end is on the right. */
-export function paintLessonFloor(c: Ctx, w: number, h: number): void {
+export function paintLessonFloor(c: Ctx, w: number, h: number, blanket: boolean): void {
   box(c, 0, 0, w, h, 0, fade(c, 0, 0, 0, SKIRTING, '#2b2a3c', '#3c3444'));
   for (let i = 0; i < 12; i++) {
     const x = i * 112 - 10;
@@ -23,24 +24,31 @@ export function paintLessonFloor(c: Ctx, w: number, h: number): void {
   grain(c, 0, SKIRTING, w, h - SKIRTING, 9, 1);
   // The window is behind us, so its light falls across the floor.
   poly(c, [[330, SKIRTING], [450, SKIRTING], [620, h], [240, h]], 'rgba(150,175,225,0.09)');
-  quilt(c);
+  bedside(c, blanket);
   // The box he has for a table.
   softShadow(c, 1180, 520, 110, 18, 0.6);
   box(c, 1100, 356, 160, 160, 3, fade(c, 1100, 0, 1260, 0, '#74553c', '#4a3427'));
   for (const y of [408, 462]) line(c, [1103, y, 1257, y], 'rgba(20,10,8,0.5)', 2.5);
 }
 
-/** The side of the bed, with the quilt hanging down. */
-function quilt(c: Ctx): void {
+/** The same quilt as at bedtime, hanging down the side of the bed. The pillow is on the right. */
+const BEDSIDE: Drape = {
+  at: (u, v) => {
+    const top = 240 + Math.sin(u * 5 + 0.6) * 5 + Math.sin(u * 13) * 2;
+    const hem = 434 + Math.sin(u * 27) * 6 + Math.sin(u * 11 + 1) * 4;
+    return [1022 - u * 542 + Math.sin(u * 27 + 1.4) * 5 * v, top + (hem - top) * v];
+  },
+  folds: [0.08, 0.2, 0.34, 0.47, 0.6, 0.72, 0.84, 0.95],
+  size: 1.6,
+};
+
+function bedside(c: Ctx, blanket: boolean): void {
   softShadow(c, 760, 506, 330, 26, 0.7);
-  box(c, 460, 240, 26, 262, 4, '#6f5038');
+  box(c, 460, 220, 26, 282, 4, '#6f5038');
   box(c, 1018, 170, 28, 332, 4, '#6f5038');
   box(c, 480, 400, 545, 46, 4, '#4a3427');
-  blob(c, [[476, 262], [600, 232], [900, 240], [1026, 258], [1026, 420], [900, 432], [760, 420], [600, 434], [476, 424]], '#4c6a6b');
-  const patches = ['#8a4038', '#c9a45c', '#4c6a6b', '#7a5f86', '#6d7f45', '#b9b09a'];
-  for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) {
-    box(c, 490 + x * 66, 264 + y * 74, 62, 70, 4, tone(patches[Math.floor(chance(x, y, 5) * 6)]!, -0.15));
-  }
+  patchwork(c, BEDSIDE);
+  if (blanket) warmBlanket(c, BEDSIDE);
 }
 
 /** Jim in his nightshirt, sitting on the floor with something that smells of cheese. */

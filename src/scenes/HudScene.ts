@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TILE } from '../art/shapes.ts';
 import { houseState, saveHouse } from '../save.ts';
-import { CANDLE, type House, MOUSE, type Scolding, TOO_MANY_MARKS, type Verdict } from '../sim/house.ts';
+import { BLANKET, CANDLE, type House, MOUSE, type Scolding, TOO_MANY_MARKS, type Verdict } from '../sim/house.ts';
 import { hungerWord } from '../sim/hunger.ts';
 import { clockTime, objective, rankFor, streetRankFor } from '../sim/story.ts';
 import type { Street } from '../sim/street.ts';
@@ -232,6 +232,7 @@ export class HudScene extends Phaser.Scene {
     this.scene.launch('mouse', {
       lessons,
       candle: belongings.includes(CANDLE),
+      blanket: belongings.includes(BLANKET),
       done: (taught) => {
         // The day itself was saved when he went to bed.
         if (taught) saveHouse({ ...houseState(), lessons: lessons + 1 });
