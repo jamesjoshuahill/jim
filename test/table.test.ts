@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pace } from '../src/sim/hunger.ts';
 import { house } from '../src/sim/levels/house.ts';
-import { COURSES, DISHES, type Menu, PIECES, SPOTS, type Spot, TABLE, Table, planMenu, settingFor } from '../src/sim/table.ts';
+import { COURSES, DISHES, type Menu, PIECES, SPOTS, type Spot, TABLE, Table, pilfer, planMenu, settingFor } from '../src/sim/table.ts';
 import { DT, setTable } from './helpers.ts';
 
 const def = { places: 2 };
@@ -119,6 +119,39 @@ test('every table in the house can be set without hurrying, even while famished'
     t.diagnostic(`${job.id}: ${seconds.toFixed(0)}s`);
     assert.ok(table.done && table.mistakes === 0 && seconds < 60);
   }
+});
+
+test('a robbed table has a few gaps at one place, whatever the menu, and can be put right', () => {
+  let seed = 7;
+  const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (const m of everyMenu) for (const places of [2, 4]) {
+    const t = new Table({ places, robbed: true }, m, 1, random);
+    const size = Object.keys(t.setting).length;
+    const gone = t.tray.length;
+    assert.ok(gone >= 2 && gone < size / 2, `${gone} of ${size}`);
+    assert.equal(t.laid.length, places * size - gone);
+    assert.equal(t.gaps.length, gone);
+    assert.equal(new Set(t.laid.map((l) => `${l.at.x},${l.at.y}`)).size, t.laid.length, 'nothing laid twice');
+    assert.equal(t.plates.filter((_, i) => t.laid.filter((l) => l.plate === i).length < size).length, 1);
+    setTable(t);
+    assert.ok(t.done && t.mistakes === 0 && t.gaps.length === 0);
+    assert.equal(t.laid.length, places * size);
+  }
+});
+
+test('what was taken goes back from the outside in, and the glass last', () => {
+  const setting = settingFor(menu);
+  let seed = 7;
+  const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const seen = new Set<Spot>();
+  for (let i = 0; i < 200; i++) {
+    const taken = pilfer(setting, random);
+    taken.forEach((s) => seen.add(s));
+    assert.ok(taken.at(-1)!.startsWith('above'));
+    const out = taken.slice(0, -1).map((s) => Math.abs(SPOTS[s].x));
+    assert.deepEqual(out, [...out].sort((a, b) => b - a));
+  }
+  assert.equal(seen.size, Object.keys(setting).length, 'anything might go');
 });
 
 test('even somebody who only guesses gets there in the end', () => {

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { type HouseState, NEW_SERVANT, POCKET, SLIPPERS, SPOON } from '../src/sim/house.ts';
 import type { GuardDef, HouseDef, JobDef, LevelDef, ShopDef } from '../src/sim/level.ts';
 import { objective } from '../src/sim/story.ts';
+import { COURSES } from '../src/sim/table.ts';
 import { type GameEvent, TUNING, World } from '../src/sim/world.ts';
 import { guardDef, kidDef, level, run, types } from './helpers.ts';
 
@@ -137,17 +138,18 @@ test('nothing is spoilt once all the work is done', () => {
   assert.ok(!types(run(w, 40)).includes('sneaksOff'));
 });
 
-test('a table he has muddled needs only one place setting again', () => {
+test('a table he has been at keeps its menu and its places, and a new one gets another menu', () => {
   const game = { kind: 'table', table: { places: 4 } } as const;
   const w = new World(place({}, { jobs: [chore('scrub', 'stain', { game }), chore('stir', 'cauldron')] }));
   const [spot] = w.spots;
-  const places = (): number => {
-    const g = w.gameAt(spot!);
-    return g?.kind === 'table' ? g.table.places : 0;
-  };
-  assert.equal(places(), 4);
+  assert.deepEqual(w.gameAt(spot!), game);
+  const menu = w.menuFor(spot!, game.table, null, () => 0);
   spot!.again = true;
-  assert.equal(places(), 1);
+  assert.deepEqual(w.gameAt(spot!), { kind: 'table', table: { places: 4, robbed: true } });
+  assert.equal(w.menuFor(spot!, game.table, menu, () => 0), menu);
+  const tomorrow = new World(place({}, { jobs: [chore('scrub', 'stain', { game })] }));
+  const next = tomorrow.menuFor(tomorrow.spots[0]!, game.table, menu, () => 0);
+  for (const course of COURSES) assert.notEqual(next[course], menu[course]);
 });
 
 // --- spoons, and shopping ---

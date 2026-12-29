@@ -103,7 +103,7 @@ export function dress(w: Wardrobe, think = 0.8): number {
 
 /** Plays whichever small game it is, and returns the seconds it took. */
 export function playGame(game: SmallGame, energy: number): number {
-  if (game.kind === 'table') return setTable(new Table(game.table, { ...(game.table.courses === 2 ? {} : { starter: DISHES.starter[1]! }), main: DISHES.main[0]!, pudding: DISHES.pudding[0]! }, pace(energy)));
+  if (game.kind === 'table') return setTable(new Table(game.table, { ...(game.table.courses === 2 ? {} : { starter: DISHES.starter[1]! }), main: DISHES.main[0]!, pudding: DISHES.pudding[0]! }, pace(energy), () => 0.5));
   if (game.kind === 'tray') return carryTea(new Tray(game.tray, pace(energy)));
   return dress(new Wardrobe(game.wishes[0]!));
 }

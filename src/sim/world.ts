@@ -4,6 +4,7 @@ import type { Cone, GuardDef, JobDef, KidDef, LevelDef, SmallGame, Waypoint } fr
 import { Place, type Prop, type Walker, followPath, turnTo, turnTowards } from './place.ts';
 import { PROPS } from './props.ts';
 import { House, type HouseAction, type HouseEvent, NEW_SERVANT, type HouseState, SLIPPERS, type Scolding } from './house.ts';
+import { type Menu, type TableDef, planMenu } from './table.ts';
 import { type Folk, Street, type StreetAction, type StreetEvent } from './street.ts';
 
 /** Every number worth tuning. Distances are in tiles, times in seconds. */
@@ -175,6 +176,8 @@ export interface JobSpot {
   done: boolean;
   /** It was finished once, until the rival got at it. */
   again: boolean;
+  /** What a table was set for, so that putting it right is for the same dinner. */
+  menu?: Menu;
 }
 
 /** What being caught thieving in the streets cost. Earned coins are never touched. */
@@ -399,10 +402,16 @@ export class World {
     this.time += seconds;
   }
 
-  /** What has to be played to do this job. Something the rival spoilt is only a small part of it. */
+  /** What has to be played to do this job. A table the rival has been at only wants a few things put back. */
   gameAt({ job: { game }, again }: JobSpot): SmallGame | null {
-    if (game?.kind === 'table' && again) return { ...game, table: { ...game.table, places: 1 } };
+    if (game?.kind === 'table' && again) return { ...game, table: { ...game.table, robbed: true } };
     return game ?? null;
+  }
+
+  /** The menu for a table: a new one, unlike the `last`, unless this table has been set already today. */
+  menuFor(spot: JobSpot, { courses }: TableDef, last: Menu | null, random: () => number): Menu {
+    spot.menu ??= planMenu(random, last, courses);
+    return spot.menu;
   }
 
   /** How far running can be heard. */
