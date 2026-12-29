@@ -8,7 +8,7 @@ export type Stage = 'study' | 'dining' | 'party' | 'street';
 export type Speaker = 'jim' | 'larkspur' | 'starch' | 'suet' | 'sneed' | 'duchess' | 'puddleby' | 'bombazine';
 
 /** Something that happens while a line is said. */
-export type Happening = 'trip' | 'splat' | 'climbIn' | 'shut' | 'stripes' | 'away';
+export type Happening = 'trip' | 'splat' | 'climbIn' | 'shut' | 'mount' | 'reveal' | 'away';
 
 export type FinaleGame =
   | { kind: 'wardrobe'; wish: Wish }
@@ -106,10 +106,12 @@ function party(state: HouseState): Beat[] {
     street('bombazine', 'Further in! Behind the trombone!'),
     street('jim', 'There is no present. There is only a silly hat with bells on. It is just my size.'),
     street('bombazine', 'EXACTLY your size! The present is for ME! Ha ha!', 'shut'),
-    street('bombazine', 'And off with that dull black paint! To the circus!', 'stripes'),
+    street('bombazine', 'Up I hop! What a lovely dark street. Nobody can see whose carriage this is!', 'mount'),
     street('jim', 'Oi! I have not had my trifle!'),
     ...(mouse ? [street('jim', 'Never mind, Duchess. You are safe in my pocket. What? Yes. You may bite him.')] : []),
-    street('larkspur', 'Stop! Bring back that boy! Jim! I got out in a basket! You can get out of ANYTHING!', 'away'),
+    street('larkspur', 'Who is shouting in my street? Stop! Let that boy out!', 'reveal'),
+    street('bombazine', 'Ah. A light. And I had it painted so nicely, too. Giddy up!'),
+    street('larkspur', 'Jim! I got out in a basket! You can get out of ANYTHING!', 'away'),
   ];
 }
 

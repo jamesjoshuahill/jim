@@ -33,6 +33,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - If he has the mouse, there is a sort of game before bed where he trains her.
 - On the bedtime screen, his room has a candle only if he has bought one from the pedlar.
 - It ends with the secret, then a grand dinner party that uses every job and cannot demote him. A guest who talks of the circus sends him to a carriage for a present, and kidnaps him.
+- When Jim climbs into the carriage it is plain dark grey, and the front door of the house is shut, so the street is dark. When the gentleman comes out, the open door lights up the scene, and shows Victorian decorative paintwork on the carriage, with "Circus" written across its door. It used to turn into a striped circus tent, which was too extreme.
 
 ## How it works
 
@@ -111,5 +112,5 @@ Keep it quick and absurd, not frightening.
 - **By the study fire** Jim brings up each clue he found, and then the secret is told whatever he found. Mr Larkspur was number 27 at Grimstone, named after the flowers he was found under, and he left in a basket of washing.
 - **The party** has the fire (hold Space), then dressing him, two places at the grand table, and the Great Trifle. They are the same small games, with no clock.
 - **The trifle** is the tray game with `TrayDef.load`, and Sneed's foot as a hazard that trips like the rug, once, just before the dining room. At the table he falls over the cat and wears it. Mrs Suet made two.
-- **The kidnap** is Signor Bombazine's, in a black carriage that turns out to be striped. The mouse goes too, in Jim's pocket, if he has her. Mr Larkspur's last words are that Jim can get out of anything, so that it ends hopefully.
+- **The kidnap** is Signor Bombazine's, in a dark carriage. Its paintwork is a picture of its own over the plain carriage, so the light can only add to it and the carriage stays the same one. Signor Bombazine is up on the seat before the door opens, and says a line between the light and the leaving, so that there is time to read the door. The mouse goes too, in Jim's pocket, if he has her. Mr Larkspur's last words are that Jim can get out of anything, so that it ends hopefully.
 - **To see it at once** with `npm run dev`, type `jim.scene.stop('title').start('finale')` in the browser console on the title screen.

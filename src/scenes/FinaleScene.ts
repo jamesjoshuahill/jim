@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CARRIAGE, CHAIRS, DOOR, DRIVER, FLAMES, HEARTH, SEATS, SPLAT, WHEEL, WHEELS, paintCarriage, paintDining, paintDressed, paintFlames, paintNight, paintParty, paintSplat, paintStudy, paintWheel, trifle } from '../art/finale.ts';
+import { CARRIAGE, CHAIRS, DOOR, DRIVER, FLAMES, HEARTH, SEATS, SPLAT, WHEEL, WHEELS, paintCarriage, paintDining, paintDressed, paintFlames, paintNight, paintPaintwork, paintParty, paintSplat, paintStudy, paintWheel, trifle } from '../art/finale.ts';
 import { type Look, PERSON, type Pose, drawPerson } from '../art/people.ts';
 import { DETAIL } from '../art/shapes.ts';
 import { paintCat } from '../art/tray.ts';
@@ -19,7 +19,7 @@ const STAGES: Readonly<Record<Stage, { title: string; mood: Mood; paint: (c: Can
   study: { title: 'By the study fire', mood: 'grand', paint: paintStudy },
   dining: { title: 'The day of the party', mood: 'grand', paint: paintDining },
   party: { title: 'The grand dinner party', mood: 'jaunty', paint: paintParty },
-  street: { title: 'Outside, in the fog', mood: 'creepy', paint: paintNight },
+  street: { title: 'Outside, in the fog', mood: 'creepy', paint: (c, w, h) => paintNight(c, w, h) },
 };
 const NAMES: Readonly<Record<Speaker, string>> = {
   jim: 'Jim', larkspur: 'Mr Larkspur', starch: 'Mr Starch', suet: 'Mrs Suet', sneed: 'Sneed',
@@ -46,6 +46,9 @@ export class FinaleScene extends Phaser.Scene {
   private people = new Map<Speaker, Phaser.GameObjects.Image>();
   private carriage: Phaser.GameObjects.Container | null = null;
   private coach!: Phaser.GameObjects.Image;
+  /** What only shows by the light from the front door, and the dark that hides it. */
+  private lit: Phaser.GameObjects.Image[] = [];
+  private gloom: Phaser.GameObjects.Rectangle | null = null;
   private wheels: Phaser.GameObjects.Image[] = [];
   private dish: Phaser.GameObjects.Image | null = null;
   private flames: Phaser.GameObjects.Image | null = null;
@@ -55,6 +58,8 @@ export class FinaleScene extends Phaser.Scene {
   private footer!: Phaser.GameObjects.Text;
   private space!: Phaser.Input.Keyboard.Key;
   private inside = false;
+  /** Signor Bombazine is up on the driver's seat. */
+  private driving = false;
   private circus = false;
   private spills = 0;
   private scratching = 0;
@@ -71,6 +76,7 @@ export class FinaleScene extends Phaser.Scene {
     this.stage = null;
     this.ended = false;
     this.inside = false;
+    this.driving = false;
     this.circus = false;
     this.spills = 0;
     fitCamera(this);
@@ -162,7 +168,8 @@ export class FinaleScene extends Phaser.Scene {
     this.bubble = [];
     this.people.clear();
     this.wheels = [];
-    this.flames = this.glow = this.dish = this.bar = this.carriage = null;
+    this.lit = [];
+    this.gloom = this.flames = this.glow = this.dish = this.bar = this.carriage = null;
     this.stage = stage;
     const { width, height } = VIEW;
     const { title, paint } = STAGES[stage];
@@ -219,11 +226,17 @@ export class FinaleScene extends Phaser.Scene {
 
   private park(): void {
     const { width, height, middle, ground } = CARRIAGE;
-    for (const [key, striped, open] of [['open', false, true], ['shut', false, false], ['striped', true, false]] as const) this.picture(`carriage-${key}`, width, height, (c) => paintCarriage(c, striped, open));
+    for (const key of ['open', 'shut'] as const) this.picture(`carriage-${key}`, width, height, (c) => paintCarriage(c, key === 'open'));
+    this.picture('carriage-paintwork', width, height, paintPaintwork);
+    this.picture('street-lit', VIEW.width, VIEW.height, (c) => paintNight(c, VIEW.width, VIEW.height, true));
     this.picture('carriage-wheel', WHEEL, WHEEL, paintWheel);
     this.coach = this.add.image(0, 0, 'carriage-open').setOrigin(0.5, ground / height).setScale(1 / DETAIL);
+    const street = this.add.image(0, 0, 'street-lit').setOrigin(0).setScale(1 / DETAIL).setAlpha(0);
+    const paintwork = this.add.image(0, 0, 'carriage-paintwork').setOrigin(0.5, ground / height).setScale(1 / DETAIL).setAlpha(0);
+    this.lit = [street, paintwork];
+    this.gloom = this.add.rectangle(0, 0, VIEW.width, VIEW.height, 0x080a18, 0.45).setOrigin(0).setDepth(4);
     this.wheels = WHEELS.map(({ x, y, r }) => this.add.image(x - middle, y - ground, 'carriage-wheel').setScale(r / 76 / DETAIL));
-    this.carriage = this.add.container(PARKED.x, PARKED.y, [this.coach, ...this.wheels]);
+    this.carriage = this.add.container(PARKED.x, PARKED.y, [this.coach, paintwork, ...this.wheels]);
     this.place('bombazine', SPOTS.street.bombazine).setScale(0.9 / DETAIL);
     this.place('jim', SPOTS.street.jim).setScale(0.9 / DETAIL);
     this.place('larkspur', SPOTS.street.larkspur).setScale(0.9 / DETAIL).setVisible(false);
@@ -258,19 +271,36 @@ export class FinaleScene extends Phaser.Scene {
         sound.thump();
         this.cameras.main.shake(160, 0.004);
         break;
-      case 'stripes': {
+      case 'mount': {
+        // One leap to the driver's seat. He goes with the carriage from here on, even if it leaves before he lands.
         const driver = this.people.get('bombazine')!;
-        this.circus = true;
-        this.coach.setTexture('carriage-striped');
-        sound.taunt();
-        this.cameras.main.flash(260, 255, 240, 200);
-        // Up on to the driver's seat, behind the horse and in front of the coach.
+        this.driving = true;
         this.carriage!.add(driver);
-        driver.setTexture(this.person('bombazine', 'sit')).setPosition(DRIVER.x - CARRIAGE.middle, DRIVER.y - CARRIAGE.ground + 58).setScale(0.62 / DETAIL);
+        driver.setPosition(driver.x - PARKED.x, driver.y - PARKED.y);
+        const seat = { x: DRIVER.x - CARRIAGE.middle, y: DRIVER.y - CARRIAGE.ground + 58 };
+        this.tweens.add({ targets: driver, x: seat.x, scale: 0.62 / DETAIL, duration: 600 });
+        this.tweens.add({
+          targets: driver, y: seat.y - 90, duration: 380, ease: 'Quad.out',
+          onComplete: () => this.tweens.add({
+            targets: driver, y: seat.y, duration: 220, ease: 'Quad.in',
+            onComplete: () => {
+              driver.setTexture(this.person('bombazine', 'sit'));
+              sound.thump();
+            },
+          }),
+        });
+        sound.taunt();
         break;
       }
-      case 'away':
+      case 'reveal':
+        // The front door opens, and shows what was on the carriage all along.
+        this.circus = true;
         this.people.get('larkspur')!.setVisible(true);
+        this.tweens.add({ targets: this.lit, alpha: 1, duration: 450 });
+        this.tweens.add({ targets: this.gloom!, alpha: 0, duration: 450 });
+        sound.thump();
+        break;
+      case 'away':
         this.trot();
         break;
     }
@@ -330,8 +360,8 @@ export class FinaleScene extends Phaser.Scene {
     const { stage } = this;
     if (stage === 'study') return who === 'jim' ? { x: CHAIRS.jim, y: 462 } : { x: CHAIRS.larkspur, y: 410 };
     if (stage === 'party' && who in SEATS) return { x: SEATS[who as keyof typeof SEATS], y: who === 'larkspur' ? 330 : who === 'puddleby' || who === 'bombazine' ? 262 : 270 };
-    if (stage === 'street' && who === 'jim' && this.inside) return { x: this.carriage!.x + DOOR.x - CARRIAGE.middle, y: PARKED.y - (this.circus ? 420 : 330) };
-    if (stage === 'street' && who === 'bombazine' && this.circus) return { x: this.carriage!.x + DRIVER.x - CARRIAGE.middle + 40, y: PARKED.y - 400 };
+    if (stage === 'street' && who === 'jim' && this.inside) return { x: this.carriage!.x + DOOR.x - CARRIAGE.middle, y: PARKED.y - 330 };
+    if (stage === 'street' && who === 'bombazine' && this.driving) return { x: this.carriage!.x + DRIVER.x - CARRIAGE.middle + 40, y: PARKED.y - 400 };
     const pic = this.people.get(who)!;
     // Beside Sneed, his words go over both their heads.
     const tall = who === 'jim' ? (stage === 'party' ? 122 : 78) : who === 'suet' ? 122 : who === 'bombazine' ? 134 : who === 'sneed' ? 122 : 114;
