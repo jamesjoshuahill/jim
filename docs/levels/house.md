@@ -7,7 +7,8 @@ The rules every level shares are in [DESIGN.md](../DESIGN.md).
 These came from the user, mostly after playing. Ask before changing one.
 
 - The next level is the posh house. Jim starts as milk boy at the back door and works four days, with a verdict from the butler each bedtime.
-- A good day means promotion, with better jobs and more pay. A bad day means going down a rank.
+- A good day means promotion, with better jobs and more pay.
+- If the day's jobs are not all done, Jim gets no wages and tries that day's work again. He used to go down a rank, which the user found too harsh after playing.
 - Setting the table is different each time. The clue is a menu: for example carrot soup (soup spoon), roast chicken (knife and fork), sticky toffee pudding (dessert fork and dessert spoon).
 - A menu alone, in words, was too hard to learn from. So the game starts by showing one place properly laid, and after that there is only the menu to look at. The menu shows small pictures of each course's cutlery, not its names.
 - The first table Jim sets has two courses, so that it is easier.
@@ -20,7 +21,7 @@ These came from the user, mostly after playing. Ask before changing one.
 - Jim's clothes go with his job: decent clothes as a hall boy, a footman's uniform as a footman, and a smart suit as the gentleman's helper. As a footman he also wears a wig, with the curls that people wore in those days.
 - The gentleman's things are all what a Victorian gentleman would wear: nothing modern, and nothing that looks like a woman's. The first outfit for the duchess, in plum with fluffy trimmings, did.
 - Some rooms are forbidden until he is promoted. Only some jobs are timed, by a bell.
-- Every day has a bedtime deadline, with a clock on screen. Work left undone when it strikes makes a bad day, and he goes down a rank. Days used to have no limit, and the user always had time to finish and could not tell how long was left.
+- Every day has a bedtime deadline, with a clock on screen. Work left undone when it strikes makes a bad day. Days used to have no limit, and the user always had time to finish and could not tell how long was left.
 - The bedtime clock stops while Jim looks at the laid place or the menu, as fitting everything else in was really hard. It runs while he sets the table: the user thought of stopping it for the whole game, then chose this, and asked for longer days when there is a table to set.
 - Being caught in a forbidden room or pinching means a black mark and losing what he pinched. Three make a bad day.
 - Being seen running, eating or blowing a raspberry is a black mark too. The gentleman tells Jim off for them as well, and the user suggested a worse punishment there. How many marks he has must be easy to see at a glance.
@@ -64,7 +65,7 @@ Jim starts in the yard, does the jobs for his rank in any order, and climbs to t
 
 The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`. The map, days, pay, bells, prices and clues are in `src/sim/levels/house.ts`.
 
-- **The jobs go with the rank, not the number of the day.** A demoted Jim does the lower rank's jobs again, and the days keep counting.
+- **The jobs go with the rank, not the number of the day.** So keeping his rank brings the same work back. The days keep counting even then: he has slept and wakes in the attic, the pedlar does not introduce herself twice, and the spectacles, the gentleman's wish and the whispers are new, so trying again is not done from memory.
 - **His clothes** (`DayDef.wears`) change in the morning with the rank, and a demotion takes them away. A milk boy still wears his own old clothes. The footman's uniform is Sneed's livery, wig and all, and his eyebrows stay brown under it. In bed he always wears a nightcap.
 - **Staff ignore him where he is allowed.** In a forbidden room, or when they see him pinch, they chase. Stairs and doorways are always allowed, so nobody is caught for passing by. A tag beside him says when he is not allowed in a room.
 - **Caught** means a black mark, losing what he pinched, and being marched back to the servants' hall. There is no cane and no loss of strength here.
@@ -74,8 +75,9 @@ The rules are in `src/sim/house.ts`, owned by `World` when a level has a `house`
 - **Running is heard** by everybody in the same room, however big, and some way off elsewhere. Whoever hears it tells him off and looks round, so if he runs on they see him. In soft slippers only the distance counts, and it is halved. The workhouse and the streets keep their quieter running, as their difficulty is measured with it.
 - **The attic** is made by `bedrooms()` from thin `partition` props, as walls a whole square thick would leave no room. Nothing can be reached through one (`Place.walledOff`). A `bed` whose `id` is a person's is theirs. Servants work all day, so nobody is in bed until Jim is.
 - **Bedtime** starts with the mouse's lesson, if he has her (below). Then comes `PlayScene.lightsOut()`, a look along the dark attic with everybody asleep, which Space cuts short. Then come the picture of Jim's room and the butler's book (`BedtimeScene`).
-- **Three marks** send him straight to bed. A bad day pays nothing and takes him down a rank, but never below milk boy, and never touches coins he already has.
-- **Going to bed with jobs undone** gets one warning first.
+- **A bad day** pays nothing, but never touches coins he already has. With jobs undone he keeps his rank, whatever sent him to bed.
+- **Three marks** send him straight to bed. They take him down a rank only if every job was done, and never below milk boy. The user has not decided about that case: it is what is left of the old rule.
+- **Going to bed with jobs undone** gets one warning first, which says what it will cost.
 - **The clock** (`DayDef.length`, `House.timeLeft`) stops once all the work is done, so there is time for the pedlar and the clues. Small games use it up and show it too, but the shop does not. While the menu is up at the table, no time passes and the clock says that bedtime can wait. If bedtime passes during a small game, that job still counts. The lengths come from the measured players: a dutiful one who first wastes a quarter of the day must finish, as must a famished one, and one who wastes three quarters must not (`test/larkspur-dawdling.test.ts`).
 - **Each day is a fresh `World`,** built from the level and the saved state (`HouseState`). It is saved at bedtime, so reloading in the middle starts that day again. Nonsense in storage is ignored, and blocked storage only means it lasts for the visit.
 - **Bells** (`DayDef.bells`) ring one at a time, and early if there is nothing else to do. The job cannot be started before. Late means one black mark, and the job still has to be done. A small game uses up time only on its own bell.

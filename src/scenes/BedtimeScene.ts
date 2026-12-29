@@ -75,6 +75,9 @@ export class BedtimeScene extends Phaser.Scene {
     write(`“${verdictWords(verdict)}”`, 20, 2, { fontStyle: 'italic' });
     write('Mr Starch, Butler', 17, 14);
     write(`Wages: ${pay === 0 ? 'none today' : `${pay} coins`}.   In your sock: ${next.coins} coin${next.coins === 1 ? '' : 's'}.`, 20, 8);
+    // Still at the same job after a bad day, he has the same work to do.
+    const again = !good && move === 'same';
+    if (again) write(`Still ${from}. Try the day again.`, 24, 0, { fontStyle: 'bold' });
     if (move !== 'same') write(move === 'up' ? `▲  Promoted to ${to}!` : `▼  Back down to ${to}.`, 24, 0, { fontStyle: 'bold', color: move === 'up' ? '#3f5a34' : RED });
 
     lines.forEach((line, i) => this.tweens.add({ targets: line, alpha: 1, duration: 200, delay: 350 + i * 210, onStart: () => sound.scratch() }));
@@ -82,7 +85,7 @@ export class BedtimeScene extends Phaser.Scene {
     this.time.delayedCall(after, () => (good ? sound.win() : sound.caught()));
     const foot = label(this, VIEW.width / 2, height - 16, next.party === 'invited'
       ? 'A knock at the door! The master wants you, by the study fire.     Space: go down     T: title'
-      : 'Space: get up for another day     T: title', 22, { color: GOLD, stroke: DARK, strokeThickness: 6 }).setOrigin(0.5, 1).setAlpha(0);
+      : `Space: ${again ? 'get up and try the day again' : 'get up for another day'}     T: title`, 22, { color: GOLD, stroke: DARK, strokeThickness: 6 }).setOrigin(0.5, 1).setAlpha(0);
     // Nobody should skip the verdict by leaning on the key that sent him to bed.
     this.time.delayedCall(700, () => {
       this.ready = true;

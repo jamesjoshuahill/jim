@@ -10,7 +10,7 @@ export const TOO_MANY_MARKS = 3;
 export interface HouseState {
   /** 0 is the bottom. */
   rank: number;
-  /** Days worked, good and bad, including today. */
+  /** Days worked, good and bad, including today. A day done again is a new one: he has slept, and what changes daily changes. */
   day: number;
   coins: number;
   /** Things bought, which are never taken away. */
@@ -629,7 +629,9 @@ export class House {
     const good = undone.length === 0 && !this.sentToBed;
     // Nobody rises more than one rank past the last day there is.
     const top = Math.min(def.days.length, def.ranks.length - 1);
-    const rank = good ? Math.min(Math.max(top, state.rank), state.rank + 1) : Math.max(0, state.rank - 1);
+    // The jobs go with the rank, so with work left undone he keeps it and tries the same work again, however the day ended.
+    const rank = good ? Math.min(Math.max(top, state.rank), state.rank + 1)
+      : undone.length > 0 ? state.rank : Math.max(0, state.rank - 1);
     const pay = good ? today.pay : 0;
     const finished = good && state.rank >= def.days.length - 1;
     return {

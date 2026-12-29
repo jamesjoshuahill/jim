@@ -53,7 +53,7 @@ test('every job, room, hiding place, supper and person can be reached each day',
 test('his clothes go with his rank, up and down', () => {
   const wears = (rank: number): string => new World(house, onDay(rank)).house!.wears;
   assert.deepEqual(days.map((_, rank) => wears(rank)), ['child', 'hallboy', 'livery', 'suit']);
-  // Demoted on a later day, he is back in the lower rank's clothes.
+  // They go with the rank and not the day, so a demotion takes them away.
   assert.equal(new World(house, { ...onDay(1), day: 9 }).house!.wears, 'hallboy');
 });
 

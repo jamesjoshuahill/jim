@@ -573,9 +573,9 @@ export class PlayScene extends Phaser.Scene {
         sound.huh();
         const bed = this.world.house!.bed();
         const butler = this.world.guards.find((g) => g.def.id === 'butler');
-        const words = `To bed? You have not finished: ${event.undone.map((j) => j.title.toLowerCase()).join(', ')}.\nPress Space again if you do not care.`;
+        const words = `To bed? You have not finished: ${event.undone.map((j) => j.title.toLowerCase()).join(', ')}.\nNo wages for that, and the same work again tomorrow. Press Space again if you do not care.`;
         // He has a way of being heard all over the house.
-        this.say(`${butler?.def.name ?? 'The butler'}: ${words}`, () => bed, 5);
+        this.say(`${butler?.def.name ?? 'The butler'}: ${words}`, () => bed, 7);
         break;
       }
       case 'bedtime':

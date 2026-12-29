@@ -236,6 +236,29 @@ test('the third mark for running means straight to bed', () => {
   assert.equal(verdictIn(events).good, false);
 });
 
+test('three black marks with work undone cost his wages, but not his rank', () => {
+  const w = new World(larder({ guards: [watcher] }), rich);
+  const v = verdictIn(runAbout(w, 25));
+  assert.equal(v.marks.length, TOO_MANY_MARKS);
+  assert.deepEqual([v.good, v.move, v.pay], [false, 'same', 0]);
+  assert.deepEqual(v.next, { ...rich, day: 6 });
+  assert.match(verdictWords(v), /Three black marks.*No wages.*same work again/);
+});
+
+test('three black marks with every job done move him down, but never below the bottom', () => {
+  const day = (state: HouseState): Verdict => {
+    const w = new World(larder({ guards: [watcher] }), state);
+    doJobs(w);
+    return verdictIn(runAbout(w, 25));
+  };
+  const v = day(rich);
+  assert.deepEqual([v.good, v.move, v.to, v.pay], [false, 'down', 'Bottom', 0]);
+  assert.deepEqual(v.next, { ...rich, rank: 0, day: 6 });
+  assert.match(verdictWords(v), /Tomorrow you are Bottom again/);
+  const lowest = day(NEW_SERVANT);
+  assert.deepEqual([lowest.good, lowest.move, lowest.next.rank], [false, 'same', 0]);
+});
+
 test('three black marks end the day, and it is a bad one', () => {
   const w = new World(larder({ guards: [watcher] }));
   doJobs(w);
@@ -295,19 +318,18 @@ test('nobody can go to bed to get out of a chase', () => {
 
 const rich: HouseState = { rank: 1, day: 5, coins: 9, belongings: ['mouse'], clues: ['spoon'], timesPinched: 4 };
 
-test('a bad day moves him down, but he keeps his wages and belongings', () => {
-  const w = new World(larder(), rich);
-  sleep(w);
-  const v = verdictIn(sleep(w));
-  assert.deepEqual([v.move, v.to], ['down', 'Bottom']);
-  assert.deepEqual(v.next, { ...rich, rank: 0, day: 6 });
-});
-
-test('nobody goes lower than the bottom', () => {
-  const w = new World(larder());
-  sleep(w);
-  const v = verdictIn(sleep(w));
-  assert.deepEqual([v.move, v.next.rank], ['same', 0]);
+test('work left undone costs his wages, and he tries the same work again', () => {
+  for (const state of [NEW_SERVANT, rich]) {
+    const w = new World(larder(), state);
+    sleep(w);
+    const v = verdictIn(sleep(w));
+    assert.deepEqual([v.good, v.move, v.pay], [false, 'same', 0]);
+    assert.deepEqual(v.next, { ...state, day: state.day + 1 }, 'he keeps his rank, his coins and his belongings');
+    assert.match(verdictWords(v), /No wages.*same work again/);
+    const again = new World(larder(), v.next);
+    assert.deepEqual(again.jobs.map((j) => j.id), w.jobs.map((j) => j.id));
+    assert.ok(again.spots.every((s) => !s.done));
+  }
 });
 
 test('being promoted past the last day there is ends the story so far', () => {
@@ -388,7 +410,7 @@ test('bedtime strikes whether the work is done or not, and unfinished work makes
   const last = run(w, 2);
   assert.deepEqual(types(last), ['bedtimeStruck', 'bedtime']);
   const v = verdictIn(last);
-  assert.deepEqual([v.good, v.outOfTime, v.move, v.pay], [false, true, 'down', 0]);
+  assert.deepEqual([v.good, v.outOfTime, v.move, v.pay], [false, true, 'same', 0]);
   assert.match(verdictWords(v), /clock struck/);
 });
 
