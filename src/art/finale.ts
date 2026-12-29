@@ -208,8 +208,8 @@ function longTable(c: Ctx, left: number, right: number): void {
   }
 }
 
-/** The front of the house in the fog. The carriage is drawn apart, since it leaves. */
-export function paintNight(c: Ctx, w: number, h: number): void {
+/** The front of the house in the fog, with its door shut or open. The carriage is drawn apart, since it leaves. */
+export function paintNight(c: Ctx, w: number, h: number, open = false): void {
   box(c, 0, 0, w, h, 0, fade(c, 0, 0, 0, 620, '#1c2338', '#4a5068'));
   oval(c, 1020, 120, 42, 42, 'rgba(243,236,208,0.8)');
   for (let i = 0; i < 9; i++) {
@@ -232,10 +232,23 @@ export function paintNight(c: Ctx, w: number, h: number): void {
     line(c, [x, 135, x + 60, 135], '#d5cbb8', 5);
   }
   box(c, 96, 268, 180, 336, 3, '#d5cbb8');
-  box(c, 116, 292, 140, 312, 2, fade(c, 0, 292, 0, 604, '#ffe2a0', '#e8a04c'));
+  if (open) {
+    box(c, 116, 292, 140, 312, 2, fade(c, 0, 292, 0, 604, '#ffe9b4', '#f0ac58'));
+    // The door itself, swung back into the hall.
+    poly(c, [[116, 292], [140, 306], [140, 592], [116, 604]], '#2f4a3e');
+  } else frontDoor(c);
   poly(c, [[80, 268], [186, 218], [292, 268]], '#e2d9c6');
-  poly(c, [[116, 604], [256, 604], [400, 790], [30, 790]], 'rgba(255,200,110,0.16)');
   for (let i = 0; i < 3; i++) box(c, 84 - i * 16, 600 + i * 18, 204 + i * 32, 20, 2, fade(c, 0, 600 + i * 18, 0, 620 + i * 18, '#cfc6b5', '#8f8678'));
+  if (open) {
+    // It lights the steps, and the street as far as the carriage.
+    poly(c, [[116, 604], [256, 604], [620, h], [-60, h]], fade(c, 0, 604, 0, h, 'rgba(255,214,130,0.42)', 'rgba(255,200,110,0.14)'));
+    const g = c.createRadialGradient(186, 470, 60, 186, 470, 1000);
+    g.addColorStop(0, 'rgba(255,206,120,0.5)');
+    g.addColorStop(0.45, 'rgba(255,190,100,0.2)');
+    g.addColorStop(1, 'rgba(255,180,90,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  }
   for (let i = 0; i < 6; i++) {
     const y = 380 + i * 62;
     c.save();
@@ -243,6 +256,22 @@ export function paintNight(c: Ctx, w: number, h: number): void {
     oval(c, 500 + chance(i, 5) * 700, y, 330, 26, 'rgba(190,195,215,0.13)');
     c.restore();
   }
+}
+
+/** Larkspur House's front door, shut. */
+function frontDoor(c: Ctx): void {
+  const green = '#2f4a3e';
+  box(c, 116, 292, 140, 312, 2, '#1d2a25');
+  box(c, 122, 298, 128, 34, 2, 'rgba(255,214,130,0.4)');
+  for (const x of [154, 186, 218]) line(c, [x, 298, x, 332], '#d5cbb8', 3);
+  box(c, 122, 338, 128, 264, 2, fade(c, 122, 0, 250, 0, tone(green, 0.08), tone(green, -0.25)));
+  for (const x of [134, 192]) for (const [y, tall] of [[352, 104], [482, 104]] as const) {
+    box(c, x, y, 46, tall, 2, tone(green, -0.4));
+    box(c, x + 4, y + 4, 40, tall - 6, 2, tone(green, -0.05));
+  }
+  oval(c, 186, 402, 8, 9, '#b18a3f');
+  oval(c, 186, 404, 4, 5, tone(green, -0.4));
+  oval(c, 240, 470, 5, 5, '#d8bd74');
 }
 
 export const CARRIAGE = { width: 860, height: 440, ground: 428, middle: 430 } as const;
@@ -263,44 +292,29 @@ export function paintWheel(c: Ctx): void {
   oval(c, 0, 0, 12, 12, '#e2cf9f');
 }
 
-/** Dull and black until the paint comes off. The wheels turn, so they are apart. */
-export function paintCarriage(c: Ctx, striped: boolean, open: boolean): void {
+function carriageBody(c: Ctx): void {
+  c.beginPath();
+  c.moveTo(128, 122);
+  c.lineTo(466, 122);
+  c.quadraticCurveTo(476, 250, 420, 332);
+  c.lineTo(170, 332);
+  c.quadraticCurveTo(110, 250, 128, 122);
+  c.closePath();
+}
+
+/** Plain dark grey, which is all that anybody can see of it in the dark. */
+export function paintCarriage(c: Ctx, open: boolean): void {
   softShadow(c, 330, 428, 330, 18, 0.6);
   softShadow(c, 700, 428, 130, 14, 0.6);
   line(c, [440, 330, 640, 300], '#5c4431', 9);
   line(c, [150, 340, 470, 340], '#2a2024', 12);
-  const body = (): void => {
-    c.beginPath();
-    c.moveTo(128, 122);
-    c.lineTo(466, 122);
-    c.quadraticCurveTo(476, 250, 420, 332);
-    c.lineTo(170, 332);
-    c.quadraticCurveTo(110, 250, 128, 122);
-    c.closePath();
-  };
-  body();
-  c.fillStyle = striped ? '#f0e6c4' : fade(c, 0, 122, 0, 332, '#35333d', '#17161c');
+  carriageBody(c);
+  c.fillStyle = fade(c, 0, 122, 0, 332, '#35333d', '#17161c');
   c.fill();
-  if (striped) {
-    c.save();
-    body();
-    c.clip();
-    for (let x = 118; x < 480; x += 56) box(c, x, 110, 28, 240, 0, '#c4402f');
-    box(c, 100, 110, 400, 240, 0, fade(c, 0, 110, 0, 350, 'rgba(255,255,255,0.1)', 'rgba(20,5,10,0.35)'));
-    c.restore();
-  }
-  body();
-  c.strokeStyle = striped ? '#d8bd74' : '#4d4a57';
+  c.strokeStyle = '#4d4a57';
   c.lineWidth = 5;
   c.stroke();
-  // The roof, which turns out to be a very small big top.
-  if (striped) {
-    poly(c, [[112, 124], [297, 28], [482, 124]], '#c4402f');
-    for (const [a, b] of [[158, 204], [250, 344], [390, 436]] as const) poly(c, [[a, 124], [297, 28], [b, 124]], '#f0e6c4');
-    line(c, [297, 28, 297, 2], '#8a6b4a', 4);
-    poly(c, [[297, 2], [336, 11], [297, 20]], '#e2b33c');
-  } else box(c, 114, 108, 366, 18, 8, '#1d1c23');
-  if (striped) for (let x = 124; x < 476; x += 32) blob(c, [[x - 16, 122], [x + 16, 122], [x + 12, 140], [x, 146], [x - 12, 140]], (x / 32) % 2 < 1 ? '#e2b33c' : '#3c5a86');
+  box(c, 114, 108, 366, 18, 8, '#1d1c23');
   // The door, with a window in it.
   const { x, y } = DOOR;
   if (open) {
@@ -308,28 +322,124 @@ export function paintCarriage(c: Ctx, striped: boolean, open: boolean): void {
     poly(c, [[x + 50, 142], [x + 96, 156], [x + 96, 344], [x + 50, 326]], '#3b3944');
     poly(c, [[x + 58, 164], [x + 88, 174], [x + 88, 240], [x + 58, 232]], '#8a93a8');
   } else {
-    box(c, x - 50, 142, 100, 184, 4, striped ? '#3c5a86' : '#26242c');
-    c.strokeStyle = striped ? '#e2b33c' : '#4d4a57';
+    box(c, x - 50, 142, 100, 184, 4, '#26242c');
+    c.strokeStyle = '#4d4a57';
     c.lineWidth = 4;
     c.strokeRect(x - 50, 142, 100, 184);
     box(c, x - 34, y - 42, 68, 84, 3, '#0d0a10');
-    oval(c, x + 36, 262, 5, 5, '#d8bd74');
-    if (striped) {
-      c.fillStyle = '#e2b33c';
-      c.font = 'italic bold 25px Georgia, serif';
-      c.textAlign = 'center';
-      c.fillText('Circus!', x, 292);
-    }
+    oval(c, x + 41, 240, 3.5, 3.5, '#d8bd74');
   }
   // The driver's seat and a lamp.
-  box(c, 462, 268, 88, 16, 4, striped ? '#c4402f' : '#2a282f');
-  poly(c, [[470, 284], [546, 284], [560, 336], [452, 336]], striped ? '#3c5a86' : '#1d1c23');
-  box(c, 446, 172, 18, 32, 4, '#b18a3f');
-  box(c, 449, 177, 12, 22, 2, '#ffd97a');
-  horse(c, striped);
+  box(c, 462, 268, 88, 16, 4, '#2a282f');
+  poly(c, [[470, 284], [546, 284], [560, 336], [452, 336]], '#1d1c23');
+  carriageLamp(c);
+  horse(c);
 }
 
-function horse(c: Ctx, dressed: boolean): void {
+function carriageLamp(c: Ctx): void {
+  box(c, 446, 172, 18, 32, 4, '#b18a3f');
+  box(c, 449, 177, 12, 22, 2, '#ffd97a');
+}
+
+const GILT = '#d8b45c';
+
+/** A painted rose with two leaves. */
+function rose(c: Ctx, x: number, y: number, r: number): void {
+  for (const k of [-1, 1]) oval(c, x + k * r * 1.25, y + r * 0.35, r * 0.75, r * 0.36, '#6f8a5a', k * 0.5);
+  oval(c, x, y, r, r * 0.94, '#93323c');
+  oval(c, x - r * 0.1, y - r * 0.12, r * 0.68, r * 0.62, '#b9505a');
+  curve(c, [x - r * 0.45, y], [x, y + r * 0.6], [x + r * 0.45, y - r * 0.1], '#7d2630', r * 0.18);
+  oval(c, x, y - r * 0.15, r * 0.26, r * 0.24, '#e0989a');
+}
+
+/** A gilt scroll: a stem that curls up at the end, with a leaf or two on it. */
+function scroll(c: Ctx, x: number, y: number, size: number, turn: number): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  c.scale(size, size);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.bezierCurveTo(14, -16, 34, -16, 38, -2);
+  c.bezierCurveTo(40, 10, 24, 13, 23, 3);
+  c.bezierCurveTo(23, -3, 30, -4, 31, 1);
+  c.strokeStyle = GILT;
+  c.lineWidth = 2.8;
+  c.lineCap = 'round';
+  c.stroke();
+  oval(c, 12, -15, 7, 2.6, GILT, -0.9);
+  oval(c, 27, -18, 6, 2.4, GILT, -0.2);
+  c.restore();
+}
+
+/**
+ * What the light from the house shows on the carriage: gilt lining, scrolls and
+ * roses, and whose it is. It goes over the plain one, which stays dark grey.
+ */
+export function paintPaintwork(c: Ctx): void {
+  const { x, y } = DOOR;
+  // Lamplight from the house, on the side nearest to it.
+  carriageBody(c);
+  c.fillStyle = fade(c, 118, 0, 470, 0, 'rgba(255,200,120,0.2)', 'rgba(255,200,120,0.05)');
+  c.fill();
+  c.strokeStyle = GILT;
+  c.lineWidth = 3;
+  c.stroke();
+  line(c, [122, 117, 472, 117], GILT, 2.5);
+  for (let i = 0; i < 22; i++) oval(c, 129 + i * 16, 111.5, 2, 2, '#e9dfc6');
+  // The same on both sides of the door.
+  for (const k of [-1, 1]) {
+    c.save();
+    c.translate(297, 0);
+    c.scale(k, 1);
+    c.beginPath();
+    c.moveTo(64, 138);
+    c.lineTo(154, 138);
+    c.quadraticCurveTo(158, 238, 116, 316);
+    c.lineTo(64, 316);
+    c.closePath();
+    c.fillStyle = 'rgba(96,30,42,0.42)';
+    c.fill();
+    c.strokeStyle = GILT;
+    c.lineWidth = 2;
+    c.stroke();
+    scroll(c, 106, 176, 0.92, -0.35);
+    scroll(c, 106, 232, 0.92, 0.55);
+    c.translate(212, 0);
+    c.scale(-1, 1);
+    scroll(c, 106, 176, 0.92, -0.35);
+    scroll(c, 106, 232, 0.92, 0.55);
+    c.restore();
+    rose(c, 297 + k * 106, 202, 15);
+    rose(c, 297 + k * 106, 262, 8);
+    rose(c, 297 + k * 106, 154, 7);
+  }
+  // The door.
+  c.strokeStyle = GILT;
+  c.lineWidth = 3;
+  c.strokeRect(x - 50, 142, 100, 184);
+  c.lineWidth = 2;
+  c.strokeRect(x - 37, y - 45, 74, 90);
+  c.font = 'italic bold 33px Georgia, "Times New Roman", serif';
+  c.textAlign = 'center';
+  c.fillStyle = '#7d2630';
+  c.fillText('Circus', x + 1.5, 288, 92);
+  c.fillStyle = '#f3d98c';
+  c.fillText('Circus', x - 0.5, 286, 92);
+  for (const k of [-1, 1]) {
+    curve(c, [x + k * 9, 308], [x + k * 24, 298], [x + k * 40, 309], GILT, 2.4);
+    oval(c, x + k * 40, 311, 3, 3, GILT);
+  }
+  rose(c, x, 308, 6);
+  // The driver's seat.
+  line(c, [466, 270, 546, 270], GILT, 2.5);
+  c.strokeStyle = GILT;
+  c.lineWidth = 2;
+  c.strokeRect(478, 292, 64, 34);
+  carriageLamp(c);
+}
+
+function horse(c: Ctx): void {
   const coat = '#8a6b52';
   const dark = tone(coat, -0.4);
   for (const [x, k, colour] of [[640, -10, dark], [762, 12, dark], [622, 6, coat], [746, -8, coat]] as const) {
@@ -348,8 +458,6 @@ function horse(c: Ctx, dressed: boolean): void {
   line(c, [640, 234, 652, 330], '#2a2024', 7);
   line(c, [640, 300, 780, 286], '#2a2024', 5);
   curve(c, [838, 196], [700, 230], [530, 236], '#2a2024', 3);
-  if (!dressed) return;
-  for (const [i, colour] of ['#c4402f', '#e2b33c', '#3c5a86'].entries()) blob(c, [[794, 128], [780 - i * 12, 96 - i * 6], [786 - i * 14, 62 + i * 8], [798 - i * 8, 84]], colour);
 }
 
 /** The Great Trifle on its tray, the middle of the tray at the origin. */

@@ -48,6 +48,16 @@ test('the mouse comes too, if he has her', () => {
   assert.deepEqual([about([]), about(['mouse'])], [false, true]);
 });
 
+test('the carriage is shown for what it is when Mr Larkspur comes out, and not before', () => {
+  for (const belongings of [[], ['mouse']]) {
+    const street = watch(servant({ belongings })).finale.beats.flatMap((b) => (b.kind === 'say' && b.in === 'street' ? [b] : []));
+    assert.deepEqual(street.flatMap((b) => b.happens ?? []), ['climbIn', 'shut', 'mount', 'reveal', 'away']);
+    const reveal = street.findIndex((b) => b.happens === 'reveal');
+    assert.equal(street.findIndex((b) => b.who === 'larkspur'), reveal, 'the door opens as he comes out');
+    assert.ok(street.findIndex((b) => b.happens === 'away') > reveal + 1, 'there is time to look at the paintwork');
+  }
+});
+
 test('the fire has to be lit before anything else happens', () => {
   const finale = new Finale(servant());
   assert.equal(finale.kindle(KINDLING), false, 'there is no fire to light in the study');
