@@ -71,8 +71,7 @@ export function verdictWords({ good, marks, move, jobs, to, outOfTime }: Verdict
   const undone = jobs.filter((j) => !j.done).length;
   const why = marks.length >= TOO_MANY_MARKS ? 'Three black marks. I nearly ran out of ink.'
     : `${undone === 1 ? 'One job' : 'Jobs'} not done${outOfTime ? ' when the clock struck. I heard it. So did you.' : '. The house noticed.'}`;
-  if (undone > 0) return `${why} No wages, and tomorrow you will try the same work again.`;
-  return `${why} ${move === 'down' ? `Tomorrow you are ${to} again.` : 'You cannot go any lower, so you may try again.'}`;
+  return `${why} No wages, and tomorrow you will try the same work again.`;
 }
 
 /** Something overheard on the way up to bed. The gentleman of the house is a mystery. */

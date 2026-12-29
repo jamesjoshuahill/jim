@@ -245,18 +245,16 @@ test('three black marks with work undone cost his wages, but not his rank', () =
   assert.match(verdictWords(v), /Three black marks.*No wages.*same work again/);
 });
 
-test('three black marks with every job done move him down, but never below the bottom', () => {
-  const day = (state: HouseState): Verdict => {
+test('three black marks with every job done cost his wages too, but not his rank', () => {
+  for (const state of [NEW_SERVANT, rich]) {
     const w = new World(larder({ guards: [watcher] }), state);
     doJobs(w);
-    return verdictIn(runAbout(w, 25));
-  };
-  const v = day(rich);
-  assert.deepEqual([v.good, v.move, v.to, v.pay], [false, 'down', 'Bottom', 0]);
-  assert.deepEqual(v.next, { ...rich, rank: 0, day: 6 });
-  assert.match(verdictWords(v), /Tomorrow you are Bottom again/);
-  const lowest = day(NEW_SERVANT);
-  assert.deepEqual([lowest.good, lowest.move, lowest.next.rank], [false, 'same', 0]);
+    const v = verdictIn(runAbout(w, 25));
+    assert.ok(v.jobs.every((j) => j.done));
+    assert.deepEqual([v.good, v.move, v.pay], [false, 'same', 0]);
+    assert.deepEqual(v.next, { ...state, day: state.day + 1 });
+    assert.match(verdictWords(v), /Three black marks.*No wages.*same work again/);
+  }
 });
 
 test('three black marks end the day, and it is a bad one', () => {
@@ -446,7 +444,7 @@ test('the goal is the next job, then bed', () => {
 });
 
 test('the butler has something to say about every kind of day', () => {
-  for (const move of ['up', 'down', 'same'] as const) for (const good of [true, false]) for (const marks of [0, 3]) {
+  for (const move of ['up', 'same'] as const) for (const good of [true, false]) for (const marks of [0, 3]) {
     const mark = { why: 'pinching', where: null, by: 'Someone' } as const;
     assert.ok(verdictWords({ good, move, marks: Array.from({ length: marks }, () => mark), jobs: [], pay: 0, from: 'A', to: 'B', finished: false, musing: null, outOfTime: false, next: NEW_SERVANT }));
   }
