@@ -10,7 +10,7 @@ export const TOO_MANY_MARKS = 3;
 export interface HouseState {
   /** 0 is the bottom. */
   rank: number;
-  /** Days worked, good and bad, including today. */
+  /** Days worked, good and bad, including today. A day done again is a new one: he has slept, and what changes daily changes. */
   day: number;
   coins: number;
   /** Things bought, which are never taken away. */
@@ -67,7 +67,8 @@ export interface Verdict {
   pay: number;
   from: string;
   to: string;
-  move: 'up' | 'down' | 'same';
+  /** Nobody is ever demoted. */
+  move: 'up' | 'same';
   /** Bedtime struck before the work was done. */
   outOfTime: boolean;
   /** That was a good day at the best job there is. */
@@ -200,7 +201,7 @@ export class House {
     return this.def.ranks[this.state.rank]!;
   }
 
-  /** His clothes go with the job, so a demotion takes them away again. */
+  /** His clothes go with the job. */
   get wears(): JimLook {
     return this.today.wears ?? 'child';
   }
@@ -629,7 +630,8 @@ export class House {
     const good = undone.length === 0 && !this.sentToBed;
     // Nobody rises more than one rank past the last day there is.
     const top = Math.min(def.days.length, def.ranks.length - 1);
-    const rank = good ? Math.min(Math.max(top, state.rank), state.rank + 1) : Math.max(0, state.rank - 1);
+    // The jobs go with the rank, so after a bad day he keeps it and tries the same work again.
+    const rank = good ? Math.min(Math.max(top, state.rank), state.rank + 1) : state.rank;
     const pay = good ? today.pay : 0;
     const finished = good && state.rank >= def.days.length - 1;
     return {
@@ -639,7 +641,7 @@ export class House {
       pay,
       from: this.rank,
       to: def.ranks[rank]!,
-      move: rank > state.rank ? 'up' : rank < state.rank ? 'down' : 'same',
+      move: rank > state.rank ? 'up' : 'same',
       outOfTime: this.outOfTime,
       finished,
       musing,
