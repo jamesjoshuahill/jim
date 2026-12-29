@@ -9,7 +9,7 @@ import { pace } from '../sim/hunger.ts';
 import type { House } from '../sim/house.ts';
 import type { Walker } from '../sim/place.ts';
 import type { Folk } from '../sim/street.ts';
-import { type Menu, planMenu } from '../sim/table.ts';
+import type { Menu } from '../sim/table.ts';
 import { type GameEvent, type Guard, type Input, type JobSpot, type Kid, TUNING, World } from '../sim/world.ts';
 import { currentMood, setMood } from '../music.ts';
 import { houseState, openLevel, saveHouse } from '../save.ts';
@@ -98,7 +98,7 @@ export class PlayScene extends Phaser.Scene {
   /** Things in the house that come and go, each with when to show it. */
   private extras: { pic: Phaser.GameObjects.Image; shown: () => boolean }[] = [];
   private mouse: Phaser.GameObjects.Image | null = null;
-  /** The last menu he set a table for, so that the next is different. Kept from one day to the next. */
+  /** The last menu he set a table for, so that the next day's is different. Kept from one day to the next. */
   private menu: Menu | null = null;
   private glows!: Map<Vec, Phaser.GameObjects.Image>;
   private calm = 0;
@@ -542,7 +542,8 @@ export class PlayScene extends Phaser.Scene {
       case 'spoilt': {
         sound.clatter();
         const i = this.world.place.props.indexOf(event.spot.prop);
-        this.propPics[i]!.setTexture(propKey(this.world.level.id, i)).setVisible(true);
+        // A table keeps its laid look, as most of it is still there.
+        if (event.spot.job.game?.kind !== 'table') this.propPics[i]!.setTexture(propKey(this.world.level.id, i)).setVisible(true);
         this.glows.get(event.spot.prop)?.destroy();
         this.glows.delete(event.spot.prop);
         this.say(event.words, child, 4);
@@ -617,7 +618,7 @@ export class PlayScene extends Phaser.Scene {
     const day = world.house?.dayTime ?? null;
     const done = (seconds: number): void => world.wonGame(spot, seconds);
     if (game.kind === 'table') {
-      this.menu = planMenu(Math.random, this.menu, game.table.courses);
+      this.menu = world.menuFor(spot, game.table, this.menu, Math.random);
       this.playSmallGame('table', { def: game.table, menu: this.menu, pace: quick, day, done } satisfies TableStart);
     } else if (game.kind === 'wardrobe') {
       this.playSmallGame('wardrobe', { wish: game.wishes[(world.house?.state.day ?? 0) % game.wishes.length]!, day, done } satisfies WardrobeStart);

@@ -105,6 +105,25 @@ export interface TableDef {
   places: number;
   /** Two leaves out the starter, for a beginner. Three if not given. */
   courses?: 2 | 3;
+  /** It was laid once, and the rival has since had some of the things from one place. */
+  robbed?: boolean;
+}
+
+/** How much of a place the rival takes: enough to notice, but always less than half. */
+const TAKEN = 0.4;
+
+/**
+ * Which spots of one place he empties: a glass, and the rest cutlery. They come in the
+ * order they are put back, from the outside in like the courses, with the glass last.
+ */
+export function pilfer(setting: Setting, random: () => number): Spot[] {
+  const spots = Object.keys(setting) as Spot[];
+  const isGlass = (s: Spot): boolean => s.startsWith('above');
+  const pick = (from: Spot[]): Spot => from.splice(Math.floor(random() * from.length), 1)[0]!;
+  const glass = pick(spots.filter(isGlass));
+  const cutlery = spots.filter((s) => !isGlass(s));
+  const taken = Array.from({ length: Math.round(spots.length * TAKEN) - 1 }, () => pick(cutlery));
+  return [...taken.sort((a, b) => Math.abs(SPOTS[b].x) - Math.abs(SPOTS[a].x)), glass];
 }
 
 /** Every number worth tuning. The table has its own units: a plate is about 1.4 across. */
@@ -149,13 +168,15 @@ export class Table {
   /** What is still to be put out. The first is in Jim's hand. */
   readonly tray: Piece[];
   readonly laid: { piece: Piece; plate: number; at: Vec }[] = [];
+  /** Where the rival took something from. Empty when the table is being set for the first time. */
+  readonly taken: readonly Vec[];
   wobbling: { piece: Piece; at: Vec; left: number } | null = null;
   time = 0;
   mistakes = 0;
   private readonly pace: number;
 
-  /** `pace` is how quick Jim is on his feet: hunger slows his hands too. */
-  constructor(def: TableDef, menu: Menu, pace = 1) {
+  /** `pace` is how quick Jim is on his feet: hunger slows his hands too. `random` is like Math.random, and decides what has been taken. */
+  constructor(def: TableDef, menu: Menu, pace = 1, random: () => number = Math.random) {
     this.menu = menu;
     this.setting = settingFor(menu);
     this.spots = (Object.keys(SPOTS) as Spot[]).filter((s) => s.startsWith('above') || this.setting[s]);
@@ -166,6 +187,19 @@ export class Table {
       x: (TABLE.width * ((i % inRow) + 0.5)) / inRow,
       y: (TABLE.height * (Math.floor(i / inRow) + 0.5)) / rows + 0.3,
     }));
+    if (def.robbed) {
+      const plate = Math.floor(random() * def.places);
+      const taken = pilfer(this.setting, random);
+      this.taken = taken.map((spot) => this.spotAt(this.plates[plate]!, spot));
+      this.tray = taken.map((spot) => this.setting[spot]!);
+      for (const [i, middle] of this.plates.entries()) {
+        for (const [spot, piece] of Object.entries(this.setting) as [Spot, Piece][]) {
+          if (i !== plate || !taken.includes(spot)) this.laid.push({ piece, plate: i, at: this.spotAt(middle, spot) });
+        }
+      }
+      return;
+    }
+    this.taken = [];
     // Muddled up, so that each thing sends him somewhere new.
     // There are 5 to 8 things in a place, and the stride must share no factor with that to reach all of them.
     const pieces = Object.values(this.setting);
@@ -181,6 +215,15 @@ export class Table {
     return this.tray.length === 0;
   }
 
+  /** What was taken and is not back yet. */
+  get gaps(): readonly Vec[] {
+    return this.taken.filter((at) => !this.isLaid(at));
+  }
+
+  private isLaid(at: Vec): boolean {
+    return this.laid.some((l) => dist(l.at, at) < 0.01);
+  }
+
   /** The nearest spot that is still bare and close enough to the hand. */
   under(): { plate: number; spot: Spot; at: Vec } | null {
     let best: { plate: number; spot: Spot; at: Vec } | null = null;
@@ -189,7 +232,7 @@ export class Table {
       for (const spot of this.spots) {
         const at = this.spotAt(plate, spot);
         const d = dist(at, this.hand);
-        if (d >= nearest || this.laid.some((l) => dist(l.at, at) < 0.01)) continue;
+        if (d >= nearest || this.isLaid(at)) continue;
         best = { plate: i, spot, at };
         nearest = d;
       }

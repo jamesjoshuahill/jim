@@ -378,11 +378,11 @@ const jobs: JobDef[] = [
   { id: 'brass', title: 'Polish the brass', verb: 'polish the brass', at: 'brass', seconds: 4, pose: 'wash', spoilt: 'Fingermarks, all over my shiny brass! Sneed!' },
   {
     id: 'table', title: 'Set the table', verb: 'set the table', at: 'banquet', seconds: 1, pose: 'wash',
-    game: { kind: 'table', table: { places: 2, courses: 2 } }, spoilt: 'Somebody has muddled a place at the table! Sneed!',
+    game: { kind: 'table', table: { places: 2, courses: 2 } }, spoilt: 'Things have gone missing from my table! Sneed!',
   },
   {
     id: 'guests', title: 'Set the table for four', verb: 'set the table', at: 'banquet', seconds: 1, pose: 'wash',
-    game: { kind: 'table', table: { places: 4 } }, spoilt: 'Somebody has muddled a place at the table! Sneed!',
+    game: { kind: 'table', table: { places: 4 } }, spoilt: 'Things have gone missing from my table! Sneed!',
   },
   { id: 'door', title: 'Answer the front door', verb: 'open the door', at: 'doormat', seconds: 1.5, pose: 'wash', done: 'A man selling doorbells. He said he was only testing it.' },
   {

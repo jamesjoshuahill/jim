@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PIECE_SIZE, SCALE, paintExample, paintMenu, paintPiece, paintTable } from '../art/table.ts';
 import { DETAIL } from '../art/shapes.ts';
-import type { Vec } from '../sim/geometry.ts';
+import { type Vec, dist } from '../sim/geometry.ts';
 import { COURSES, type Menu, NAMES, PIECES, type Piece, SPOTS, type Spot, TABLE, Table, type TableDef, type TableEvent } from '../sim/table.ts';
 import { setMood } from '../music.ts';
 import { sound, toggleMute } from '../sound.ts';
@@ -60,7 +60,7 @@ export class TableScene extends Phaser.Scene {
   private card!: Phaser.GameObjects.Container;
   /** Only until he starts: after that he has the menu to go by. */
   private example: Phaser.GameObjects.Container | null = null;
-  /** The menu is up at the start, and whenever Jim asks to see it again. */
+  /** The menu is up at the start, unless he is only putting things back, and whenever Jim asks to see it again. */
   private looking = true;
   private paused: Phaser.GameObjects.Container | null = null;
   private leaving = false;
@@ -79,12 +79,13 @@ export class TableScene extends Phaser.Scene {
     this.table = new Table(def, menu, pace);
     this.spare = 0;
     this.drop = false;
-    this.looking = true;
+    this.looking = !def.robbed;
     this.paused = null;
     this.leaving = false;
     this.paint();
     fitCamera(this);
     this.add.image(0, 0, `table-${def.places}`).setOrigin(0).setScale(1 / DETAIL);
+    for (const { piece, at: spot } of this.table.laid) this.lay(piece, at(spot));
     this.hand = this.add.graphics().setDepth(2);
     this.wobbler = this.add.image(0, 0, 'piece-fork').setScale(1 / DETAIL).setDepth(3).setVisible(false);
     this.held = this.add.image(0, 0, 'piece-fork').setScale(1.12 / DETAIL).setDepth(4);
@@ -97,9 +98,17 @@ export class TableScene extends Phaser.Scene {
     label(this, VIEW.width / 2, VIEW.height - 16, 'Move: arrows / WASD    Put down: Space    Look at the menu: E    Pause: P', 18, { stroke: DARK, strokeThickness: 5 }).setOrigin(0.5, 1);
 
     this.card = this.menuCard();
-    this.example = this.examplePlace();
-    this.card.add(this.example);
-    this.menuOnly.x = -ASIDE;
+    this.example = null;
+    if (def.robbed) {
+      // Straight to the table, to see what has gone. The places he left alone show how it should look.
+      this.card.setVisible(false);
+      const { x, y } = at(this.table.plates.reduce((a, b) => (dist(a, this.table.taken[0]!) < dist(b, this.table.taken[0]!) ? a : b)));
+      this.say('Some of it has gone! Sneed!', x, y, 2600);
+    } else {
+      this.example = this.examplePlace();
+      this.card.add(this.example);
+      this.menuOnly.x = -ASIDE;
+    }
     this.listen();
     this.cameras.main.fadeIn(350);
   }
@@ -223,7 +232,7 @@ export class TableScene extends Phaser.Scene {
     if (event.type === 'placed') {
       sound.clink();
       const { x, y } = at(event.at);
-      this.add.image(x, y, `piece-${event.piece}`).setScale(1 / DETAIL).setDepth(1);
+      this.lay(event.piece, { x, y });
       this.say(Phaser.Utils.Array.GetRandom(PLACED), x, y);
     } else if (event.type === 'wobbled') {
       sound.wobble();
@@ -242,10 +251,14 @@ export class TableScene extends Phaser.Scene {
     }
   }
 
-  private say(text: string, x: number, y: number): void {
+  private lay(piece: Piece, { x, y }: Vec): void {
+    this.add.image(x, y, `piece-${piece}`).setScale(1 / DETAIL).setDepth(1);
+  }
+
+  private say(text: string, x: number, y: number, lasts = 1100): void {
     this.tweens.killTweensOf(this.words);
     this.words.setText(text).setPosition(x, y - 78).setAlpha(1);
-    this.tweens.add({ targets: this.words, alpha: 0, delay: 1100, duration: 300 });
+    this.tweens.add({ targets: this.words, alpha: 0, delay: lasts, duration: 300 });
   }
 
   private drawAll(): void {
@@ -254,13 +267,19 @@ export class TableScene extends Phaser.Scene {
     if (day) this.clock?.({ ...day, left: day.left - this.table.time }, this.looking ? 'Bedtime can wait' : undefined);
     const { table, held, hand, wobbler } = this;
     const left = table.tray.length;
-    this.count.setText(left ? `Still to put out: ${left}` : 'All done!');
-    this.title.setText(table.holding ? `Put out the ${NAMES[table.holding]}` : 'The table is set');
+    const back = this.start.def.robbed ? 'back' : 'out';
+    this.count.setText(left ? `Still to put ${back}: ${left}` : 'All done!');
+    this.title.setText(table.holding ? `Put ${back} the ${NAMES[table.holding]}` : 'The table is set');
     const { x, y } = at(table.hand);
     held.setVisible(!!table.holding && !table.wobbling).setPosition(x, y - 8);
     if (table.holding) held.setTexture(`piece-${table.holding}`);
     // A ring on the cloth where it would go.
     hand.clear();
+    // The dents left in the cloth by whatever Sneed took.
+    for (const gap of table.gaps) {
+      const { x: gx, y: gy } = at(gap);
+      hand.fillStyle(0x7a5a48, 0.16).fillEllipse(gx, gy, 42, 112).lineStyle(2, 0x7a5a48, 0.4).strokeEllipse(gx, gy, 42, 112);
+    }
     const under = table.under();
     if (under && !table.wobbling) {
       const spot = at(under.at);
